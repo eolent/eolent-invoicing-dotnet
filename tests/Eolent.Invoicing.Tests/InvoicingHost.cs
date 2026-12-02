@@ -118,6 +118,9 @@ public sealed class InvoicingHost : IAsyncDisposable
         _app.UseEolentAuthorization();
         _app.MapEolentParties();
         _app.MapEolentInvoicing();
+        // The OpenAPI description of a host with Invoicing and the Parties module it depends on (the screens of Invoicing call both); OpenApiTests keeps it as the golden file openapi/invoicing.v1.json,
+        // from which eolent-invoicing-react generates its types.
+        _app.MapEolentOpenApi(options => options.Title = "Eolent Invoicing");
         _app.StartAsync().GetAwaiter().GetResult();
     }
 
