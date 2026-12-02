@@ -849,19 +849,19 @@
       "eolent.invoicing": {
         "type": "Project",
         "dependencies": {
-          "Eolent.Invoicing.Api": "[0.2.0-alpha.1, )",
-          "Eolent.Invoicing.Application": "[0.2.0-alpha.1, )",
-          "Eolent.Invoicing.Contracts": "[0.2.0-alpha.1, )",
-          "Eolent.Invoicing.Domain": "[0.2.0-alpha.1, )",
-          "Eolent.Invoicing.Infrastructure": "[0.2.0-alpha.1, )"
+          "Eolent.Invoicing.Api": "[0.2.0-alpha.2, )",
+          "Eolent.Invoicing.Application": "[0.2.0-alpha.2, )",
+          "Eolent.Invoicing.Contracts": "[0.2.0-alpha.2, )",
+          "Eolent.Invoicing.Domain": "[0.2.0-alpha.2, )",
+          "Eolent.Invoicing.Infrastructure": "[0.2.0-alpha.2, )"
         }
       },
       "eolent.invoicing.api": {
         "type": "Project",
         "dependencies": {
-          "Eolent.Invoicing.Application": "[0.2.0-alpha.1, )",
-          "Eolent.Invoicing.Contracts": "[0.2.0-alpha.1, )",
-          "Eolent.Invoicing.Infrastructure": "[0.2.0-alpha.1, )",
+          "Eolent.Invoicing.Application": "[0.2.0-alpha.2, )",
+          "Eolent.Invoicing.Contracts": "[0.2.0-alpha.2, )",
+          "Eolent.Invoicing.Infrastructure": "[0.2.0-alpha.2, )",
           "Eolent.Kernel": "[0.2.0-alpha.2, )",
           "Eolent.Kernel.AspNetCore": "[0.2.0-alpha.2, )"
         }
@@ -869,8 +869,8 @@
       "eolent.invoicing.application": {
         "type": "Project",
         "dependencies": {
-          "Eolent.Invoicing.Contracts": "[0.2.0-alpha.1, )",
-          "Eolent.Invoicing.Domain": "[0.2.0-alpha.1, )",
+          "Eolent.Invoicing.Contracts": "[0.2.0-alpha.2, )",
+          "Eolent.Invoicing.Domain": "[0.2.0-alpha.2, )",
           "Eolent.Kernel": "[0.2.0-alpha.2, )",
           "Eolent.Kernel.Validation": "[0.2.0-alpha.2, )",
           "Eolent.Parties.Contracts": "[0.2.0-alpha.1, )"
@@ -888,9 +888,9 @@
       "eolent.invoicing.infrastructure": {
         "type": "Project",
         "dependencies": {
-          "Eolent.Invoicing.Application": "[0.2.0-alpha.1, )",
-          "Eolent.Invoicing.Contracts": "[0.2.0-alpha.1, )",
-          "Eolent.Invoicing.Domain": "[0.2.0-alpha.1, )",
+          "Eolent.Invoicing.Application": "[0.2.0-alpha.2, )",
+          "Eolent.Invoicing.Contracts": "[0.2.0-alpha.2, )",
+          "Eolent.Invoicing.Domain": "[0.2.0-alpha.2, )",
           "Eolent.Kernel.Data": "[0.2.0-alpha.2, )"
         }
       },
