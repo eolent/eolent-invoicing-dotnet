@@ -6,7 +6,7 @@ Every released version of the `Eolent.Invoicing*` packages, newest first. While 
 
 ### Added
 
-- **The OpenAPI description as a golden file**, `openapi/invoicing.v1.json`: `OpenApiTests` serves the description of a host with Invoicing and Parties (the kernel's `MapEolentOpenApi`, which also checks the manifests' operations) and fails when it differs from the file. The whole Parties surface is in it on purpose, not only the company search the screens of Invoicing call: the file is exactly what an application with both modules serves, so it is generated, not hand-trimmed. The React implementation, eolent-invoicing-react, generates its types from it. After changing an endpoint run the tests with `EOLENT_UPDATE_OPENAPI=1` and commit the file. The description is the one `0.2.0-alpha.1` serves; no endpoint changed.
+- **The OpenAPI description as a golden file**, `openapi/invoicing.v1.json`: `OpenApiTests` serves the description of a host with Invoicing and Parties (the kernel's `MapEolentOpenApi`, which also checks the manifests' operations) and fails when it differs from the file. The whole Parties surface is in it on purpose, not only the company search the screens of Invoicing call: the file is exactly what an application with both modules serves, so it is generated, not hand-trimmed. The React implementation, eolent-invoicing-react, generates its types from it. After changing an endpoint run the tests with `EOLENT_UPDATE_OPENAPI=1` and commit the file.
 
 ### Changed
 
