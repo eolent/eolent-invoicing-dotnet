@@ -6,7 +6,7 @@ Every released version of the `Eolent.Invoicing*` packages, newest first. While 
 
 ## 0.2.0-alpha.2
 
-**Upgrade from `0.2.0-alpha.1`:** this version needs the kernel `0.2.0-alpha.2` or later in the `0.2` minor, and works with Parties `0.2.0-alpha.1` or later in the `0.2` minor. Raise `EolentVersion` to `0.2.0-alpha.2` (if it is lower) and `Eolent.Invoicing` to `0.2.0-alpha.2` in `Directory.Packages.props` (Parties `0.2.0-alpha.2` is released alongside and may be taken in the same change), then restore. There is no schema change; the endpoints behave as before, and a client generated from the description may now send a partial `application/json` PATCH body and handle the print link's `410`.
+**Upgrade from `0.2.0-alpha.1`:** this version needs the kernel `0.2.0-alpha.2` or later in the `0.2` minor, and works with Parties `0.2.0-alpha.1` or later in the `0.2` minor, so Parties does not have to move. In the application's `Directory.Packages.props` raise the kernel version (`EolentVersion` in an application made with `dotnet new eolent-saas`, which sets the `Eolent.Kernel*` packages) to `0.2.0-alpha.2` if it is lower, and `Eolent.Invoicing` to `0.2.0-alpha.2`, then restore. Taking Parties `0.2.0-alpha.2` as well is optional, once it is on nuget.org. There is no schema change; the endpoints behave as before, and a client generated from the description may now send a partial `application/json` PATCH body and handle the print link's `410`.
 
 ### Added
 
