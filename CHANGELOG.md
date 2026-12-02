@@ -6,7 +6,12 @@ Every released version of the `Eolent.Invoicing*` packages, newest first. While 
 
 ### Added
 
-- **The OpenAPI description as a golden file**, `openapi/invoicing.v1.json`: `OpenApiTests` serves the description of a host with Invoicing and Parties (the kernel's `MapEolentOpenApi`, which also checks the manifests' operations) and fails when it differs from the file. The whole Parties surface is in it on purpose, not only the company search the screens of Invoicing call: the file is exactly what an application with both modules serves, so it is generated, not hand-trimmed. The PATCH operations declare two request bodies, `application/merge-patch+json` (no field required) and `application/json` (every field required); they are different types, not interchangeable. The React implementation, eolent-invoicing-react, generates its types from it. After changing an endpoint run the tests with `EOLENT_UPDATE_OPENAPI=1` and commit the file. The description is the one `0.2.0-alpha.1` serves; no endpoint changed.
+- **The OpenAPI description as a golden file**, `openapi/invoicing.v1.json`: `OpenApiTests` serves the description of a host with Invoicing and Parties (the kernel's `MapEolentOpenApi`, which also checks the manifests' operations) and fails when it differs from the file. The whole Parties surface is in it on purpose, not only the company search the screens of Invoicing call: the file is exactly what an application with both modules serves, so it is generated, not hand-trimmed. The React implementation, eolent-invoicing-react, generates its types from it. After changing an endpoint run the tests with `EOLENT_UPDATE_OPENAPI=1` and commit the file.
+
+### Changed
+
+- **Built on the kernel `0.2.0-alpha.2`** (`EolentKernelVersion`; Parties stays at `0.2.0-alpha.1`). Its OpenAPI generation no longer lists required properties in any body of a PATCH, because a PATCH reads every content type it accepts as a JSON Merge Patch: `openapi/invoicing.v1.json` loses the `required` lists of the fourteen `application/json` PATCH bodies (Invoicing and Parties), so a client generated from it may send a partial body with either content type. The kernel's release also pins old transitive packages to supported versions, which changes the lock files.
+- **The print link declares its `410`**: `invoicingPrintLinksOpen` (`GET /api/v1/print/{token}`) answers a used, expired or unknown link with `410 Invoicing.PrintLink.Gone`, which the description now lists as a problem response (`.ProducesProblem(410)`, new in the kernel `0.2.0-alpha.2`), so a generated client can handle it. The behaviour did not change.
 
 ## 0.2.0-alpha.1 (the first release from this repository)
 
