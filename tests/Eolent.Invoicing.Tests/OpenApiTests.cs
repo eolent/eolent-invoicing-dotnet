@@ -26,8 +26,11 @@ public sealed class OpenApiTests
     {
         await using var host = new InvoicingHost();
         var response = await host.Client(InvoicingHost.Admin).GetAsync(new Uri("/openapi/v1.json", UriKind.Relative));
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var current = JsonNode.Parse(await response.Content.ReadAsStringAsync())!.ToJsonString(Indented).Replace("\r\n", "\n", StringComparison.Ordinal) + "\n";
+        var body = await response.Content.ReadAsStringAsync();
+
+        // The kernel builds and checks the description on the first request, not at startup, so a manifest whose operations differ from the endpoints fails here (a 500 whose log names the differences), not in the other tests of the host.
+        Assert.True(response.StatusCode == HttpStatusCode.OK, $"GET /openapi/v1.json answered {(int)response.StatusCode}: the description failed its checks (most often the operations of module.json differ from the endpoints; run the tests with EOLENT_UPDATE_MANIFESTS=1). {body}");
+        var current = JsonNode.Parse(body)!.ToJsonString(Indented).Replace("\r\n", "\n", StringComparison.Ordinal) + "\n";
 
         if (Environment.GetEnvironmentVariable("EOLENT_UPDATE_OPENAPI") == "1")
         {
@@ -38,6 +41,6 @@ public sealed class OpenApiTests
 
         Assert.True(File.Exists(Golden), $"{Golden} is missing; run the tests with EOLENT_UPDATE_OPENAPI=1 to write it.");
         var golden = (await File.ReadAllTextAsync(Golden)).Replace("\r\n", "\n", StringComparison.Ordinal);
-        Assert.True(golden == current, "The OpenAPI description of the module differs from openapi/invoicing.v1.json. Run the tests with EOLENT_UPDATE_OPENAPI=1, check the diff, and commit the file.");
+        Assert.True(golden == current, "The OpenAPI description of the module differs from openapi/invoicing.v1.json: an endpoint changed, or EolentKernelVersion or EolentPartiesVersion was raised (the kernel generates the description, and Parties is part of it). Run the tests with EOLENT_UPDATE_OPENAPI=1, review the diff as a change of the contract, and commit the file.");
     }
 }
