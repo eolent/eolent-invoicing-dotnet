@@ -1,12 +1,12 @@
 # AGENTS.md: the Invoicing module
 
-Guidance for AI coding agents (and humans) working on this module. Read the repository's root `AGENTS.md` first; this file only adds what is specific to the module.
+Guidance for AI coding agents (and humans) working on this module. Read the repository's root `AGENTS.md` first (this module has a repository of its own, eolent-invoicing-dotnet, and uses the kernel and Parties as packages); this file only adds what is specific to the module.
 
 ## What the module is
 
 A module of Eolent (ADR 0004 layout): sales invoices for the selling organisations of a tenant. It depends on Parties (a seller and a customer are Parties companies, held by id and read through `ICompanyLookup`) and offers confirmed invoices to other modules through `IInvoiceLookup`. The PRD is `docs/prd/invoicing.md` and the ERD `docs/erd/invoicing.md` in the hub; **the PRD and the ERD come first; the code follows them.**
 
-Built so far: sellers with bank accounts and number series, tax rates, draft and confirmed invoices with lines, VAT per rate, numbers from the platform's sequence service, the snapshot of the parties, preview, duplicate, the lookup (PRD S1, S2, N1 to N3, T1, I1 to I10 except the catalog parts, X1 to X3, K1, K2). The catalog (units, products, customer groups and settings, price lists, prices, and the price resolution of P4 and P5) is built. The migration side (`IInvoicingMigration`: load an old confirmed invoice with its stored figures and legacy number, check the differences, and `LegacyNumbers.FirstFreeCounter` for the first counter of the new series) is built too. The print page (I11) is built: an HTML page from the snapshot, in the language of the invoice, everything encoded. Every requirement of the PRD has a test; add the module to the `requirements` job of CI (`--module invoicing --fail-on-missing`). Every test names the requirement it proves with `[Trait("requirement", "I3")]`.
+Built so far: sellers with bank accounts and number series, tax rates, draft and confirmed invoices with lines, VAT per rate, numbers from the platform's sequence service, the snapshot of the parties, preview, duplicate, the lookup (PRD S1, S2, N1 to N3, T1, I1 to I10 except the catalog parts, X1 to X3, K1, K2). The catalog (units, products, customer groups and settings, price lists, prices, and the price resolution of P4 and P5) is built. The migration side (`IInvoicingMigration`: load an old confirmed invoice with its stored figures and legacy number, check the differences, and `LegacyNumbers.FirstFreeCounter` for the first counter of the new series) is built too. The print page (I11) is built: an HTML page from the snapshot, in the language of the invoice, everything encoded. Every requirement of the PRD has a test, and the `requirements` job of CI fails when one has none (`--module invoicing --fail-on-missing`). Every test names the requirement it proves with `[Trait("requirement", "I3")]`.
 
 Rules worth knowing: money is `decimal` with two decimals and one rounding rule (`Rounding.Money`, half away from zero); VAT is per rate group (`InvoiceCalculator`); the document number is taken by the data layer inside the transaction that saves the confirmation (`Invoice.RequestNumber` / `AssignNumber`), and the sequence of a series and a year is created when first needed (`ISequenceAdmin.EnsureAsync`, idempotent on PostgreSQL and SQL Server); a confirmed invoice is final and every change of it is a `409 Invoicing.Invoice.NotDraft`. The confirmed event is published in a second commit because the number exists only after the first save.
 
@@ -21,7 +21,7 @@ Rules worth knowing: money is `decimal` with two decimals and one rounding rule 
 | `Eolent.Invoicing.Api` | `module.json`, `InvoicingModule`, endpoints | Application, Infrastructure, Contracts |
 | `Eolent.Invoicing` | the package that references the layers | |
 
-Architecture tests (`tests/Eolent.Architecture.Tests`) and the banned-API analyzer fail a build that breaks these rules. Another module is used through its `Contracts` project only, and only if `module.json` lists it under `dependencies` (ADR 0009).
+The architecture tests (`tests/Eolent.Invoicing.Tests/ArchitectureTests.cs`, the published `Eolent.Architecture` rules) and the banned-API analyzer fail a build that breaks these rules. Another module is used through its `Contracts` project only, and only if `module.json` lists it under `dependencies` (ADR 0009).
 
 ## How to add things (do it in this order)
 
@@ -38,7 +38,7 @@ Architecture tests (`tests/Eolent.Architecture.Tests`) and the banned-API analyz
 - Never set `Version` yourself; the data layer does. A change endpoint must call `CheckIfMatch` before it looks at the body.
 - Do not reference another module's tables, entities or Infrastructure. Use its `Contracts` lookups, and keep only its ids in your tables.
 - A document that must not change after it is issued takes a snapshot of what it needs from other modules (ADR 0009, rule 4).
-- The module ships no migrations: the application owns them (`docs/data-layer.md`).
+- The module ships no migrations: the application owns them (`docs/data-layer.md` of eolent-dotnet).
 
 ## What the platform does for you (so you do not write it again)
 
@@ -48,9 +48,9 @@ Architecture tests (`tests/Eolent.Architecture.Tests`) and the banned-API analyz
 
 ## Tests
 
-`dotnet test tests/Eolent.Invoicing.Tests`. Write the rules as tests of the use cases with the store replaced by a list in memory (see `InvoiceServiceTests`); add a test on a real database for anything the database enforces (unique indexes, constraints) in the data tests of the repository. Name each test after the PRD requirement it checks.
+`dotnet test tests/Eolent.Invoicing.Tests`. Write the rules as tests of the use cases with the store replaced by a list in memory (see `InvoiceServiceTests`); add a test on a real database for anything the database enforces (unique indexes, constraints) in `tests/Shared/InvoicingContract`, which `DatabaseTests` runs on PostgreSQL and SQL Server. Name each test after the PRD requirement it checks.
 
-The store tests of the template run on the in-memory provider: they do not check how a query is translated or how the database compares text and ids. Text search (`Contains`) follows the database collation: on SQL Server it is usually case-insensitive and on PostgreSQL case-sensitive, so decide the rule you want and normalise in the store. The repository's data tests check the patterns the template uses (paging by sort value and id) on a real PostgreSQL and SQL Server (`KeysetPagingContract`); add a test there for any other query shape you introduce.
+The store tests of the template run on the in-memory provider: they do not check how a query is translated or how the database compares text and ids. Text search (`Contains`) follows the database collation: on SQL Server it is usually case-insensitive and on PostgreSQL case-sensitive, so decide the rule you want and normalise in the store. The kernel's data tests check the patterns the template uses (paging by sort value and id) on a real PostgreSQL and SQL Server (`KeysetPagingContract` in eolent-dotnet); add a test to `InvoicingDataContract` for any other query shape you introduce.
 
 ## The print link (PRD I12)
 

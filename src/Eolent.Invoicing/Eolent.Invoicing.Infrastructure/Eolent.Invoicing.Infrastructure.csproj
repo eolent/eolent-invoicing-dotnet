@@ -6,7 +6,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\Eolent.Kernel.Data\Eolent.Kernel.Data.csproj" />
+    <PackageReference Include="Eolent.Kernel.Data" />
     <ProjectReference Include="..\Eolent.Invoicing.Application\Eolent.Invoicing.Application.csproj" />
     <ProjectReference Include="..\Eolent.Invoicing.Contracts\Eolent.Invoicing.Contracts.csproj" />
     <ProjectReference Include="..\Eolent.Invoicing.Domain\Eolent.Invoicing.Domain.csproj" />

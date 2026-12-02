@@ -1,0 +1,27 @@
+# Releasing
+
+Every `Eolent.Invoicing*` package of this repository is released together, with one version (hub ADR 0004 as amended by ADR 0013: lockstep per repository). The release workflow (`.github/workflows/release.yml`) is the kernel's ([eolent-dotnet `docs/releasing.md`](https://github.com/eolent/eolent-dotnet/blob/main/docs/releasing.md)) without the hub documents of the command line tool: it packs, checks, writes the SBOM and attests on every `v*` tag, and publishes only when the two switches below are on. The gates a release must pass are in the hub's [release checklist](https://github.com/eolent/eolent/blob/main/docs/release-checklist.md).
+
+## The two switches that guard publication
+
+1. The repository variable **`PUBLISH_ENABLED`** is `true`. Until the trademark clearance is recorded (`TRADEMARK_CLEARED`), only an alpha (`X.Y.Z-alpha.N`) passes the gate of the pack job, as in the kernel.
+2. The **`release` environment** has a required reviewer (the maintainer). The publish job waits for their approval every time.
+
+The publish job asks nuget.org for a short-lived API key with **trusted publishing** (`NuGet/login`; the repository variable `NUGET_USER` names the nuget.org account) and pushes the packages and their symbols. There is no long-lived API key.
+
+## One-time setup (the maintainer, on the websites)
+
+1. nuget.org, Trusted Publishing: add a policy for the owner of the `Eolent.` prefix, with the repository `eolent/eolent-invoicing-dotnet`, the workflow file `release.yml`, the environment `release` and the packages `Eolent.Invoicing*`. The package ids exist already (`0.1.0-alpha.1` was pushed from eolent-dotnet), so no first push by hand is needed.
+2. GitHub, repository settings: create the environment `release` with the maintainer as required reviewer; add the repository variables `NUGET_USER` and `PUBLISH_ENABLED` (`true`).
+3. ReviewBot: register the repository in the gate of the project, so that pull requests here are reviewed.
+4. After the first release from here, remove `Eolent.Invoicing*` from what the trusted publishing policy of eolent-dotnet may push, if the policy lists packages (hub ADR 0013: a version is published from one repository only).
+
+## To release
+
+1. In a pull request: change `<Version>` in `Directory.Build.props` and the `version` of `src/Eolent.Invoicing/Eolent.Invoicing.Api/module.json` (CI checks that they are equal), restore with `dotnet restore --force-evaluate` and commit the lock files, and move the `Unreleased` entries of `CHANGELOG.md` into a section of the version with its upgrade note. If the release needs a newer kernel or a newer Parties, raise `EolentKernelVersion` or `EolentPartiesVersion` in `Directory.Packages.props` in the same pull request, after that version is on nuget.org, and keep the `versionRange` of the `parties` dependency in `module.json` in step.
+2. Release the React implementation (`eolent-invoicing-react`) with the same version, so the module catalog can name one version for both.
+3. Tag the merge commit `vX.Y.Z-alpha.N` once CI is green on it, and push the tag. The tag must equal the version, or the workflow stops.
+4. Approve the `release` environment. The packages appear on nuget.org after its validation.
+5. Add or update the module's entry in the hub's `modules/catalog.json` (version range of the kernel, package, repository).
+
+A published version cannot be changed or reused. A mistake is fixed with a new version, and the bad one is unlisted.

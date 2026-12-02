@@ -10,4 +10,6 @@
 ## Docs
 
 - [Module guide](AGENTS.md): layout, how to add an entity, an operation, an event, and the rules that are easy to break
-- PRD and ERD: add the links to the hub's `docs/prd/` and `docs/erd/` files here
+- [PRD](https://github.com/eolent/eolent/blob/main/docs/prd/invoicing.md): what the module does, requirement by requirement
+- [ERD](https://github.com/eolent/eolent/blob/main/docs/erd/invoicing.md): its tables, keys and indexes
+- [Repository guide](../../AGENTS.md): versions, tests, rules

@@ -1,0 +1,38 @@
+<Project>
+
+  <!-- Central package management: every version is set here and nowhere else.
+       A new dependency needs its licence checked against docs/adr/0005 in eolent/eolent
+       (allowed-licenses.json is the machine-readable list) and a row in that ADR's table. -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
+    <!-- The kernel release this add-on is built and tested against. The packages accept it and every later version up to the next minor (NuGet's lower bound; the module catalog
+         of the hub states the supported range, >=0.2.0-alpha.1 <0.3.0). The nightly workflow overrides it with a build of the kernel's main branch. -->
+    <EolentKernelVersion Condition="'$(EolentKernelVersion)' == ''">0.2.0-alpha.1</EolentKernelVersion>
+    <!-- The Parties release Invoicing is built against (eolent-parties-dotnet): the source projects use its Contracts only (hub ADR 0009), the tests the whole module.
+         The dependency in module.json (versionRange of "parties") must accept it; CI checks that. -->
+    <EolentPartiesVersion Condition="'$(EolentPartiesVersion)' == ''">0.2.0-alpha.1</EolentPartiesVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageVersion Include="Eolent.Architecture" Version="$(EolentKernelVersion)" />
+    <PackageVersion Include="Eolent.Kernel" Version="$(EolentKernelVersion)" />
+    <PackageVersion Include="Eolent.Kernel.AspNetCore" Version="$(EolentKernelVersion)" />
+    <PackageVersion Include="Eolent.Kernel.Data" Version="$(EolentKernelVersion)" />
+    <PackageVersion Include="Eolent.Kernel.Validation" Version="$(EolentKernelVersion)" />
+    <PackageVersion Include="Eolent.Kernel.Testing" Version="$(EolentKernelVersion)" />
+    <PackageVersion Include="Eolent.Kernel.Testing.Data.PostgreSql" Version="$(EolentKernelVersion)" />
+    <PackageVersion Include="Eolent.Kernel.Testing.Data.SqlServer" Version="$(EolentKernelVersion)" />
+    <PackageVersion Include="Eolent.Parties" Version="$(EolentPartiesVersion)" />
+    <PackageVersion Include="Eolent.Parties.Contracts" Version="$(EolentPartiesVersion)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageVersion Include="Microsoft.AspNetCore.TestHost" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.InMemory" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageVersion Include="xunit" Version="2.9.3" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+
+</Project>

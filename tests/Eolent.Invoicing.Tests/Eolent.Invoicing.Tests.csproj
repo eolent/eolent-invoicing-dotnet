@@ -15,8 +15,22 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Eolent.Invoicing\Eolent.Invoicing\Eolent.Invoicing.csproj" />
-    <ProjectReference Include="..\..\src\Eolent.Parties\Eolent.Parties\Eolent.Parties.csproj" />
-    <ProjectReference Include="..\..\src\Eolent.Kernel.Testing\Eolent.Kernel.Testing.csproj" />
+    <!-- The Parties module from its package (eolent-parties-dotnet): the tests host both modules, as an application does. -->
+    <PackageReference Include="Eolent.Parties" />
+    <!-- The kernel's test-only packages (NuGet development dependencies, hub ADR 0013): the test token issuer, and a real PostgreSQL and SQL Server in Docker for the data contract. -->
+    <PackageReference Include="Eolent.Kernel.Testing" />
+    <PackageReference Include="Eolent.Kernel.Testing.Data.PostgreSql" />
+    <PackageReference Include="Eolent.Kernel.Testing.Data.SqlServer" />
+    <!-- The architecture rules as a library (ArchitectureTests); GeneratePathProperty gives the folder of the package, whose layer rule files are copied next to the tests. -->
+    <PackageReference Include="Eolent.Architecture" GeneratePathProperty="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Shared\InvoicingContract\*.cs" LinkBase="InvoicingContract" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="$(PkgEolent_Architecture)/build/layer-rules/**/BannedSymbols.txt" Link="layer-rules/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Visible="false" />
   </ItemGroup>
 
   <ItemGroup>

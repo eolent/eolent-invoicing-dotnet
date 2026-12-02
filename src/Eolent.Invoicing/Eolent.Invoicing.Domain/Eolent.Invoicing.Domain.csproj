@@ -6,7 +6,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\Eolent.Kernel\Eolent.Kernel.csproj" />
+    <PackageReference Include="Eolent.Kernel" />
   </ItemGroup>
 
 </Project>

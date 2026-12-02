@@ -6,8 +6,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\Eolent.Kernel.AspNetCore\Eolent.Kernel.AspNetCore.csproj" />
-    <ProjectReference Include="..\..\Eolent.Kernel\Eolent.Kernel.csproj" />
+    <PackageReference Include="Eolent.Kernel.AspNetCore" />
+    <PackageReference Include="Eolent.Kernel" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 

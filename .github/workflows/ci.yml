@@ -1,0 +1,101 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  # A new push to a pull request cancels the run of the commit it replaces; runs on main are never cancelled.
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - run: dotnet restore --locked-mode
+      - run: dotnet build --no-restore -c Release
+      # The module's tests and the architecture rules. Tests marked [Trait("Category", "Database")] need a real database and run in the data jobs below.
+      - run: dotnet test --no-build -c Release --filter "Category!=Database"
+      - name: Pack (proves every source project packs)
+        run: dotnet pack --no-build -c Release -o artifacts
+      - name: Check the packages (metadata, readme, icon, licence, symbols, prefix)
+        run: python3 build/check-packages.py artifacts
+      - name: The module manifest has the version of the packages
+        run: |
+          version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props | head -n 1)
+          manifest=$(python3 -c 'import json; print(json.load(open("src/Eolent.Invoicing/Eolent.Invoicing.Api/module.json"))["version"])')
+          [[ "$version" == "$manifest" ]] || { echo "module.json has version $manifest, the packages $version: they must be equal (hub ADR 0004)."; exit 1; }
+      - name: The dependency on Parties is the same in module.json and in the packages
+        run: |
+          build/check-dependency-range.py --self-test
+          build/check-dependency-range.py
+      - name: The release gate refuses what it should
+        run: build/check-release-version.sh --self-test
+
+  data:
+    name: data (${{ matrix.database }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        database: [postgresql, sqlserver]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - run: dotnet restore --locked-mode
+      - run: dotnet build --no-restore -c Release
+      - name: The data contract on a real ${{ matrix.database }} (Docker, Testcontainers)
+        run: dotnet test --no-build -c Release --filter "Database=${{ matrix.database }}"
+
+  licences:
+    name: licences
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - run: dotnet tool restore
+      - run: dotnet restore --locked-mode
+      - name: Check dependency licences against ADR 0005
+        run: >
+          dotnet nuget-license
+          -i Eolent.Invoicing.sln
+          -t
+          -a allowed-licenses.json
+          -mapping license-url-mappings.json
+          -override license-overrides.json
+          -ignore license-ignored-packages.json
+          -o Table
+
+  # Every requirement of the module's PRD has a test that names it (hub docs/prd/README.md).
+  # The hub commit is pinned, so a change of the PRD reaches this check as a deliberate update of HUB_REF.
+  requirements:
+    name: requirements have tests
+    runs-on: ubuntu-latest
+    env:
+      HUB_REF: 90c4c97ac5208a28a3fa4800a252ded5c3c5551e
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: eolent/eolent
+          ref: ${{ env.HUB_REF }}
+          path: hub
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Invoicing (every requirement of the PRD has a test)
+        run: node hub/scripts/requirements-check.mjs hub/docs/prd/invoicing.md tests/Eolent.Invoicing.Tests tests/Shared/InvoicingContract --module invoicing --fail-on-missing

@@ -1,0 +1,60 @@
+# AGENTS.md
+
+Guidance for AI coding agents (and humans) working in this repository. The module itself has its own guide, [`src/Eolent.Invoicing/AGENTS.md`](src/Eolent.Invoicing/AGENTS.md): read both.
+
+## What this repository is
+
+The C# implementation of the **Invoicing** add-on module of Eolent (hub [ADR 0013](https://github.com/eolent/eolent/blob/main/docs/adr/0013-add-on-modules.md)). The specification lives in the hub, [eolent/eolent](https://github.com/eolent/eolent): the PRD `docs/prd/invoicing.md`, the ERD `docs/erd/invoicing.md`, the API conventions and the ADRs. When this code and the specification disagree, the specification wins, and the fix is a pull request in one of the two repositories, not a silent difference.
+
+The kernel and Parties are **not** here: this repository uses the released `Eolent.Kernel*` packages (from [eolent-dotnet](https://github.com/eolent/eolent-dotnet)) and `Eolent.Parties*` packages (from [eolent-parties-dotnet](https://github.com/eolent/eolent-parties-dotnet)) from nuget.org, like any application. The source projects use only `Eolent.Parties.Contracts` (hub ADR 0009); the tests host the whole Parties module. Something Invoicing needs from the kernel or from Parties is a change there first, released, then taken here by raising `EolentKernelVersion` or `EolentPartiesVersion`.
+
+## Layout
+
+```
+Eolent.Invoicing.sln
+global.json                 SDK version
+Directory.Build.props       shared settings, package metadata, the one version of this repository's packages
+Directory.Build.targets     the layer rules: the Eolent.Architecture package in every src project
+Directory.Packages.props    central package management: every dependency version, only here; EolentKernelVersion and EolentPartiesVersion are the releases this builds on
+nuget.config                nuget.org only
+allowed-licenses.json, license-*.json   the licence scan of ADR 0005 (the same lists as the kernel's)
+src/Eolent.Invoicing/       the module: five layer projects and the package Eolent.Invoicing (see its AGENTS.md)
+tests/Eolent.Invoicing.Tests  the module's tests, the architecture rules (ArchitectureTests) and the data contract on real databases (DatabaseTests)
+tests/Shared/InvoicingContract  the data contract: what the database enforces for the module
+build/                      the package checks and the release gate, as in the kernel; check-dependency-range.py compares the manifest's range of parties with EolentPartiesVersion
+```
+
+## Versions
+
+- One version for every package of this repository (`<Version>` in `Directory.Build.props`), and the `version` of `module.json` equals it (hub ADR 0004 as amended by ADR 0013: lockstep per repository).
+- `EolentKernelVersion` in `Directory.Packages.props` is the kernel release this builds against. While the major version is `0`, a version of Invoicing supports one kernel minor and one Parties minor: `0.2.x` of Invoicing needs a `0.2` kernel and a `0.2` Parties. The dependency on Parties is written twice, as the `versionRange` of `parties` in `module.json` (the kernel checks it at start) and as `EolentPartiesVersion`; CI checks that they agree. The hub's module catalog (`modules/catalog.json`) records the range.
+- The .NET and the React implementation of the module (`eolent-invoicing-react`) are released together with the same version.
+
+## Tests
+
+- `dotnet test --filter "Category!=Database"`: the module's tests (use cases with the stores in memory, the HTTP surface on a test host, the generated manifest operations) and `ArchitectureTests`, which apply the published `Eolent.Architecture` rules to this repository.
+- `dotnet test --filter "Database=postgresql"` and `"Database=sqlserver"`: `DatabaseTests` runs `InvoicingDataContract` on a real database, through `PostgreSqlTestServer` and `SqlServerTestServer` of the kernel's test packages. Docker must run. Every class that needs a database carries `[Trait("Category", "Database")]` and `[Trait("Database", "<name>")]`; CI selects by them.
+- Every test of a PRD requirement says so with `[Trait("requirement", "C1")]`; CI runs the hub's `scripts/requirements-check.mjs` and fails on a requirement without a test.
+- After changing an endpoint run the tests with `EOLENT_UPDATE_MANIFESTS=1` (they rewrite the `operations` of `module.json`), build, and run them again.
+
+## Rules
+
+1. Warnings are errors. Do not suppress an analyzer to make the build pass; fix the code.
+2. Target `net10.0`. SemVer with prerelease tags `-alpha.N`, `-beta.N`, `-rc.N`.
+3. A new NuGet dependency must be permissive (hub ADR 0005). Add its version to `Directory.Packages.props` only. The `licences` check fails on a licence that is not in `allowed-licenses.json`.
+4. Sign off every commit (`git commit -s`); the DCO check rejects unsigned commits.
+5. Never commit secrets, credentials, tokens or personal data. Sample data uses invented names and the domains `example.com`, `*.example` and `*.test`.
+6. Keep pull requests small and tied to one plan item.
+7. This repository is public. A file, test or commit message names no customer, employer, internal project or private repository, and holds no path of a machine.
+
+## Standards
+
+ReviewBot holds pull requests here to the rules the hub generates from its ADRs; see the comments of [`.reviewbot.yaml`](.reviewbot.yaml). Releases: [`docs/releasing.md`](docs/releasing.md).
+
+## Checks before proposing a change
+
+```bash
+dotnet build
+dotnet test --filter "Category!=Database"
+dotnet tool restore && dotnet restore && dotnet nuget-license -i Eolent.Invoicing.sln -t -a allowed-licenses.json -mapping license-url-mappings.json -override license-overrides.json -ignore license-ignored-packages.json -o Table
+```
