@@ -27,7 +27,7 @@ jobs:
       - name: The .editorconfig is the kernel's
         run: |
           diff -u kernel/.editorconfig .editorconfig || { echo "The .editorconfig differs from the one of eolent/eolent-dotnet main: copy it here."; exit 1; }
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
       - name: Pack the kernel at a nightly version
