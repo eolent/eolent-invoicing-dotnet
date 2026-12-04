@@ -42,6 +42,22 @@ jobs:
       - name: The release gate refuses what it should
         run: build/check-release-version.sh --self-test
 
+  # Formatting (CONTRIBUTING.md): the code is laid out as `dotnet format` lays it out, by the rules in .editorconfig (the same as in eolent-dotnet). The build already fails on
+  # the code-style and naming rules (EnforceCodeStyleInBuild); this job also checks whitespace, line breaks and the order of usings. Fix a failure with `dotnet format`.
+  format:
+    name: format
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - run: dotnet restore --locked-mode
+      - name: Whitespace and usings
+        run: dotnet format whitespace Eolent.Invoicing.sln --verify-no-changes --verbosity diagnostic
+      - name: Code style and naming
+        run: dotnet format style Eolent.Invoicing.sln --no-restore --verify-no-changes --verbosity diagnostic
+
   data:
     name: data (${{ matrix.database }})
     runs-on: ubuntu-latest

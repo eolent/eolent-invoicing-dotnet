@@ -41,6 +41,7 @@ build/                      the package checks and the release gate, as in the k
 ## Rules
 
 1. Warnings are errors. Do not suppress an analyzer to make the build pass; fix the code.
+   Formatting is part of it: run `dotnet format` before pushing. The CI job `format` fails a pull request whose code `dotnet format whitespace` or `dotnet format style` would change (CONTRIBUTING.md).
 2. Target `net10.0`. SemVer with prerelease tags `-alpha.N`, `-beta.N`, `-rc.N`.
 3. A new NuGet dependency must be permissive (hub ADR 0005). Add its version to `Directory.Packages.props` only. The `licences` check fails on a licence that is not in `allowed-licenses.json`.
 4. Sign off every commit (`git commit -s`); the DCO check rejects unsigned commits.
@@ -55,6 +56,7 @@ ReviewBot holds pull requests here to the rules the hub generates from its ADRs;
 ## Checks before proposing a change
 
 ```bash
+dotnet format           # then commit what it changed; CI checks with --verify-no-changes
 dotnet build
 dotnet test --filter "Category!=Database"
 dotnet tool restore && dotnet restore && dotnet nuget-license -i Eolent.Invoicing.sln -t -a allowed-licenses.json -mapping license-url-mappings.json -override license-overrides.json -ignore license-ignored-packages.json -o Table
