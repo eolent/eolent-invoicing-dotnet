@@ -4,6 +4,19 @@ Every released version of the `Eolent.Invoicing*` packages, newest first. While 
 
 ## Unreleased
 
+## 0.2.0-alpha.2
+
+**Upgrade from `0.2.0-alpha.1`:** this version needs the kernel `0.2.0-alpha.2` or later in the `0.2` minor, and works with Parties `0.2.0-alpha.1` or later in the `0.2` minor, so Parties does not have to move. In the application's `Directory.Packages.props` raise the kernel version (`EolentVersion` in an application made with `dotnet new eolent-saas`, which sets the `Eolent.Kernel*` packages) to `0.2.0-alpha.2` if it is lower, and `Eolent.Invoicing` to `0.2.0-alpha.2`, then restore. Taking Parties `0.2.0-alpha.2` as well is optional, once it is on nuget.org. There is no schema change; the endpoints behave as before, and a client generated from the description may now send a partial `application/json` PATCH body and handle the print link's `410`.
+
+### Added
+
+- **The OpenAPI description as a golden file**, `openapi/invoicing.v1.json`: `OpenApiTests` serves the description of a host with Invoicing and Parties (the kernel's `MapEolentOpenApi`, which also checks the manifests' operations) and fails when it differs from the file. The whole Parties surface is in it on purpose, not only the company search the screens of Invoicing call: the file is exactly what an application with both modules serves, so it is generated, not hand-trimmed. The React implementation, eolent-invoicing-react, generates its types from it. After changing an endpoint run the tests with `EOLENT_UPDATE_OPENAPI=1` and commit the file.
+
+### Changed
+
+- **Built on the kernel `0.2.0-alpha.2`** (`EolentKernelVersion`; Parties stays at `0.2.0-alpha.1`). Its OpenAPI generation no longer lists required properties in any body of a PATCH, because a PATCH reads every content type it accepts as a JSON Merge Patch: `openapi/invoicing.v1.json` loses the `required` lists of the fourteen `application/json` PATCH bodies (Invoicing and Parties), so a client generated from it may send a partial body with either content type. The kernel's release also pins old transitive packages to supported versions, which changes the lock files.
+- **The print link declares its `410`**: `invoicingPrintLinksOpen` (`GET /api/v1/print/{token}`) answers a used, expired or unknown link with `410 Invoicing.PrintLink.Gone`, which the description now lists as a problem response (`.ProducesProblem(410)`, new in the kernel `0.2.0-alpha.2`), so a generated client can handle it. The behaviour did not change.
+
 ## 0.2.0-alpha.1 (the first release from this repository)
 
 The Invoicing module leaves the kernel repository and becomes an add-on with a repository of its own (hub [ADR 0013](https://github.com/eolent/eolent/blob/main/docs/adr/0013-add-on-modules.md)). The package ids do not change: `0.1.0-alpha.1` was published from [eolent-dotnet](https://github.com/eolent/eolent-dotnet), with the kernel, and this is the next version. The history of the module's code came along (`git filter-repo`), so `git log` and `git blame` go back to its first commit. The module itself and its HTTP contract are unchanged since `0.1.0-alpha.1`.

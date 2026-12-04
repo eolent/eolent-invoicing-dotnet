@@ -1,14 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using Eolent.Invoicing.DataContract;
+using Eolent.Invoicing.Infrastructure;
 using Eolent.Kernel.Data;
 using Eolent.Kernel.Data.PostgreSql;
 using Eolent.Kernel.Data.SqlServer;
 using Eolent.Kernel.Tenants;
 using Eolent.Kernel.Testing.Data.PostgreSql;
 using Eolent.Kernel.Testing.Data.SqlServer;
-using Eolent.Invoicing.DataContract;
-using Eolent.Invoicing.Infrastructure;
 using Eolent.Parties.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 

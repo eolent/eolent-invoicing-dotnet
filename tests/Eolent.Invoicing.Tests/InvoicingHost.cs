@@ -7,6 +7,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Eolent.Invoicing.Api;
 using Eolent.Kernel.AspNetCore;
 using Eolent.Kernel.Authorization;
 using Eolent.Kernel.Data;
@@ -14,7 +15,6 @@ using Eolent.Kernel.Modules;
 using Eolent.Kernel.Settings;
 using Eolent.Kernel.Tenants;
 using Eolent.Kernel.Testing;
-using Eolent.Invoicing.Api;
 using Eolent.Parties.Api;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
@@ -118,6 +118,9 @@ public sealed class InvoicingHost : IAsyncDisposable
         _app.UseEolentAuthorization();
         _app.MapEolentParties();
         _app.MapEolentInvoicing();
+        // The OpenAPI description of a host with Invoicing and the Parties module it depends on (the screens of Invoicing call both); OpenApiTests keeps it as the golden file openapi/invoicing.v1.json,
+        // from which eolent-invoicing-react generates its types.
+        _app.MapEolentOpenApi(options => options.Title = "Eolent Invoicing");
         _app.StartAsync().GetAwaiter().GetResult();
     }
 

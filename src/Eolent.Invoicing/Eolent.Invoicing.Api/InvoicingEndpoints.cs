@@ -183,7 +183,8 @@ public static class InvoicingEndpoints
             .Produces<PrintLinkResponse>(StatusCodes.Status201Created);
         endpoints.MapGet("/api/v1/print/{token}", (Func<string, HttpContext, PrintLinkService, Task<IResult>>)OpenPrintLinkAsync)
             .EolentOperation(Module, "invoicingPrintLinksOpen", Tenancy.None, null, "The printable invoice of a print link, as an HTML page with a strict Content-Security-Policy. The link is the only credential; it is consumed by the first request, and a repeat, an expired or an unknown link is 410.")
-            .Produces(StatusCodes.Status200OK, contentType: "text/html");
+            .Produces(StatusCodes.Status200OK, contentType: "text/html")
+            .ProducesProblem(StatusCodes.Status410Gone);
         endpoints.MapPost("/api/v1/invoices/{invoiceId}/duplicate", (Func<string, HttpContext, InvoiceService, Task<IResult>>)DuplicateAsync)
             .RequirePermission("Invoicing.Invoices.Create")
             .EolentOperation(Module, "invoicingInvoicesDuplicate", Tenancy.TenantScoped, "Invoice", "Copy an invoice into a new draft: the header with today's dates and the lines, no number.")
