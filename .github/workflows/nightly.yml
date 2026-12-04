@@ -23,6 +23,9 @@ jobs:
           repository: eolent/eolent-dotnet
           ref: main
           path: kernel
+      # The formatting rules are a copy of the kernel's (CONTRIBUTING.md: a change to a rule starts there). A difference is drift: copy the kernel's file here.
+      - name: The .editorconfig is the kernel's
+        run: diff -u kernel/.editorconfig .editorconfig || { echo "The .editorconfig differs from the one of eolent/eolent-dotnet main: copy it here."; exit 1; }
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
