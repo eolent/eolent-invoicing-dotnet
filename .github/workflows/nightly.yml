@@ -17,13 +17,17 @@ jobs:
     name: add-on against kernel main
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
         with:
           repository: eolent/eolent-dotnet
           ref: main
           path: kernel
-      - uses: actions/setup-dotnet@v4
+      # The formatting rules are a copy of the kernel's (CONTRIBUTING.md: a change to a rule starts there). A difference is drift: copy the kernel's file here.
+      - name: The .editorconfig is the kernel's
+        run: |
+          diff -u kernel/.editorconfig .editorconfig || { echo "The .editorconfig differs from the one of eolent/eolent-dotnet main: copy it here."; exit 1; }
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
       - name: Pack the kernel at a nightly version

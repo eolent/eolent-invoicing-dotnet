@@ -18,8 +18,8 @@ jobs:
     name: build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
       - run: dotnet restore --locked-mode
@@ -42,6 +42,22 @@ jobs:
       - name: The release gate refuses what it should
         run: build/check-release-version.sh --self-test
 
+  # Formatting (CONTRIBUTING.md): the code is laid out as `dotnet format` lays it out, by the rules in .editorconfig (the same as in eolent-dotnet). The build already fails on
+  # the code-style and naming rules (EnforceCodeStyleInBuild); this job also checks whitespace, line breaks and the order of usings. Fix a failure with `dotnet format`.
+  format:
+    name: format
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - run: dotnet restore --locked-mode
+      - name: Whitespace and usings
+        run: dotnet format whitespace Eolent.Invoicing.sln --no-restore --verify-no-changes
+      - name: Code style and naming
+        run: dotnet format style Eolent.Invoicing.sln --no-restore --verify-no-changes
+
   data:
     name: data (${{ matrix.database }})
     runs-on: ubuntu-latest
@@ -50,8 +66,8 @@ jobs:
       matrix:
         database: [postgresql, sqlserver]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
       - run: dotnet restore --locked-mode
@@ -63,8 +79,8 @@ jobs:
     name: licences
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
       - run: dotnet tool restore
@@ -88,8 +104,8 @@ jobs:
     env:
       HUB_REF: 90c4c97ac5208a28a3fa4800a252ded5c3c5551e
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
         with:
           repository: eolent/eolent
           ref: ${{ env.HUB_REF }}

@@ -21,6 +21,7 @@ allowed-licenses.json, license-*.json   the licence scan of ADR 0005 (the same l
 src/Eolent.Invoicing/       the module: five layer projects and the package Eolent.Invoicing (see its AGENTS.md)
 tests/Eolent.Invoicing.Tests  the module's tests, the architecture rules (ArchitectureTests) and the data contract on real databases (DatabaseTests)
 tests/Shared/InvoicingContract  the data contract: what the database enforces for the module
+openapi/invoicing.v1.json   the OpenAPI description of a host with Invoicing and Parties (golden file, OpenApiTests); the React implementation generates its types from it
 build/                      the package checks and the release gate, as in the kernel; check-dependency-range.py compares the manifest's range of parties with EolentPartiesVersion
 ```
 
@@ -35,11 +36,12 @@ build/                      the package checks and the release gate, as in the k
 - `dotnet test --filter "Category!=Database"`: the module's tests (use cases with the stores in memory, the HTTP surface on a test host, the generated manifest operations) and `ArchitectureTests`, which apply the published `Eolent.Architecture` rules to this repository.
 - `dotnet test --filter "Database=postgresql"` and `"Database=sqlserver"`: `DatabaseTests` runs `InvoicingDataContract` on a real database, through `PostgreSqlTestServer` and `SqlServerTestServer` of the kernel's test packages. Docker must run. Every class that needs a database carries `[Trait("Category", "Database")]` and `[Trait("Database", "<name>")]`; CI selects by them.
 - Every test of a PRD requirement says so with `[Trait("requirement", "C1")]`; CI runs the hub's `scripts/requirements-check.mjs` and fails on a requirement without a test.
-- After changing an endpoint run the tests with `EOLENT_UPDATE_MANIFESTS=1` (they rewrite the `operations` of `module.json`), build, and run them again.
+- After changing an endpoint run the tests with `EOLENT_UPDATE_MANIFESTS=1` (they rewrite the `operations` of `module.json`), build, and run them again; then with `EOLENT_UPDATE_OPENAPI=1`, which rewrites `openapi/invoicing.v1.json`, the golden OpenAPI description (Invoicing and Parties) that eolent-invoicing-react generates its types from. Commit both. The file holds the whole Parties surface on purpose (it is what a host with both modules serves, not trimmed to what the screens call). Its PATCH operations accept `application/merge-patch+json` and `application/json`, both read as a JSON Merge Patch, so neither lists required properties. The file is generated, never edited by hand (the next update run overwrites a hand edit). Raising `EolentPartiesVersion` (and with it the `parties` range of `module.json`) is followed by an update run, so the Parties part of the file is always the Parties release the tests load; `OpenApiTests` fails until it is. An error status an endpoint answers beyond the kernel's standard ones is declared with `.ProducesProblem(status)` (the print link's `410`), so the description and the React types list it. The same holds for raising `EolentKernelVersion`: the kernel generates the description, so a new kernel can change the file even when no endpoint here changed (the kernel `0.2.0-alpha.2` dropped the `required` lists of the `application/json` PATCH bodies, for example). Review that diff as a change of the contract the React implementation is generated from.
 
 ## Rules
 
 1. Warnings are errors. Do not suppress an analyzer to make the build pass; fix the code.
+   Formatting is part of it: run `dotnet format` before pushing. The CI job `format` fails a pull request whose code `dotnet format whitespace` or `dotnet format style` would change (CONTRIBUTING.md).
 2. Target `net10.0`. SemVer with prerelease tags `-alpha.N`, `-beta.N`, `-rc.N`.
 3. A new NuGet dependency must be permissive (hub ADR 0005). Add its version to `Directory.Packages.props` only. The `licences` check fails on a licence that is not in `allowed-licenses.json`.
 4. Sign off every commit (`git commit -s`); the DCO check rejects unsigned commits.
@@ -54,6 +56,7 @@ ReviewBot holds pull requests here to the rules the hub generates from its ADRs;
 ## Checks before proposing a change
 
 ```bash
+dotnet format           # then commit what it changed; CI checks with --verify-no-changes
 dotnet build
 dotnet test --filter "Category!=Database"
 dotnet tool restore && dotnet restore && dotnet nuget-license -i Eolent.Invoicing.sln -t -a allowed-licenses.json -mapping license-url-mappings.json -override license-overrides.json -ignore license-ignored-packages.json -o Table
