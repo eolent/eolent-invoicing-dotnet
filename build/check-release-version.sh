@@ -57,7 +57,7 @@ version="${1:?usage: build/check-release-version.sh <version>}"
 if check "$version" "${TRADEMARK_CLEARED:-}"; then
   echo "Version $version may be packed for release."
 else
-  echo "Version $version is not an alpha prerelease (X.Y.Z-alpha.N) and no trademark clearance is recorded (the repository variable TRADEMARK_CLEARED is not \"true\")." >&2
-  echo "Until the maintainer records the clearance (docs/releasing.md), only an -alpha.N version is released." >&2
+  echo "Version $version is not an alpha prerelease (X.Y.Z-alpha.N or X.Y.Z-alpha.N.M) and no trademark clearance is recorded (the repository variable TRADEMARK_CLEARED is not \"true\")." >&2
+  echo "Until the maintainer records the clearance (docs/releasing.md), only an -alpha.N (or -alpha.N.M) version is released." >&2
   exit 1
 fi
