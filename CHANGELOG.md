@@ -8,7 +8,7 @@ Every released version of the `Eolent.Invoicing*` packages, newest first. While 
 
 **The version jumps from `0.2.0-alpha.2` to `0.2.0-alpha.6`:** from this release on, the whole of Eolent has one version (hub ADR 0024), so this module takes the version of the kernel it is released with. Versions `0.2.0-alpha.3` to `0.2.0-alpha.5` of these packages were never tagged or published.
 
-**Upgrade from `0.2.0-alpha.2`:** this version needs the kernel `0.2.0-alpha.6` or later in the `0.2` minor. Raise the kernel (`EolentVersion` in an application made with `dotnet new eolent-saas`), `Eolent.Parties` and `Eolent.Invoicing` to `0.2.0-alpha.6` in `Directory.Packages.props`, then restore. Invoicing still accepts Parties `0.2.0-alpha.1` or later in the `0.2` minor (`versionRange` in `module.json`).
+**Upgrade from `0.2.0-alpha.2`:** this version needs the kernel `0.2.0-alpha.6` or later in the `0.2` minor. Raise the kernel (`EolentVersion` in an application made with `dotnet new eolent-saas`), `Eolent.Parties` and `Eolent.Invoicing` to `0.2.0-alpha.6` in `Directory.Packages.props`, then restore. The packages now need `Eolent.Parties.Contracts` `0.2.0-alpha.6` or later (NuGet's lower bound), so Parties moves with Invoicing.
 
 ### Changed
 
