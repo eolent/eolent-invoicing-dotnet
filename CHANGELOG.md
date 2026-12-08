@@ -4,6 +4,17 @@ Every released version of the `Eolent.Invoicing*` packages, newest first. While 
 
 ## Unreleased
 
+## 0.2.0-alpha.6
+
+**The version jumps from `0.2.0-alpha.2` to `0.2.0-alpha.6`:** from this release on, the whole of Eolent has one version (hub ADR 0024), so this module takes the version of the kernel it is released with. Versions `0.2.0-alpha.3` to `0.2.0-alpha.5` of these packages were never tagged or published.
+
+**Upgrade from `0.2.0-alpha.2`:** this version needs the kernel `0.2.0-alpha.6` or later in the `0.2` minor. Raise the kernel (`EolentVersion` in an application made with `dotnet new eolent-saas`), `Eolent.Parties` and `Eolent.Invoicing` to `0.2.0-alpha.6` in `Directory.Packages.props`, then restore. Invoicing still accepts Parties `0.2.0-alpha.1` or later in the `0.2` minor (`versionRange` in `module.json`).
+
+### Changed
+
+- **Built on the kernel `0.2.0-alpha.6` and Parties `0.2.0-alpha.6`** (`EolentKernelVersion`, `EolentPartiesVersion`; Parties was `0.2.0-alpha.1`). The module's code did not change.
+- **Transitive packages at 11.0.0**, from the kernel `0.2.0-alpha.6`: `Microsoft.Extensions.DependencyInjection`, `Microsoft.Extensions.DependencyInjection.Abstractions` and `Microsoft.Extensions.Logging.Abstractions` (were 10.0.15), and the new `System.Diagnostics.DiagnosticSource`. An application that pins `Microsoft.Extensions.*` at 10.x in its `Directory.Packages.props` moves those pins to 11.0.0.
+
 ## 0.2.0-alpha.2
 
 **Upgrade from `0.2.0-alpha.1`:** this version needs the kernel `0.2.0-alpha.2` or later in the `0.2` minor, and works with Parties `0.2.0-alpha.1` or later in the `0.2` minor, so Parties does not have to move. In the application's `Directory.Packages.props` raise the kernel version (`EolentVersion` in an application made with `dotnet new eolent-saas`, which sets the `Eolent.Kernel*` packages) to `0.2.0-alpha.2` if it is lower, and `Eolent.Invoicing` to `0.2.0-alpha.2`, then restore. Taking Parties `0.2.0-alpha.2` as well is optional, once it is on nuget.org. There is no schema change; the endpoints behave as before, and a client generated from the description may now send a partial `application/json` PATCH body and handle the print link's `410`.

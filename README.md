@@ -2,7 +2,7 @@
 
 The **Invoicing** add-on module of [Eolent](https://github.com/eolent/eolent): sales invoices with sellers, bank accounts and number series, tax rates and VAT per rate, gap-free numbers from the platform's sequence, a frozen snapshot of the parties on a confirmed invoice, a catalog with price lists, a print page, and a migration path for invoices from an older system.
 
-It is an add-on, not part of the kernel: it lives in its own repository, has its own version line, and is built on the released packages of the kernel (`Eolent.Kernel*`, from [eolent-dotnet](https://github.com/eolent/eolent-dotnet)) and of [Parties](https://github.com/eolent/eolent-parties-dotnet), whose companies are the sellers and customers (hub ADR 0013). It uses Parties only through `Eolent.Parties.Contracts` (hub ADR 0009).
+It is an add-on, not part of the kernel: it lives in its own repository, has the version of the kernel it is released with, and is built on the released packages of the kernel (`Eolent.Kernel*`, from [eolent-dotnet](https://github.com/eolent/eolent-dotnet)) and of [Parties](https://github.com/eolent/eolent-parties-dotnet), whose companies are the sellers and customers (hub ADR 0013). It uses Parties only through `Eolent.Parties.Contracts` (hub ADR 0009).
 
 ## Use it in an application
 
