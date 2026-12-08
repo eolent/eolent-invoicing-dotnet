@@ -13,7 +13,7 @@ Every released version of the `Eolent.Invoicing*` packages, newest first. While 
 ### Changed
 
 - **Built on the kernel `0.2.0-alpha.6` and Parties `0.2.0-alpha.6`** (`EolentKernelVersion`, `EolentPartiesVersion`; Parties was `0.2.0-alpha.1`). The module's code did not change.
-- **Transitive packages at 11.0.0**, from the kernel `0.2.0-alpha.6`: `Microsoft.Extensions.DependencyInjection`, `Microsoft.Extensions.DependencyInjection.Abstractions` and `Microsoft.Extensions.Logging.Abstractions` (were 10.0.15), and the new `System.Diagnostics.DiagnosticSource`. An application that pins `Microsoft.Extensions.*` at 10.x in its `Directory.Packages.props` moves those pins to 11.0.0.
+- **Transitive packages at 11.0.0**, from the kernel `0.2.0-alpha.6`: `Microsoft.Extensions.DependencyInjection`, `Microsoft.Extensions.DependencyInjection.Abstractions` and `Microsoft.Extensions.Logging.Abstractions` (were 10.0.15), and `System.Diagnostics.DiagnosticSource` (was 1.3.2). An application that pins `Microsoft.Extensions.*` at 10.x in its `Directory.Packages.props` moves those pins to 11.0.0.
 
 ## 0.2.0-alpha.2
 
