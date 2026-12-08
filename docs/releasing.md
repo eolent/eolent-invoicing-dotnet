@@ -4,7 +4,7 @@ Every `Eolent.Invoicing*` package of this repository is released together, with 
 
 ## The two switches that guard publication
 
-1. The repository variable **`PUBLISH_ENABLED`** is `true`. Until the trademark clearance is recorded (`TRADEMARK_CLEARED`), only an alpha (`X.Y.Z-alpha.N`) passes the gate of the pack job, as in the kernel.
+1. The repository variable **`PUBLISH_ENABLED`** is `true`. Until the trademark clearance is recorded (`TRADEMARK_CLEARED`), only an alpha (`X.Y.Z-alpha.N`, or `X.Y.Z-alpha.N.M` for a fix) passes the gate of the pack job, as in the kernel.
 2. The **`release` environment** has a required reviewer (the maintainer). The publish job waits for their approval every time.
 
 The publish job asks nuget.org for a short-lived API key with **trusted publishing** (`NuGet/login`; the repository variable `NUGET_USER` names the nuget.org account) and pushes the packages and their symbols. There is no long-lived API key.
@@ -18,9 +18,11 @@ The publish job asks nuget.org for a short-lived API key with **trusted publishi
 
 ## To release
 
-1. In a pull request: change `<Version>` in `Directory.Build.props` and the `version` of `src/Eolent.Invoicing/Eolent.Invoicing.Api/module.json` (CI checks that they are equal), restore with `dotnet restore --force-evaluate` and commit the lock files, and move the `Unreleased` entries of `CHANGELOG.md` into a section of the version with its upgrade note. If the release needs a newer kernel or a newer Parties, raise `EolentKernelVersion` or `EolentPartiesVersion` in `Directory.Packages.props` in the same pull request, after that version is on nuget.org, and keep the `versionRange` of the `parties` dependency in `module.json` in step.
-2. Release the React implementation (`eolent-invoicing-react`) with the same version, so the module catalog can name one version for both.
-3. Tag the merge commit `vX.Y.Z-alpha.N` once CI is green on it, and push the tag. The tag must equal the version, or the workflow stops.
+One version for all of Eolent (hub ADR 0013, amended): the module is released with every kernel release, with the kernel's version, even when nothing in it changed, and its .NET and React implementations release together. A fix between two kernel releases takes the kernel's version with one more number (`0.2.0-alpha.6.1`), which sorts after it and before the next kernel release.
+
+1. After the kernel release is on nuget.org, in a pull request: change `<Version>` to the kernel's version in `Directory.Build.props` and the `version` of `src/Eolent.Invoicing/Eolent.Invoicing.Api/module.json` (CI checks that they are equal), restore with `dotnet restore --force-evaluate` and commit the lock files, and move the `Unreleased` entries of `CHANGELOG.md` into a section of the version with its upgrade note. If the release needs a newer kernel or a newer Parties, raise `EolentKernelVersion` or `EolentPartiesVersion` in `Directory.Packages.props` in the same pull request, after that version is on nuget.org, and keep the `versionRange` of the `parties` dependency in `module.json` in step.
+2. Release the React implementation (`eolent-invoicing-react`) with the same version, so the module catalog can name one version for both and the whole of Eolent has one.
+3. Tag the merge commit with `v` and the version (`vX.Y.Z-alpha.N`, or `vX.Y.Z-alpha.N.M` for a fix) once CI is green on it, and push the tag. The tag must equal the version, or the workflow stops.
 4. Approve the `release` environment. The packages appear on nuget.org after its validation.
 5. Add or update the module's entry in the hub's `modules/catalog.json` (version range of the kernel, package, repository).
 

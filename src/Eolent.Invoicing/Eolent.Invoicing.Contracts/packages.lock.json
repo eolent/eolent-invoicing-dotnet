@@ -4,32 +4,17 @@
     "net10.0": {
       "Eolent.Architecture": {
         "type": "Direct",
-        "requested": "[0.2.0-alpha.2, )",
-        "resolved": "0.2.0-alpha.2",
-        "contentHash": "8deZ2b2sd8Gx1b8jbEXagXoKe1u+JfCoGoTPgmpLdmd3pnPSXQ/YC6jkh9m6K0tY53ELYOTUESXuIsdP/E8YPg==",
+        "requested": "[0.2.0-alpha.6, )",
+        "resolved": "0.2.0-alpha.6",
+        "contentHash": "aQHZ/AH9Cg1xqNZ2G/Gp3HX4c4uOtmGyR2JB9OHGng209QpOz92XSPaQORWBUn3Zhv374/N2A7Ji5ydLx3dgLw==",
         "dependencies": {
-          "Microsoft.CodeAnalysis.BannedApiAnalyzers": "5.6.0",
-          "Mono.Cecil": "0.11.6",
-          "NetArchTest.Rules": "1.3.2"
+          "Microsoft.CodeAnalysis.BannedApiAnalyzers": "5.6.0"
         }
       },
       "Microsoft.CodeAnalysis.BannedApiAnalyzers": {
         "type": "Transitive",
         "resolved": "5.6.0",
         "contentHash": "Kcobt3pnOdO0A+6CKiMHZdTEluJpsfxiV20axtZdmfBQnDmiWTKPJADlgAfdTuKNAnVarrkJa0UEGwuOo91muw=="
-      },
-      "Mono.Cecil": {
-        "type": "Transitive",
-        "resolved": "0.11.6",
-        "contentHash": "f33RkDtZO8VlGXCtmQIviOtxgnUdym9xx/b1p9h91CRGOsJFxCFOFK1FDbVt1OCf1aWwYejUFa2MOQyFWTFjbA=="
-      },
-      "NetArchTest.Rules": {
-        "type": "Transitive",
-        "resolved": "1.3.2",
-        "contentHash": "puPyNXkwJq8/UwXhHV8NrzNzkQl4IxEbcP+3PU0xLRiOedsVpaSdpwHhvOZfI0VwTcRvawCNxYQcSRbD4RUg4w==",
-        "dependencies": {
-          "Mono.Cecil": "0.11.3"
-        }
       }
     }
   }
