@@ -14,7 +14,7 @@ Every released version of the `Eolent.Invoicing*` packages, newest first. While 
 
 - **A payment method on the invoice** (PRD I13), with a default on the seller, printed on the invoice.
 - **Paid at confirmation** (PRD I14) for cash, card and QR payment.
-- `invoicing.invoice.confirmed` also carries the confirmation time, the accounting currency, rate and total, the payment method and `paidAtConfirmation` (PRD K2). `InvoiceInfo` carries the last two. Both records get new positional parameters, which breaks code that constructs or deconstructs `InvoiceInfo` or the event's data record (a test fake, a subscriber).
+- `invoicing.invoice.confirmed` also carries the confirmation time, the accounting currency, rate and total, the payment method and `paidAtConfirmation` (PRD K2). `InvoiceInfo` carries the last two. Both records get new positional parameters, which breaks code that constructs or deconstructs `InvoiceInfo` or the event's data record (a test fake, a subscriber). The new parameters come last: `InvoiceInfo(…, PaymentMethod, PaidAtConfirmation)`; the event data is `(InvoiceId, SellerId, CustomerCompanyId, DocumentNumber, GrandTotal, Currency, ConfirmedAt, AccountingCurrency, ConversionRate, AccountingGrandTotal, PaymentMethod, PaidAtConfirmation)`, in JSON in camel case.
 
 ## 0.2.0-alpha.6
 

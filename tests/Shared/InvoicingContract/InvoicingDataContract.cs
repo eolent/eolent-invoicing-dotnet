@@ -147,6 +147,11 @@ public abstract class InvoicingDataContract
         var row = Assert.Single(rows);
         var data = Eolent.Kernel.Events.EventEnvelope.FromJson(row.Json).Data;
         Assert.Equal((confirmed.Number, confirmed.Id.ToString(), TenantA), (data.GetProperty("documentNumber").GetString(), data.GetProperty("invoiceId").GetString(), row.TenantId));
+
+        // The names a subscriber reads (PRD K2).
+        Assert.Equal(("CZK", 1m, 121m, "bankTransfer", false), (data.GetProperty("accountingCurrency").GetString(), data.GetProperty("conversionRate").GetDecimal(),
+            data.GetProperty("accountingGrandTotal").GetDecimal(), data.GetProperty("paymentMethod").GetString(), data.GetProperty("paidAtConfirmation").GetBoolean()));
+        Assert.Equal(TimeSpan.Zero, data.GetProperty("confirmedAt").GetDateTimeOffset().Offset);
     }
 
     [Theory]
