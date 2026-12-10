@@ -97,12 +97,13 @@ jobs:
           -o Table
 
   # Every requirement of the module's PRD has a test that names it (hub docs/prd/README.md).
+  # I15, K3 and K4 (the payment state, set by another module) are not built yet: remove --allow-missing with them.
   # The hub commit is pinned, so a change of the PRD reaches this check as a deliberate update of HUB_REF.
   requirements:
     name: requirements have tests
     runs-on: ubuntu-latest
     env:
-      HUB_REF: 90c4c97ac5208a28a3fa4800a252ded5c3c5551e
+      HUB_REF: c833cf2966daabd1e7b035469f8ebc6e2e18b3db
     steps:
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7
@@ -114,4 +115,4 @@ jobs:
         with:
           node-version: 22
       - name: Invoicing (every requirement of the PRD has a test)
-        run: node hub/scripts/requirements-check.mjs hub/docs/prd/invoicing.md tests/Eolent.Invoicing.Tests tests/Shared/InvoicingContract --module invoicing --fail-on-missing
+        run: node hub/scripts/requirements-check.mjs hub/docs/prd/invoicing.md tests/Eolent.Invoicing.Tests tests/Shared/InvoicingContract --module invoicing --fail-on-missing --allow-missing I15,K3,K4

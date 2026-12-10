@@ -76,6 +76,7 @@ public sealed class SellerService
             AccountingCurrency = request.AccountingCurrency ?? request.DefaultCurrency!,
             DefaultPaymentTermDays = request.DefaultPaymentTermDays ?? 0,
             DefaultPrintLanguage = request.DefaultPrintLanguage,
+            DefaultPaymentMethod = request.DefaultPaymentMethod ?? PaymentMethods.BankTransfer,
             CreatedAt = now,
             UpdatedAt = now,
         };
@@ -111,6 +112,13 @@ public sealed class SellerService
             throw new EolentValidationException([ValidationItem.Invalid(term is null or < 0 or > 3650 ? "defaultPaymentTermDays" : "defaultPrintLanguage")]);
         }
 
+        var method = patch.Apply("defaultPaymentMethod", seller.DefaultPaymentMethod);
+        if (!PaymentMethods.IsValid(method))
+        {
+            throw new EolentValidationException([ValidationItem.Invalid("defaultPaymentMethod")]);
+        }
+
+        seller.DefaultPaymentMethod = method!;
         (seller.DefaultCurrency, seller.AccountingCurrency, seller.DefaultPaymentTermDays, seller.DefaultPrintLanguage) = (currency!, accounting!, term.Value, string.IsNullOrWhiteSpace(language) ? null : language);
         seller.UpdatedAt = _time.GetUtcNow();
         await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);

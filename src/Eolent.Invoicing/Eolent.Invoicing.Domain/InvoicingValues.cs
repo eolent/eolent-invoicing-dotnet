@@ -131,3 +131,45 @@ public sealed record VatSummaryRow(decimal RatePercent, decimal Base, decimal Va
 /// <param name="TotalLinesAccounting">The total of the lines in the accounting currency.</param>
 /// <param name="GrandTotalAccounting">The grand total in the accounting currency: the sum of its parts.</param>
 public sealed record InvoiceTotals(decimal TotalLines, IReadOnlyList<VatSummaryRow> Rows, decimal GrandTotal, decimal TotalLinesAccounting, decimal GrandTotalAccounting);
+
+/// <summary>How an invoice is paid (PRD I13). The same list is the method of a payment in the payments module.</summary>
+public static class PaymentMethods
+{
+    /// <summary>A bank transfer; the default.</summary>
+    public const string BankTransfer = "bankTransfer";
+
+    /// <summary>A QR code payment.</summary>
+    public const string QrPayment = "qrPayment";
+
+    /// <summary>Cash.</summary>
+    public const string Cash = "cash";
+
+    /// <summary>A payment card.</summary>
+    public const string Card = "card";
+
+    /// <summary>Cash on delivery.</summary>
+    public const string CashOnDelivery = "cashOnDelivery";
+
+    /// <summary>A voucher.</summary>
+    public const string Voucher = "voucher";
+
+    /// <summary>A cheque.</summary>
+    public const string Cheque = "cheque";
+
+    /// <summary>A virtual asset.</summary>
+    public const string VirtualAsset = "virtualAsset";
+
+    /// <summary>An offset against another debt.</summary>
+    public const string Offset = "offset";
+
+    /// <summary>Anything else.</summary>
+    public const string Other = "other";
+
+    private static readonly HashSet<string> All = new(StringComparer.Ordinal) { BankTransfer, QrPayment, Cash, Card, CashOnDelivery, Voucher, Cheque, VirtualAsset, Offset, Other };
+
+    /// <summary>Whether the text is one of the methods.</summary>
+    public static bool IsValid(string? method) => method is not null && All.Contains(method);
+
+    /// <summary>Whether the method can be paid in personal contact at the moment of confirmation (PRD I14).</summary>
+    public static bool CanBePaidAtConfirmation(string method) => method is Cash or Card or QrPayment;
+}

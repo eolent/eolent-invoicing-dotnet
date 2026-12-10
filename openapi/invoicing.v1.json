@@ -4586,6 +4586,12 @@
                               "null"
                             ],
                             "format": "date-time"
+                          },
+                          "paymentMethod": {
+                            "type": "string"
+                          },
+                          "paidAtConfirmation": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -4613,7 +4619,9 @@
                           "version",
                           "createdAt",
                           "updatedAt",
-                          "confirmedAt"
+                          "confirmedAt",
+                          "paymentMethod",
+                          "paidAtConfirmation"
                         ]
                       }
                     },
@@ -4787,6 +4795,17 @@
                       "null"
                     ],
                     "default": null
+                  },
+                  "paymentMethod": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "default": null
+                  },
+                  "paidAtConfirmation": {
+                    "type": "boolean",
+                    "default": false
                   }
                 },
                 "required": [
@@ -5004,6 +5023,12 @@
                         "null"
                       ],
                       "format": "date-time"
+                    },
+                    "paymentMethod": {
+                      "type": "string"
+                    },
+                    "paidAtConfirmation": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -5031,7 +5056,9 @@
                     "version",
                     "createdAt",
                     "updatedAt",
-                    "confirmedAt"
+                    "confirmedAt",
+                    "paymentMethod",
+                    "paidAtConfirmation"
                   ]
                 }
               }
@@ -5426,6 +5453,12 @@
                         "null"
                       ],
                       "format": "date-time"
+                    },
+                    "paymentMethod": {
+                      "type": "string"
+                    },
+                    "paidAtConfirmation": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -5453,7 +5486,9 @@
                     "version",
                     "createdAt",
                     "updatedAt",
-                    "confirmedAt"
+                    "confirmedAt",
+                    "paymentMethod",
+                    "paidAtConfirmation"
                   ]
                 }
               }
@@ -5618,6 +5653,18 @@
                       "number",
                       "null"
                     ]
+                  },
+                  "paymentMethod": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "paidAtConfirmation": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
                   }
                 }
               }
@@ -5694,6 +5741,18 @@
                   "conversionRate": {
                     "type": [
                       "number",
+                      "null"
+                    ]
+                  },
+                  "paymentMethod": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "paidAtConfirmation": {
+                    "type": [
+                      "boolean",
                       "null"
                     ]
                   }
@@ -5908,6 +5967,12 @@
                         "null"
                       ],
                       "format": "date-time"
+                    },
+                    "paymentMethod": {
+                      "type": "string"
+                    },
+                    "paidAtConfirmation": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -5935,7 +6000,9 @@
                     "version",
                     "createdAt",
                     "updatedAt",
-                    "confirmedAt"
+                    "confirmedAt",
+                    "paymentMethod",
+                    "paidAtConfirmation"
                   ]
                 }
               }
@@ -6262,6 +6329,12 @@
                         "null"
                       ],
                       "format": "date-time"
+                    },
+                    "paymentMethod": {
+                      "type": "string"
+                    },
+                    "paidAtConfirmation": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -6289,7 +6362,9 @@
                     "version",
                     "createdAt",
                     "updatedAt",
-                    "confirmedAt"
+                    "confirmedAt",
+                    "paymentMethod",
+                    "paidAtConfirmation"
                   ]
                 }
               }
@@ -6627,6 +6702,12 @@
                         "null"
                       ],
                       "format": "date-time"
+                    },
+                    "paymentMethod": {
+                      "type": "string"
+                    },
+                    "paidAtConfirmation": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -6654,7 +6735,9 @@
                     "version",
                     "createdAt",
                     "updatedAt",
-                    "confirmedAt"
+                    "confirmedAt",
+                    "paymentMethod",
+                    "paidAtConfirmation"
                   ]
                 }
               }
@@ -7039,6 +7122,12 @@
                         "null"
                       ],
                       "format": "date-time"
+                    },
+                    "paymentMethod": {
+                      "type": "string"
+                    },
+                    "paidAtConfirmation": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -7066,7 +7155,9 @@
                     "version",
                     "createdAt",
                     "updatedAt",
-                    "confirmedAt"
+                    "confirmedAt",
+                    "paymentMethod",
+                    "paidAtConfirmation"
                   ]
                 }
               }
@@ -7410,6 +7501,12 @@
                         "null"
                       ],
                       "format": "date-time"
+                    },
+                    "paymentMethod": {
+                      "type": "string"
+                    },
+                    "paidAtConfirmation": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -7437,7 +7534,9 @@
                     "version",
                     "createdAt",
                     "updatedAt",
-                    "confirmedAt"
+                    "confirmedAt",
+                    "paymentMethod",
+                    "paidAtConfirmation"
                   ]
                 }
               }
@@ -7854,6 +7953,12 @@
                         "null"
                       ],
                       "format": "date-time"
+                    },
+                    "paymentMethod": {
+                      "type": "string"
+                    },
+                    "paidAtConfirmation": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -7881,7 +7986,9 @@
                     "version",
                     "createdAt",
                     "updatedAt",
-                    "confirmedAt"
+                    "confirmedAt",
+                    "paymentMethod",
+                    "paidAtConfirmation"
                   ]
                 }
               }
@@ -15460,6 +15567,9 @@
                           "updatedAt": {
                             "type": "string",
                             "format": "date-time"
+                          },
+                          "defaultPaymentMethod": {
+                            "type": "string"
                           }
                         },
                         "required": [
@@ -15474,7 +15584,8 @@
                           "series",
                           "version",
                           "createdAt",
-                          "updatedAt"
+                          "updatedAt",
+                          "defaultPaymentMethod"
                         ]
                       }
                     }
@@ -15579,6 +15690,13 @@
                     "default": null
                   },
                   "defaultPrintLanguage": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "default": null
+                  },
+                  "defaultPaymentMethod": {
                     "type": [
                       "string",
                       "null"
@@ -15713,6 +15831,9 @@
                     "updatedAt": {
                       "type": "string",
                       "format": "date-time"
+                    },
+                    "defaultPaymentMethod": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -15727,7 +15848,8 @@
                     "series",
                     "version",
                     "createdAt",
-                    "updatedAt"
+                    "updatedAt",
+                    "defaultPaymentMethod"
                   ]
                 }
               }
@@ -15937,6 +16059,9 @@
                     "updatedAt": {
                       "type": "string",
                       "format": "date-time"
+                    },
+                    "defaultPaymentMethod": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -15951,7 +16076,8 @@
                     "series",
                     "version",
                     "createdAt",
-                    "updatedAt"
+                    "updatedAt",
+                    "defaultPaymentMethod"
                   ]
                 }
               }
@@ -16069,6 +16195,12 @@
                       "string",
                       "null"
                     ]
+                  },
+                  "defaultPaymentMethod": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   }
                 }
               }
@@ -16096,6 +16228,12 @@
                     ]
                   },
                   "defaultPrintLanguage": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "defaultPaymentMethod": {
                     "type": [
                       "string",
                       "null"
@@ -16225,6 +16363,9 @@
                     "updatedAt": {
                       "type": "string",
                       "format": "date-time"
+                    },
+                    "defaultPaymentMethod": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -16239,7 +16380,8 @@
                     "series",
                     "version",
                     "createdAt",
-                    "updatedAt"
+                    "updatedAt",
+                    "defaultPaymentMethod"
                   ]
                 }
               }
@@ -16525,6 +16667,9 @@
                     "updatedAt": {
                       "type": "string",
                       "format": "date-time"
+                    },
+                    "defaultPaymentMethod": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -16539,7 +16684,8 @@
                     "series",
                     "version",
                     "createdAt",
-                    "updatedAt"
+                    "updatedAt",
+                    "defaultPaymentMethod"
                   ]
                 }
               }
@@ -16796,6 +16942,9 @@
                     "updatedAt": {
                       "type": "string",
                       "format": "date-time"
+                    },
+                    "defaultPaymentMethod": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -16810,7 +16959,8 @@
                     "series",
                     "version",
                     "createdAt",
-                    "updatedAt"
+                    "updatedAt",
+                    "defaultPaymentMethod"
                   ]
                 }
               }
@@ -17039,6 +17189,9 @@
                     "updatedAt": {
                       "type": "string",
                       "format": "date-time"
+                    },
+                    "defaultPaymentMethod": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -17053,7 +17206,8 @@
                     "series",
                     "version",
                     "createdAt",
-                    "updatedAt"
+                    "updatedAt",
+                    "defaultPaymentMethod"
                   ]
                 }
               }
@@ -17282,6 +17436,9 @@
                     "updatedAt": {
                       "type": "string",
                       "format": "date-time"
+                    },
+                    "defaultPaymentMethod": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -17296,7 +17453,8 @@
                     "series",
                     "version",
                     "createdAt",
-                    "updatedAt"
+                    "updatedAt",
+                    "defaultPaymentMethod"
                   ]
                 }
               }
@@ -17564,6 +17722,9 @@
                     "updatedAt": {
                       "type": "string",
                       "format": "date-time"
+                    },
+                    "defaultPaymentMethod": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -17578,7 +17739,8 @@
                     "series",
                     "version",
                     "createdAt",
-                    "updatedAt"
+                    "updatedAt",
+                    "defaultPaymentMethod"
                   ]
                 }
               }

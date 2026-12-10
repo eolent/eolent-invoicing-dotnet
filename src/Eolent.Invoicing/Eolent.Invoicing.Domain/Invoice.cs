@@ -59,6 +59,12 @@ public sealed class Invoice : ITenantScoped, IVersioned, IRequiresNumber
     /// <summary>The bank account of the seller the invoice is paid to, or null.</summary>
     public Guid? BankAccountId { get; set; }
 
+    /// <summary>How the invoice is paid, see <see cref="PaymentMethods"/> (PRD I13).</summary>
+    public string PaymentMethod { get; set; } = PaymentMethods.BankTransfer;
+
+    /// <summary>Whether the invoice is paid in full, in personal contact, at the moment it is confirmed (PRD I14).</summary>
+    public bool PaidAtConfirmation { get; set; }
+
     /// <summary>A free note.</summary>
     public string? Note { get; set; }
 

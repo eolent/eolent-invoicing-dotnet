@@ -4,6 +4,14 @@ Every released version of the `Eolent.Invoicing*` packages, newest first. While 
 
 ## Unreleased
 
+**Schema change:** the application adds a migration for `PaymentMethod` and `PaidAtConfirmation` of `invoicing_invoice` and `DefaultPaymentMethod` of `invoicing_seller`. Existing rows get `bankTransfer` and `false`.
+
+### Added
+
+- **A payment method on the invoice** (PRD I13), with a default on the seller, printed on the invoice.
+- **Paid at confirmation** (PRD I14) for cash, card and QR payment.
+- `invoicing.invoice.confirmed` also carries the confirmation time, the accounting currency, rate and total, the payment method and `paidAtConfirmation` (PRD K2). `InvoiceInfo` carries the last two, which changes its constructor.
+
 ## 0.2.0-alpha.6
 
 **The version jumps from `0.2.0-alpha.2` to `0.2.0-alpha.6`:** from this release on, the whole of Eolent has one version (hub ADR 0024), so this module takes the version of the kernel it is released with. Versions `0.2.0-alpha.3` to `0.2.0-alpha.5` of these packages were never tagged or published.
