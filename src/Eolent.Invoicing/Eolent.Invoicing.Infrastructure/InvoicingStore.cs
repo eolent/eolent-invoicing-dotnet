@@ -189,6 +189,7 @@ public sealed class InvoicingModel : IModuleModel
             invoice.Property(static i => i.PrintLanguage).HasMaxLength(10);
             invoice.Property(static i => i.Note).HasMaxLength(2000);
             invoice.Property(static i => i.PaymentMethod).HasMaxLength(20).IsRequired().HasDefaultValue(PaymentMethods.BankTransfer);
+            invoice.Property(static i => i.PaidAtConfirmation).HasDefaultValue(false);
             invoice.Property(static i => i.ConversionRate).HasPrecision(18, 6);
             invoice.Property(static i => i.Status).HasMaxLength(20).IsRequired();
             invoice.Property(static i => i.DocumentNumber).HasMaxLength(255);

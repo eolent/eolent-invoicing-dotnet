@@ -4,7 +4,7 @@ Every released version of the `Eolent.Invoicing*` packages, newest first. While 
 
 ## Unreleased
 
-**Schema change:** the application adds a migration for `PaymentMethod` and `PaidAtConfirmation` of `invoicing_invoice` and `DefaultPaymentMethod` of `invoicing_seller`. Existing rows get `bankTransfer` and `false`.
+**Schema change:** the module ships no migrations, so the application adds one in its own project for `PaymentMethod` and `PaidAtConfirmation` of `invoicing_invoice` and `DefaultPaymentMethod` of `invoicing_seller`. Existing rows get `bankTransfer` and `false`.
 
 ### Fixed
 
@@ -14,7 +14,7 @@ Every released version of the `Eolent.Invoicing*` packages, newest first. While 
 
 - **A payment method on the invoice** (PRD I13), with a default on the seller, printed on the invoice.
 - **Paid at confirmation** (PRD I14) for cash, card and QR payment.
-- `invoicing.invoice.confirmed` also carries the confirmation time, the accounting currency, rate and total, the payment method and `paidAtConfirmation` (PRD K2). `InvoiceInfo` carries the last two, which changes its constructor.
+- `invoicing.invoice.confirmed` also carries the confirmation time, the accounting currency, rate and total, the payment method and `paidAtConfirmation` (PRD K2). `InvoiceInfo` carries the last two. Both records get new positional parameters, which breaks code that constructs or deconstructs `InvoiceInfo` or the event's data record (a test fake, a subscriber).
 
 ## 0.2.0-alpha.6
 
