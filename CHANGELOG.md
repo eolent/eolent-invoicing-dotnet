@@ -6,6 +6,10 @@ Every released version of the `Eolent.Invoicing*` packages, newest first. While 
 
 **Schema change:** the application adds a migration for `PaymentMethod` and `PaidAtConfirmation` of `invoicing_invoice` and `DefaultPaymentMethod` of `invoicing_seller`. Existing rows get `bankTransfer` and `false`.
 
+### Fixed
+
+- `Microsoft.Bcl.Cryptography` is held at 10.0.16, which fixes [GHSA-jhxf-6qff-p2jg](https://github.com/advisories/GHSA-jhxf-6qff-p2jg).
+
 ### Added
 
 - **A payment method on the invoice** (PRD I13), with a default on the seller, printed on the invoice.
