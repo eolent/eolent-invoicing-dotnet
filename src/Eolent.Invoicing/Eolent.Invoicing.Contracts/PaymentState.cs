@@ -23,13 +23,14 @@ public static class InvoicePaymentStates
 public interface IInvoicePaymentState
 {
     /// <summary>
-    /// Sets the payment state in the current tenant and publishes <c>invoicing.invoice.payment-state-changed</c>. An update whose version is not newer than the stored one changes nothing and returns false, so repeated and reordered calls are safe.
+    /// Sets the payment state in the current tenant and publishes <c>invoicing.invoice.payment-state-changed</c>. An update whose version is not newer than the stored one changes nothing and returns false, so repeated and reordered calls are safe. Of two calls that run at the same time one may fail with a concurrency conflict: call again, as for any failed delivery.
     /// </summary>
     /// <param name="invoiceId">A confirmed invoice; a draft or an unknown id is not found.</param>
     /// <param name="state">One of <see cref="InvoicePaymentStates"/>.</param>
     /// <param name="paidAmount">The sum paid, in the invoice currency, with at most two decimals.</param>
     /// <param name="version">The caller's version of the state, 1 or more; only this orders updates.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
+    /// <exception cref="ArgumentException">The state is not one of the three, or the amount is negative or has more than two decimals.</exception>
     /// <exception cref="InvalidOperationException">The host has not granted the write.</exception>
     Task<bool> UpdateAsync(Guid invoiceId, string state, decimal paidAmount, long version, CancellationToken cancellationToken);
 }

@@ -64,6 +64,7 @@ public sealed class InvoicePaymentStateWriter : IInvoicePaymentState
             throw new ArgumentException("An amount has at most two decimals.", nameof(paidAmount));
         }
 
+        ArgumentOutOfRangeException.ThrowIfNegative(paidAmount);
         ArgumentOutOfRangeException.ThrowIfLessThan(version, 1);
         var invoice = await _store.GetAsync(invoiceId, cancellationToken).ConfigureAwait(false);
         if (invoice is null || invoice.IsDraft)
@@ -71,6 +72,7 @@ public sealed class InvoicePaymentStateWriter : IInvoicePaymentState
             throw EolentException.NotFound();
         }
 
+        // The save is conditional on the invoice's row version (IVersioned), so of two calls that read the same row only one commits: the other gets a concurrency conflict, and its retry sees the newer version.
         if (invoice.PaymentStateVersion is { } stored && version <= stored)
         {
             return false;

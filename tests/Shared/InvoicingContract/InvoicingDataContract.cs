@@ -64,7 +64,7 @@ public abstract class InvoicingDataContract
         services.AddSingleton<IInvoicingMigrationGuard, OpenGuard>();
         services.AddSingleton<ICompanyLookup, Companies>();
         services.AddSingleton<ITenantDirectory, ActiveTenants>();
-        services.AddEolent(modules => modules.AddModule(new PartiesModule()).AddModule(new InvoicingModule()));
+        services.AddEolent(modules => modules.AddModule(new PartiesModule()).AddModule(new InvoicingModule { AcceptsPaymentState = true }));
         services.AddEolentTenancy();
         services.AddEolentData<Context>((_, options) => UseProvider(options, database));
         return services.BuildServiceProvider(validateScopes: true);
@@ -202,6 +202,30 @@ public abstract class InvoicingDataContract
         Assert.Equal(confirmed.Number, info!.DocumentNumber);
         Assert.Single(await service.ListByTaxPointAsync(new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 31), 10, null, CancellationToken.None));
         Assert.Single(await service.SearchAsync("0001", 10, CancellationToken.None));
+    }
+
+    [Fact]
+    [Trait("requirement", "K3")]
+    public async Task A_payment_state_write_on_a_stale_read_does_not_overwrite_a_newer_one()
+    {
+        using var host = Host(Guid.NewGuid().ToString());
+        using var tenant = AmbientTenantContext.Use(TenantA);
+        var (seller, rate) = await SetUpAsync(host);
+        var (id, _) = await ConfirmOneAsync(host, seller, rate, new DateOnly(2026, 11, 24));
+
+        await using var slow = host.CreateAsyncScope();
+        await slow.ServiceProvider.GetRequiredService<InvoiceService>().GetRequiredAsync(id, CancellationToken.None);
+        await using (var fast = host.CreateAsyncScope())
+        {
+            Assert.True(await fast.ServiceProvider.GetRequiredService<IInvoicePaymentState>().UpdateAsync(id, InvoicePaymentStates.Paid, 121m, 3, CancellationToken.None));
+        }
+
+        await Assert.ThrowsAsync<ConcurrencyConflictException>(() => slow.ServiceProvider.GetRequiredService<IInvoicePaymentState>().UpdateAsync(id, InvoicePaymentStates.PartlyPaid, 20m, 2, CancellationToken.None));
+
+        await using var after = host.CreateAsyncScope();
+        Assert.False(await after.ServiceProvider.GetRequiredService<IInvoicePaymentState>().UpdateAsync(id, InvoicePaymentStates.PartlyPaid, 20m, 2, CancellationToken.None));
+        var invoice = await after.ServiceProvider.GetRequiredService<InvoiceService>().GetRequiredAsync(id, CancellationToken.None);
+        Assert.Equal((InvoicePaymentStates.Paid, 3L), (invoice.PaymentState, invoice.PaymentStateVersion!.Value));
     }
 
     [Fact]

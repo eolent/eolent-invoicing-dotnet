@@ -3,6 +3,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Eolent.Invoicing.Api;
 using Eolent.Invoicing.Application;
 using Eolent.Invoicing.Domain;
 using Eolent.Kernel.Errors;
@@ -73,6 +74,26 @@ public sealed class PaymentMethodTests
         invoice.PaymentMethod = PaymentMethods.BankTransfer;
         Assert.Equal(Code, await RefusedAsync(() => f.Invoicing.ConfirmAsync(invoice, CancellationToken.None)));
         Assert.True(invoice.IsDraft);
+    }
+
+    [Fact]
+    [Trait("requirement", "I13")]
+    [Trait("requirement", "I11")]
+    public async Task Every_method_is_printed_in_each_language()
+    {
+        var f = new Fixture();
+        var invoice = await f.ConfirmedAsync();
+        var methods = typeof(PaymentMethods).GetFields().Where(static x => x.IsLiteral).Select(static x => (string)x.GetRawConstantValue()!).ToList();
+        Assert.Equal(10, methods.Count);
+        foreach (var language in new[] { "en", "cs" })
+        {
+            invoice.PrintLanguage = language;
+            foreach (var method in methods)
+            {
+                invoice.PaymentMethod = method;
+                Assert.NotEmpty(InvoicePrint.Render(invoice));
+            }
+        }
     }
 
     [Fact]

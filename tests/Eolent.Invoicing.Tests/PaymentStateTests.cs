@@ -53,6 +53,7 @@ public sealed class PaymentStateTests
         await Assert.ThrowsAsync<ArgumentException>(() => SetAsync(writer, confirmed.Id, "overpaid", 1m, 1));
         await Assert.ThrowsAsync<ArgumentException>(() => SetAsync(writer, confirmed.Id, InvoicePaymentStates.Paid, 1.001m, 1));
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => SetAsync(writer, confirmed.Id, InvoicePaymentStates.Paid, 1m, 0));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => SetAsync(writer, confirmed.Id, InvoicePaymentStates.Paid, -1m, 1));
         await Assert.ThrowsAsync<InvalidOperationException>(() => SetAsync(Writer(f, granted: false), confirmed.Id, InvoicePaymentStates.Paid, 1m, 1));
         Assert.Null(confirmed.PaymentState);
     }
