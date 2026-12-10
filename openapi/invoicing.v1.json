@@ -4592,6 +4592,31 @@
                           },
                           "paidAtConfirmation": {
                             "type": "boolean"
+                          },
+                          "paymentState": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "paidAmount": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "paymentStateVersion": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "paymentStateAsOf": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
                           }
                         },
                         "required": [
@@ -4621,7 +4646,11 @@
                           "updatedAt",
                           "confirmedAt",
                           "paymentMethod",
-                          "paidAtConfirmation"
+                          "paidAtConfirmation",
+                          "paymentState",
+                          "paidAmount",
+                          "paymentStateVersion",
+                          "paymentStateAsOf"
                         ]
                       }
                     },
@@ -5029,6 +5058,31 @@
                     },
                     "paidAtConfirmation": {
                       "type": "boolean"
+                    },
+                    "paymentState": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "paidAmount": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "paymentStateVersion": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "paymentStateAsOf": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
                     }
                   },
                   "required": [
@@ -5058,7 +5112,11 @@
                     "updatedAt",
                     "confirmedAt",
                     "paymentMethod",
-                    "paidAtConfirmation"
+                    "paidAtConfirmation",
+                    "paymentState",
+                    "paidAmount",
+                    "paymentStateVersion",
+                    "paymentStateAsOf"
                   ]
                 }
               }
@@ -5459,6 +5517,31 @@
                     },
                     "paidAtConfirmation": {
                       "type": "boolean"
+                    },
+                    "paymentState": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "paidAmount": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "paymentStateVersion": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "paymentStateAsOf": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
                     }
                   },
                   "required": [
@@ -5488,7 +5571,11 @@
                     "updatedAt",
                     "confirmedAt",
                     "paymentMethod",
-                    "paidAtConfirmation"
+                    "paidAtConfirmation",
+                    "paymentState",
+                    "paidAmount",
+                    "paymentStateVersion",
+                    "paymentStateAsOf"
                   ]
                 }
               }
@@ -5973,6 +6060,31 @@
                     },
                     "paidAtConfirmation": {
                       "type": "boolean"
+                    },
+                    "paymentState": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "paidAmount": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "paymentStateVersion": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "paymentStateAsOf": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
                     }
                   },
                   "required": [
@@ -6002,7 +6114,11 @@
                     "updatedAt",
                     "confirmedAt",
                     "paymentMethod",
-                    "paidAtConfirmation"
+                    "paidAtConfirmation",
+                    "paymentState",
+                    "paidAmount",
+                    "paymentStateVersion",
+                    "paymentStateAsOf"
                   ]
                 }
               }
@@ -6335,6 +6451,31 @@
                     },
                     "paidAtConfirmation": {
                       "type": "boolean"
+                    },
+                    "paymentState": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "paidAmount": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "paymentStateVersion": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "paymentStateAsOf": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
                     }
                   },
                   "required": [
@@ -6364,7 +6505,11 @@
                     "updatedAt",
                     "confirmedAt",
                     "paymentMethod",
-                    "paidAtConfirmation"
+                    "paidAtConfirmation",
+                    "paymentState",
+                    "paidAmount",
+                    "paymentStateVersion",
+                    "paymentStateAsOf"
                   ]
                 }
               }
@@ -6708,6 +6853,31 @@
                     },
                     "paidAtConfirmation": {
                       "type": "boolean"
+                    },
+                    "paymentState": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "paidAmount": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "paymentStateVersion": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "paymentStateAsOf": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
                     }
                   },
                   "required": [
@@ -6737,7 +6907,11 @@
                     "updatedAt",
                     "confirmedAt",
                     "paymentMethod",
-                    "paidAtConfirmation"
+                    "paidAtConfirmation",
+                    "paymentState",
+                    "paidAmount",
+                    "paymentStateVersion",
+                    "paymentStateAsOf"
                   ]
                 }
               }
@@ -7128,6 +7302,31 @@
                     },
                     "paidAtConfirmation": {
                       "type": "boolean"
+                    },
+                    "paymentState": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "paidAmount": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "paymentStateVersion": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "paymentStateAsOf": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
                     }
                   },
                   "required": [
@@ -7157,7 +7356,11 @@
                     "updatedAt",
                     "confirmedAt",
                     "paymentMethod",
-                    "paidAtConfirmation"
+                    "paidAtConfirmation",
+                    "paymentState",
+                    "paidAmount",
+                    "paymentStateVersion",
+                    "paymentStateAsOf"
                   ]
                 }
               }
@@ -7507,6 +7710,31 @@
                     },
                     "paidAtConfirmation": {
                       "type": "boolean"
+                    },
+                    "paymentState": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "paidAmount": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "paymentStateVersion": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "paymentStateAsOf": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
                     }
                   },
                   "required": [
@@ -7536,7 +7764,11 @@
                     "updatedAt",
                     "confirmedAt",
                     "paymentMethod",
-                    "paidAtConfirmation"
+                    "paidAtConfirmation",
+                    "paymentState",
+                    "paidAmount",
+                    "paymentStateVersion",
+                    "paymentStateAsOf"
                   ]
                 }
               }
@@ -7959,6 +8191,31 @@
                     },
                     "paidAtConfirmation": {
                       "type": "boolean"
+                    },
+                    "paymentState": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "paidAmount": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "paymentStateVersion": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "paymentStateAsOf": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
                     }
                   },
                   "required": [
@@ -7988,7 +8245,11 @@
                     "updatedAt",
                     "confirmedAt",
                     "paymentMethod",
-                    "paidAtConfirmation"
+                    "paidAtConfirmation",
+                    "paymentState",
+                    "paidAmount",
+                    "paymentStateVersion",
+                    "paymentStateAsOf"
                   ]
                 }
               }

@@ -4,12 +4,14 @@ Every released version of the `Eolent.Invoicing*` packages, newest first. While 
 
 ## Unreleased
 
-**Schema change:** the application adds a migration for `PaymentMethod` and `PaidAtConfirmation` of `invoicing_invoice` and `DefaultPaymentMethod` of `invoicing_seller`. Existing rows get `bankTransfer` and `false`.
+**Schema change:** the application adds a migration for `PaymentMethod`, `PaidAtConfirmation`, `PaymentState`, `PaidAmount`, `PaymentStateVersion` and `PaymentStateAsOf` of `invoicing_invoice` and `DefaultPaymentMethod` of `invoicing_seller`. Existing rows get `bankTransfer` and `false`.
 
 ### Added
 
 - **A payment method on the invoice** (PRD I13), with a default on the seller, printed on the invoice.
 - **Paid at confirmation** (PRD I14) for cash, card and QR payment.
+- **A payment state** on a confirmed invoice (PRD I15), set by another module through `IInvoicePaymentState` (K3) only when the host adds `InvoicingModule` with `AcceptsPaymentState = true`; a new event `invoicing.invoice.payment-state-changed`.
+- `ISellerLookup` (PRD K4).
 - `invoicing.invoice.confirmed` also carries the confirmation time, the accounting currency, rate and total, the payment method and `paidAtConfirmation` (PRD K2). `InvoiceInfo` carries the last two, which changes its constructor.
 
 ## 0.2.0-alpha.6
