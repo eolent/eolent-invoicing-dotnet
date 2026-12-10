@@ -4,6 +4,19 @@ Every released version of the `Eolent.Invoicing*` packages, newest first. While 
 
 ## Unreleased
 
+## 0.2.0-alpha.7
+
+**Upgrade from `0.2.0-alpha.6`:** this version needs the kernel and Parties `0.2.0-alpha.7` or later in the `0.2` minor. Raise the kernel (`EolentVersion` in an application made with `dotnet new eolent-saas`), `Eolent.Parties` and `Eolent.Invoicing` to `0.2.0-alpha.7` in `Directory.Packages.props`, then restore. The module has no schema change.
+
+### Changed
+
+- **Built on the kernel and Parties `0.2.0-alpha.7`** (`EolentKernelVersion`, `EolentPartiesVersion`), one version for all of Eolent (hub ADR 0024). The module's code and its description (`openapi/invoicing.v1.json`) did not change.
+- **New transitive packages** from the kernel `0.2.0-alpha.7`: `Cronos` 0.13.0 and `PublicHoliday` 4.0.2.
+
+### Security
+
+- **`Microsoft.Bcl.Cryptography` is held at 10.0.16** (was 10.0.2, transitive), which fixes the high severity vulnerability [GHSA-jhxf-6qff-p2jg](https://github.com/advisories/GHSA-jhxf-6qff-p2jg). The packages now depend on it, so an application that installs `Eolent.Invoicing` gets 10.0.16.
+
 ## 0.2.0-alpha.6
 
 **The version jumps from `0.2.0-alpha.2` to `0.2.0-alpha.6`:** from this release on, the whole of Eolent has one version (hub ADR 0024), so this module takes the version of the kernel it is released with. Versions `0.2.0-alpha.3` to `0.2.0-alpha.5` of these packages were never tagged or published.
