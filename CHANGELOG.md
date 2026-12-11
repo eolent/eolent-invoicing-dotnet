@@ -2,7 +2,9 @@
 
 Every released version of the `Eolent.Invoicing*` packages, newest first. While the version is `0.x` a breaking change is allowed but must be recorded here (hub ADR 0004).
 
-## Unreleased
+## 0.2.0-alpha.8
+
+**Upgrade from `0.2.0-alpha.7`:** this version needs the kernel and Parties `0.2.0-alpha.8` or later in the `0.2` minor. Raise the kernel (`EolentVersion` in an application made with `dotnet new eolent-saas`), `Eolent.Parties` and `Eolent.Invoicing` to `0.2.0-alpha.8` in `Directory.Packages.props`, then restore.
 
 **Schema change:** the module ships no migrations, so the application adds one in its own project for `PaymentMethod`, `PaidAtConfirmation`, `PaymentState`, `PaidAmount`, `PaymentStateVersion` and `PaymentStateAsOf` of `invoicing_invoice` and `DefaultPaymentMethod` of `invoicing_seller`. Existing rows get `bankTransfer` and `false`.
 
@@ -13,6 +15,15 @@ Every released version of the `Eolent.Invoicing*` packages, newest first. While 
 - **A payment state** on a confirmed invoice (PRD I15), set by another module through `IInvoicePaymentState` (K3) only when the host adds `InvoicingModule` with `AcceptsPaymentState = true`; a new event `invoicing.invoice.payment-state-changed`.
 - `ISellerLookup` (PRD K4).
 - `invoicing.invoice.confirmed` also carries the confirmation time, the accounting currency, rate and total, the payment method and `paidAtConfirmation` (PRD K2). `InvoiceInfo` carries the last two. Both records get new positional parameters, which breaks code that constructs or deconstructs `InvoiceInfo` or the event's data record (a test fake, a subscriber). The new parameters come last: `InvoiceInfo(…, PaymentMethod, PaidAtConfirmation)`; the event data is `(InvoiceId, SellerId, CustomerCompanyId, DocumentNumber, GrandTotal, Currency, ConfirmedAt, AccountingCurrency, ConversionRate, AccountingGrandTotal, PaymentMethod, PaidAtConfirmation)`, in JSON in camel case.
+
+### Changed
+
+- **Needs the kernel and Parties `0.2.0-alpha.8` or later** (the NuGet lower bound of the packages rises with it): an application still on alpha.7 of either raises both before restoring.
+- **Built on the kernel and Parties `0.2.0-alpha.8`** (`EolentKernelVersion`, `EolentPartiesVersion`), one version for all of Eolent (hub ADR 0024).
+
+### Security
+
+- **No change in exposure for these packages:** they have held `Microsoft.Bcl.Cryptography` at 10.0.16 since `0.2.0-alpha.7` (see below), which already fixes [GHSA-jhxf-6qff-p2jg](https://github.com/advisories/GHSA-jhxf-6qff-p2jg). What `0.2.0-alpha.8` changes is the kernel: its own dependency graph now resolves to the fixed version, so an application no longer needs this pin to be safe.
 
 ## 0.2.0-alpha.7
 
