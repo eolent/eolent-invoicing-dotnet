@@ -4,9 +4,9 @@
     "net10.0": {
       "Eolent.Architecture": {
         "type": "Direct",
-        "requested": "[0.2.0-alpha.6, )",
-        "resolved": "0.2.0-alpha.6",
-        "contentHash": "aQHZ/AH9Cg1xqNZ2G/Gp3HX4c4uOtmGyR2JB9OHGng209QpOz92XSPaQORWBUn3Zhv374/N2A7Ji5ydLx3dgLw==",
+        "requested": "[0.2.0-alpha.7, )",
+        "resolved": "0.2.0-alpha.7",
+        "contentHash": "rEEc62E2yIA/mAEax+MxFYmwPkz3jvezzC9fV9Ss8JjqxGBAAK/jymN2621jpyHrk/wJp3AaMsyCR9DoFvL55Q==",
         "dependencies": {
           "Microsoft.CodeAnalysis.BannedApiAnalyzers": "5.6.0"
         }
