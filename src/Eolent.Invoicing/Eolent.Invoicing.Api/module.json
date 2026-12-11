@@ -725,6 +725,12 @@
       "description": "An invoice was confirmed and got its document number."
     },
     {
+      "name": "invoicing.invoice.payment-state-changed",
+      "direction": "publishes",
+      "entity": "Invoice",
+      "description": "Another module set the payment state of a confirmed invoice."
+    },
+    {
       "name": "invoicing.invoice.deleted",
       "direction": "publishes",
       "entity": "Invoice",

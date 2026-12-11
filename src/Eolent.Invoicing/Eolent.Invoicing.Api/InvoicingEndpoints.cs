@@ -58,7 +58,11 @@ public sealed record InvoiceResponse(
     DateTimeOffset UpdatedAt,
     DateTimeOffset? ConfirmedAt,
     string PaymentMethod,
-    bool PaidAtConfirmation);
+    bool PaidAtConfirmation,
+    string? PaymentState,
+    decimal? PaidAmount,
+    long? PaymentStateVersion,
+    DateTimeOffset? PaymentStateAsOf);
 
 /// <summary>The envelope of a list of invoices (spec/api-conventions.md section 5); the items carry no lines.</summary>
 public sealed record InvoiceListResponse(IReadOnlyList<InvoiceResponse> Items, string? NextCursor, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? TotalCount = null);
@@ -345,7 +349,7 @@ public static class InvoicingEndpoints
         i.TotalLines, i.GrandTotal, i.TotalLinesAccounting, i.GrandTotalAccounting,
         withLines ? [.. i.Lines.OrderBy(static l => l.Position).Select(static l => new InvoiceLineResponse(l.Id, l.Position, l.ProductId, l.Narration, l.Quantity, l.UnitPrice, l.TaxRateId, l.TaxRatePercent, l.LineTotal))] : [],
         withLines ? [.. i.VatRows.OrderBy(static r => r.RatePercent).Select(Show)] : [],
-        i.Version, i.CreatedAt, i.UpdatedAt, i.ConfirmedAt, i.PaymentMethod, i.PaidAtConfirmation);
+        i.Version, i.CreatedAt, i.UpdatedAt, i.ConfirmedAt, i.PaymentMethod, i.PaidAtConfirmation, i.PaymentState, i.PaidAmount, i.PaymentStateVersion, i.PaymentStateAsOf);
 
     private static SellerResponse Show(Seller s) => new(
         s.Id, s.CompanyId, s.DefaultCurrency, s.AccountingCurrency, s.DefaultPaymentTermDays, s.DefaultPrintLanguage, s.Status,

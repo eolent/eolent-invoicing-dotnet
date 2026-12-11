@@ -15,6 +15,9 @@ namespace Eolent.Invoicing.Api;
 /// </summary>
 public sealed class InvoicingModule : EolentModule
 {
+    /// <summary>Whether another module may set the payment state of invoices (PRD K3). Off unless the host turns it on, for the payments module.</summary>
+    public bool AcceptsPaymentState { get; init; }
+
     /// <inheritdoc />
     public override void ConfigureServices(IServiceCollection services)
     {
@@ -36,6 +39,9 @@ public sealed class InvoicingModule : EolentModule
 
         // Other modules use this one only through its Contracts project (ADR 0009).
         services.TryAddScoped<IInvoiceLookup>(static provider => provider.GetRequiredService<InvoiceService>());
+        services.TryAddSingleton(new PaymentStateGrant(AcceptsPaymentState));
+        services.TryAddScoped<IInvoicePaymentState, InvoicePaymentStateWriter>();
+        services.TryAddScoped<ISellerLookup>(static provider => provider.GetRequiredService<SellerService>());
         services.TryAddScoped<IInvoicingMigration>(static provider => provider.GetRequiredService<MigrationService>());
     }
 }
