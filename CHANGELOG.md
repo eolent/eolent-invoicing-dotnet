@@ -18,11 +18,12 @@ Every released version of the `Eolent.Invoicing*` packages, newest first. While 
 
 ### Changed
 
+- **Needs the kernel and Parties `0.2.0-alpha.8` or later** (the NuGet lower bound of the packages rises with it): an application still on alpha.7 of either raises both before restoring.
 - **Built on the kernel and Parties `0.2.0-alpha.8`** (`EolentKernelVersion`, `EolentPartiesVersion`), one version for all of Eolent (hub ADR 0024).
 
 ### Security
 
-- **The kernel `0.2.0-alpha.8` fixes the `Microsoft.Bcl.Cryptography` advisory** [GHSA-jhxf-6qff-p2jg](https://github.com/advisories/GHSA-jhxf-6qff-p2jg) in its own dependencies; the packages of this repository take it with the kernel and Parties.
+- **No change in exposure for these packages:** they have held `Microsoft.Bcl.Cryptography` at 10.0.16 since `0.2.0-alpha.7` (see below), which already fixes [GHSA-jhxf-6qff-p2jg](https://github.com/advisories/GHSA-jhxf-6qff-p2jg). What `0.2.0-alpha.8` changes is the kernel: its own dependency graph now resolves to the fixed version, so an application no longer needs this pin to be safe.
 
 ## 0.2.0-alpha.7
 
