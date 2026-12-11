@@ -35,6 +35,8 @@ public sealed record InvoiceVatInfo(decimal RatePercent, decimal Base, decimal V
 /// <param name="GrandTotalAccounting">The grand total in the accounting currency.</param>
 /// <param name="VatRows">The VAT per rate.</param>
 /// <param name="Snapshot">The seller and the customer as they were at confirmation, as JSON.</param>
+/// <param name="PaymentMethod">How the invoice is paid.</param>
+/// <param name="PaidAtConfirmation">Whether it was paid in contact at confirmation.</param>
 public sealed record InvoiceInfo(
     Guid Id,
     string DocumentNumber,
@@ -52,7 +54,9 @@ public sealed record InvoiceInfo(
     decimal TotalLinesAccounting,
     decimal GrandTotalAccounting,
     IReadOnlyList<InvoiceVatInfo> VatRows,
-    string Snapshot);
+    string Snapshot,
+    string PaymentMethod,
+    bool PaidAtConfirmation);
 
 /// <summary>The lookups other modules use for issued invoices (ADR 0009, rule 2; PRD K1). A draft is never returned.</summary>
 public interface IInvoiceLookup

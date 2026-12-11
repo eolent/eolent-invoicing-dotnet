@@ -44,6 +44,17 @@ public static class InvoicePrint
             ["reverse"] = "Reverse charge: the customer accounts for the VAT.",
             ["note"] = "Note",
             ["accounting"] = "In the accounting currency",
+            ["method"] = "Payment method",
+            ["method.bankTransfer"] = "Bank transfer",
+            ["method.qrPayment"] = "QR payment",
+            ["method.cash"] = "Cash",
+            ["method.card"] = "Card",
+            ["method.cashOnDelivery"] = "Cash on delivery",
+            ["method.voucher"] = "Voucher",
+            ["method.cheque"] = "Cheque",
+            ["method.virtualAsset"] = "Virtual asset",
+            ["method.offset"] = "Offset",
+            ["method.other"] = "Other",
         },
         ["cs"] = new(StringComparer.Ordinal)
         {
@@ -69,6 +80,17 @@ public static class InvoicePrint
             ["reverse"] = "Daň odvede zákazník (přenesená daňová povinnost).",
             ["note"] = "Poznámka",
             ["accounting"] = "V účetní měně",
+            ["method"] = "Způsob úhrady",
+            ["method.bankTransfer"] = "Bankovní převod",
+            ["method.qrPayment"] = "QR platba",
+            ["method.cash"] = "Hotově",
+            ["method.card"] = "Platební karta",
+            ["method.cashOnDelivery"] = "Dobírka",
+            ["method.voucher"] = "Poukázka",
+            ["method.cheque"] = "Šek",
+            ["method.virtualAsset"] = "Virtuální aktivum",
+            ["method.offset"] = "Zápočet",
+            ["method.other"] = "Jiný",
         },
     };
 
@@ -96,6 +118,7 @@ public static class InvoicePrint
             page.Append(" &middot; ").Append(E(t["bank"])).Append(": ").Append(E(string.Join(' ', new[] { bank.Name, bank.Iban, bank.AccountNumber, bank.Swift }.Where(static p => !string.IsNullOrWhiteSpace(p)))));
         }
 
+        page.Append(" &middot; ").Append(E(t["method"])).Append(": ").Append(E(t["method." + invoice.PaymentMethod]));
         page.Append("</p><table><thead><tr><th>").Append(E(t["narration"])).Append("</th><th class=\"n\">").Append(E(t["qty"])).Append("</th><th class=\"n\">").Append(E(t["price"])).Append("</th><th class=\"n\">").Append(E(t["rate"])).Append("</th><th class=\"n\">").Append(E(t["total"])).Append("</th></tr></thead><tbody>");
         foreach (var line in invoice.Lines.OrderBy(static l => l.Position))
         {

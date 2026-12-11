@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Eolent.Invoicing.Contracts;
 using Eolent.Invoicing.Domain;
 using Eolent.Kernel.Errors;
 using Eolent.Kernel.Identifiers;
@@ -19,7 +20,7 @@ namespace Eolent.Invoicing.Application;
 public sealed record SellerEventData(Guid SellerId, Guid CompanyId);
 
 /// <summary>The use cases of sellers, their bank accounts and their number series (PRD S1, S2, N1).</summary>
-public sealed class SellerService
+public sealed class SellerService : ISellerLookup
 {
     /// <summary>The event type of a deactivated seller (ADR 0009: a seller's id is handed out in an issued invoice's result).</summary>
     public const string Deactivated = "invoicing.seller.deactivated";
@@ -76,6 +77,7 @@ public sealed class SellerService
             AccountingCurrency = request.AccountingCurrency ?? request.DefaultCurrency!,
             DefaultPaymentTermDays = request.DefaultPaymentTermDays ?? 0,
             DefaultPrintLanguage = request.DefaultPrintLanguage,
+            DefaultPaymentMethod = request.DefaultPaymentMethod ?? PaymentMethods.BankTransfer,
             CreatedAt = now,
             UpdatedAt = now,
         };
@@ -87,6 +89,13 @@ public sealed class SellerService
     /// <summary>One seller with its bank accounts and series; <see cref="EolentException.NotFound"/> when there is none.</summary>
     public async Task<Seller> GetRequiredAsync(Guid id, CancellationToken cancellationToken)
         => await _store.GetAsync(id, cancellationToken).ConfigureAwait(false) ?? throw EolentException.NotFound();
+
+    /// <inheritdoc />
+    async Task<SellerInfo?> ISellerLookup.GetAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var seller = await _store.GetAsync(id, cancellationToken).ConfigureAwait(false);
+        return seller is null ? null : new SellerInfo(seller.Id, seller.AccountingCurrency, seller.IsActive);
+    }
 
     /// <summary>The sellers of the tenant.</summary>
     public Task<IReadOnlyList<Seller>> ListAsync(bool includeDeactivated, CancellationToken cancellationToken) => _store.ListAsync(includeDeactivated, cancellationToken);
@@ -111,6 +120,13 @@ public sealed class SellerService
             throw new EolentValidationException([ValidationItem.Invalid(term is null or < 0 or > 3650 ? "defaultPaymentTermDays" : "defaultPrintLanguage")]);
         }
 
+        var method = patch.Apply("defaultPaymentMethod", seller.DefaultPaymentMethod);
+        if (!PaymentMethods.IsValid(method))
+        {
+            throw new EolentValidationException([ValidationItem.Invalid("defaultPaymentMethod")]);
+        }
+
+        seller.DefaultPaymentMethod = method!;
         (seller.DefaultCurrency, seller.AccountingCurrency, seller.DefaultPaymentTermDays, seller.DefaultPrintLanguage) = (currency!, accounting!, term.Value, string.IsNullOrWhiteSpace(language) ? null : language);
         seller.UpdatedAt = _time.GetUtcNow();
         await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);

@@ -12,7 +12,8 @@ namespace Eolent.Invoicing.Application;
 /// <param name="AccountingCurrency">The accounting currency; the default currency when null.</param>
 /// <param name="DefaultPaymentTermDays">The payment term a new invoice starts with; 0 when null.</param>
 /// <param name="DefaultPrintLanguage">The print language a new invoice starts with.</param>
-public sealed record CreateSeller(Guid? CompanyId, string? DefaultCurrency, string? AccountingCurrency = null, int? DefaultPaymentTermDays = null, string? DefaultPrintLanguage = null);
+/// <param name="DefaultPaymentMethod">The payment method a new invoice starts with; <c>bankTransfer</c> when null.</param>
+public sealed record CreateSeller(Guid? CompanyId, string? DefaultCurrency, string? AccountingCurrency = null, int? DefaultPaymentTermDays = null, string? DefaultPrintLanguage = null, string? DefaultPaymentMethod = null);
 
 /// <summary>What a client sends to add a bank account to a seller (PRD S2).</summary>
 /// <param name="Name">A name for the account.</param>
@@ -48,7 +49,9 @@ public sealed record CreateTaxRate(string? Name, decimal? RatePercent, DateOnly?
 /// <param name="BankAccountId">A bank account of the seller.</param>
 /// <param name="Note">A note.</param>
 /// <param name="ConversionRate">The rate to the accounting currency; required unless the currency is the accounting currency.</param>
-public sealed record CreateInvoice(Guid? SellerId, Guid? CustomerCompanyId, DateOnly? IssueDate, string? Currency = null, DateOnly? TaxPointDate = null, DateOnly? DueDate = null, int? PaymentTermDays = null, string? PrintLanguage = null, bool IsReverseCharge = false, Guid? BankAccountId = null, string? Note = null, decimal? ConversionRate = null);
+/// <param name="PaymentMethod">How it is paid; the seller's default when null.</param>
+/// <param name="PaidAtConfirmation">Paid in full, in personal contact, when it is confirmed; only with cash, card or QR payment.</param>
+public sealed record CreateInvoice(Guid? SellerId, Guid? CustomerCompanyId, DateOnly? IssueDate, string? Currency = null, DateOnly? TaxPointDate = null, DateOnly? DueDate = null, int? PaymentTermDays = null, string? PrintLanguage = null, bool IsReverseCharge = false, Guid? BankAccountId = null, string? Note = null, decimal? ConversionRate = null, string? PaymentMethod = null, bool PaidAtConfirmation = false);
 
 /// <summary>What a client sends to add a line to a draft (PRD I2): a unit price, or a typed total.</summary>
 /// <param name="TaxRateId">The tax rate.</param>
@@ -83,6 +86,7 @@ public sealed class CreateSellerValidator : AbstractValidator<CreateSeller>
         RuleFor(static s => s.AccountingCurrency).Must(static c => c is null || InvoicingRules.IsCurrency(c)).WithMessage("currency is an ISO 4217 code in upper case");
         RuleFor(static s => s.DefaultPaymentTermDays).InclusiveBetween(0, 3650).When(static s => s.DefaultPaymentTermDays is not null);
         RuleFor(static s => s.DefaultPrintLanguage).MaximumLength(10);
+        RuleFor(static s => s.DefaultPaymentMethod).Must(static m => m is null || PaymentMethods.IsValid(m)).WithMessage("not a payment method");
     }
 }
 
@@ -195,6 +199,7 @@ public sealed class CreateInvoiceValidator : AbstractValidator<CreateInvoice>
         RuleFor(static i => i.PaymentTermDays).InclusiveBetween(0, 3650).When(static i => i.PaymentTermDays is not null);
         RuleFor(static i => i.PrintLanguage).MaximumLength(10);
         RuleFor(static i => i.Note).MaximumLength(2000);
+        RuleFor(static i => i.PaymentMethod).Must(static m => m is null || PaymentMethods.IsValid(m)).WithMessage("not a payment method");
         RuleFor(static i => i.ConversionRate).Must(static r => r is null || (r > 0m && decimal.Round(r.Value, 6) == r.Value)).WithMessage("the rate is positive with up to six decimals");
     }
 }

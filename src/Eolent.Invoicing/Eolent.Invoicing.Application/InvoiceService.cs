@@ -16,14 +16,20 @@ using Eolent.Parties.Contracts;
 
 namespace Eolent.Invoicing.Application;
 
-/// <summary>What the confirmed event carries (PRD K2): identifiers, the number and the grand total with its currency. No names and no addresses: the snapshot holds those.</summary>
+/// <summary>What the confirmed event carries (PRD K2): identifiers, the number, the totals and how it is paid. No names and no addresses: the snapshot holds those.</summary>
 /// <param name="InvoiceId">The invoice.</param>
 /// <param name="SellerId">The seller.</param>
 /// <param name="CustomerCompanyId">The customer.</param>
 /// <param name="DocumentNumber">The document number.</param>
 /// <param name="GrandTotal">The grand total in the invoice currency.</param>
 /// <param name="Currency">The invoice currency.</param>
-public sealed record InvoiceConfirmedData(Guid InvoiceId, Guid SellerId, Guid CustomerCompanyId, string DocumentNumber, decimal GrandTotal, string Currency);
+/// <param name="ConfirmedAt">When it was confirmed, in UTC.</param>
+/// <param name="AccountingCurrency">The seller's accounting currency.</param>
+/// <param name="ConversionRate">The rate to the accounting currency.</param>
+/// <param name="AccountingGrandTotal">The grand total in the accounting currency.</param>
+/// <param name="PaymentMethod">How it is paid.</param>
+/// <param name="PaidAtConfirmation">Whether it was paid in contact at confirmation.</param>
+public sealed record InvoiceConfirmedData(Guid InvoiceId, Guid SellerId, Guid CustomerCompanyId, string DocumentNumber, decimal GrandTotal, string Currency, DateTimeOffset ConfirmedAt, string AccountingCurrency, decimal ConversionRate, decimal AccountingGrandTotal, string PaymentMethod, bool PaidAtConfirmation);
 
 /// <summary>What the other invoice events carry: the identifiers.</summary>
 /// <param name="InvoiceId">The invoice.</param>
@@ -131,9 +137,12 @@ public sealed class InvoiceService : IInvoiceLookup
             PrintLanguage = request.PrintLanguage ?? seller.DefaultPrintLanguage,
             IsReverseCharge = request.IsReverseCharge,
             Note = PartyNote(request.Note),
+            PaymentMethod = request.PaymentMethod ?? seller.DefaultPaymentMethod,
+            PaidAtConfirmation = request.PaidAtConfirmation,
             CreatedAt = now,
             UpdatedAt = now,
         };
+        RequirePayableAtConfirmation(invoice.PaymentMethod, invoice.PaidAtConfirmation);
         invoice.ConversionRate = Rate(invoice.Currency, seller, request.ConversionRate);
         invoice.BankAccountId = CheckBankAccount(seller, request.BankAccountId);
         _store.Add(invoice);
@@ -189,6 +198,14 @@ public sealed class InvoiceService : IInvoiceLookup
             throw new EolentValidationException([ValidationItem.Invalid("note")]);
         }
 
+        var method = patch.Apply("paymentMethod", invoice.PaymentMethod);
+        if (!PaymentMethods.IsValid(method))
+        {
+            throw new EolentValidationException([ValidationItem.Invalid("paymentMethod")]);
+        }
+
+        var paidAtConfirmation = patch.Has("paidAtConfirmation") ? patch.Get("paidAtConfirmation") == "true" : invoice.PaidAtConfirmation;
+        RequirePayableAtConfirmation(method!, paidAtConfirmation);
         var bank = patch.Has("bankAccountId") ? CheckBankAccount(seller, patch.Id("bankAccountId")) : invoice.BankAccountId;
         var rate = patch.Has("conversionRate") || currency != invoice.Currency ? Rate(currency, seller, patch.Has("conversionRate") ? patch.Number("conversionRate") : null) : invoice.ConversionRate;
         if (patch.Has("taxPointDate") || patch.Has("issueDate"))
@@ -205,6 +222,8 @@ public sealed class InvoiceService : IInvoiceLookup
         invoice.PrintLanguage = string.IsNullOrWhiteSpace(language) ? null : language;
         invoice.IsReverseCharge = patch.Has("isReverseCharge") ? patch.Get("isReverseCharge") == "true" : invoice.IsReverseCharge;
         invoice.BankAccountId = bank;
+        invoice.PaymentMethod = method!;
+        invoice.PaidAtConfirmation = paidAtConfirmation;
         invoice.Note = PartyNote(note);
         invoice.ConversionRate = rate;
         await TouchAsync(invoice, cancellationToken).ConfigureAwait(false);
@@ -357,6 +376,7 @@ public sealed class InvoiceService : IInvoiceLookup
             throw new EolentValidationException([new ValidationItem("Invoicing.Invoice.NoLines", "lines")]);
         }
 
+        RequirePayableAtConfirmation(invoice.PaymentMethod, invoice.PaidAtConfirmation);
         var seller = await RequireSellerAsync(invoice.SellerId, cancellationToken).ConfigureAwait(false);
         var series = seller.ActiveInvoiceSeries!;
         var customer = await RequireCustomerAsync(invoice.CustomerCompanyId, cancellationToken).ConfigureAwait(false);
@@ -408,7 +428,7 @@ public sealed class InvoiceService : IInvoiceLookup
 
         // The event carries the document number (PRD K2), which exists only once the data layer has taken it inside the save: the event is built then and saved in the same transaction as the invoice, so
         // there is no moment in which the invoice is confirmed and the event lost.
-        _outbox.PublishAfterNumbering(Confirmed, () => new InvoiceConfirmedData(invoice.Id, invoice.SellerId, invoice.CustomerCompanyId, invoice.DocumentNumber!, invoice.GrandTotal.Value, invoice.Currency), invoice.Id.ToString());
+        _outbox.PublishAfterNumbering(Confirmed, () => new InvoiceConfirmedData(invoice.Id, invoice.SellerId, invoice.CustomerCompanyId, invoice.DocumentNumber!, invoice.GrandTotal.Value, invoice.Currency, invoice.ConfirmedAt.Value.ToUniversalTime(), seller.AccountingCurrency, invoice.ConversionRate, invoice.GrandTotalAccounting.Value, invoice.PaymentMethod, invoice.PaidAtConfirmation), invoice.Id.ToString());
         await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
     }
 
@@ -434,6 +454,8 @@ public sealed class InvoiceService : IInvoiceLookup
             IsReverseCharge = source.IsReverseCharge,
             BankAccountId = source.BankAccountId is { } bank && seller.BankAccounts.Any(a => a.Id == bank) ? bank : null,
             Note = source.Note,
+            PaymentMethod = source.PaymentMethod,
+            PaidAtConfirmation = source.PaidAtConfirmation,
             ConversionRate = source.ConversionRate,
             CreatedAt = now,
             UpdatedAt = now,
@@ -534,7 +556,7 @@ public sealed class InvoiceService : IInvoiceLookup
                 i.TotalLinesAccounting ?? 0m,
                 i.GrandTotalAccounting ?? 0m,
                 [.. i.VatRows.OrderBy(static r => r.RatePercent).Select(static r => new InvoiceVatInfo(r.RatePercent, r.Base, r.Vat, r.Total, r.BaseAccounting, r.VatAccounting, r.TotalAccounting))],
-                i.Snapshot ?? string.Empty)),
+                i.Snapshot ?? string.Empty, i.PaymentMethod, i.PaidAtConfirmation)),
         ];
     }
 
@@ -561,6 +583,14 @@ public sealed class InvoiceService : IInvoiceLookup
     private static PartySnapshot Party(CompanyInfo company) => new(company.Id, company.Name, company.RegistrationNumber, company.TaxNumber, company.Country, company.Email, company.PrimaryAddress);
 
     private static string? PartyNote(string? note) => string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+
+    private static void RequirePayableAtConfirmation(string method, bool paidAtConfirmation)
+    {
+        if (paidAtConfirmation && !PaymentMethods.CanBePaidAtConfirmation(method))
+        {
+            throw new EolentValidationException([new ValidationItem("Invoicing.Invoice.NotPayableAtConfirmation", "paidAtConfirmation")]);
+        }
+    }
 
     private static void RequireDraft(Invoice invoice)
     {

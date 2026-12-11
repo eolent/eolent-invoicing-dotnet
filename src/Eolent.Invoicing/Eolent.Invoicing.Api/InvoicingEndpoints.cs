@@ -56,7 +56,13 @@ public sealed record InvoiceResponse(
     string Version,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
-    DateTimeOffset? ConfirmedAt);
+    DateTimeOffset? ConfirmedAt,
+    string PaymentMethod,
+    bool PaidAtConfirmation,
+    string? PaymentState,
+    decimal? PaidAmount,
+    long? PaymentStateVersion,
+    DateTimeOffset? PaymentStateAsOf);
 
 /// <summary>The envelope of a list of invoices (spec/api-conventions.md section 5); the items carry no lines.</summary>
 public sealed record InvoiceListResponse(IReadOnlyList<InvoiceResponse> Items, string? NextCursor, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? TotalCount = null);
@@ -83,7 +89,8 @@ public sealed record SellerResponse(
     IReadOnlyList<SeriesResponse> Series,
     string Version,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    string DefaultPaymentMethod);
 
 /// <summary>The list of sellers: a tenant has a handful, so it is one page.</summary>
 public sealed record SellerListResponse(IReadOnlyList<SellerResponse> Items);
@@ -315,23 +322,23 @@ public static class InvoicingEndpoints
     }
 
     /// <summary>The body of an invoice change, for the OpenAPI description: <c>null</c> clears the optional properties.</summary>
-    public sealed record InvoicePatchBody(Guid? CustomerCompanyId, string? Currency, DateOnly? IssueDate, DateOnly? TaxPointDate, DateOnly? DueDate, int? PaymentTermDays, string? PrintLanguage, bool? IsReverseCharge, Guid? BankAccountId, string? Note, decimal? ConversionRate);
+    public sealed record InvoicePatchBody(Guid? CustomerCompanyId, string? Currency, DateOnly? IssueDate, DateOnly? TaxPointDate, DateOnly? DueDate, int? PaymentTermDays, string? PrintLanguage, bool? IsReverseCharge, Guid? BankAccountId, string? Note, decimal? ConversionRate, string? PaymentMethod, bool? PaidAtConfirmation);
 
     /// <summary>The body of a line change, for the OpenAPI description.</summary>
     public sealed record LinePatchBody(string? Narration, decimal? Quantity, decimal? UnitPrice, decimal? LineTotal, Guid? TaxRateId, Guid? ProductId);
 
     /// <summary>The body of a seller change, for the OpenAPI description.</summary>
-    public sealed record SellerPatchBody(string? DefaultCurrency, string? AccountingCurrency, int? DefaultPaymentTermDays, string? DefaultPrintLanguage);
+    public sealed record SellerPatchBody(string? DefaultCurrency, string? AccountingCurrency, int? DefaultPaymentTermDays, string? DefaultPrintLanguage, string? DefaultPaymentMethod);
 
     /// <summary>The body of a tax rate change, for the OpenAPI description.</summary>
     public sealed record TaxRatePatchBody(string? Name, decimal? RatePercent, DateOnly? ValidFrom, DateOnly? ValidTo, bool? IsStandard);
 
-    private static readonly string[] InvoicePatchNames = ["customerCompanyId", "currency", "issueDate", "taxPointDate", "dueDate", "paymentTermDays", "printLanguage", "isReverseCharge", "bankAccountId", "note", "conversionRate"];
+    private static readonly string[] InvoicePatchNames = ["customerCompanyId", "currency", "issueDate", "taxPointDate", "dueDate", "paymentTermDays", "printLanguage", "isReverseCharge", "bankAccountId", "note", "conversionRate", "paymentMethod", "paidAtConfirmation"];
     private static readonly string[] InvoicePatchNumbers = ["paymentTermDays", "conversionRate"];
-    private static readonly string[] InvoicePatchBooleans = ["isReverseCharge"];
+    private static readonly string[] InvoicePatchBooleans = ["isReverseCharge", "paidAtConfirmation"];
     private static readonly string[] LinePatchNames = ["narration", "quantity", "unitPrice", "lineTotal", "taxRateId", "productId"];
     private static readonly string[] LinePatchNumbers = ["quantity", "unitPrice", "lineTotal"];
-    private static readonly string[] SellerPatchNames = ["defaultCurrency", "accountingCurrency", "defaultPaymentTermDays", "defaultPrintLanguage"];
+    private static readonly string[] SellerPatchNames = ["defaultCurrency", "accountingCurrency", "defaultPaymentTermDays", "defaultPrintLanguage", "defaultPaymentMethod"];
     private static readonly string[] SellerPatchNumbers = ["defaultPaymentTermDays"];
     private static readonly string[] TaxRatePatchNumbers = ["ratePercent"];
 
@@ -342,13 +349,13 @@ public static class InvoicingEndpoints
         i.TotalLines, i.GrandTotal, i.TotalLinesAccounting, i.GrandTotalAccounting,
         withLines ? [.. i.Lines.OrderBy(static l => l.Position).Select(static l => new InvoiceLineResponse(l.Id, l.Position, l.ProductId, l.Narration, l.Quantity, l.UnitPrice, l.TaxRateId, l.TaxRatePercent, l.LineTotal))] : [],
         withLines ? [.. i.VatRows.OrderBy(static r => r.RatePercent).Select(Show)] : [],
-        i.Version, i.CreatedAt, i.UpdatedAt, i.ConfirmedAt);
+        i.Version, i.CreatedAt, i.UpdatedAt, i.ConfirmedAt, i.PaymentMethod, i.PaidAtConfirmation, i.PaymentState, i.PaidAmount, i.PaymentStateVersion, i.PaymentStateAsOf);
 
     private static SellerResponse Show(Seller s) => new(
         s.Id, s.CompanyId, s.DefaultCurrency, s.AccountingCurrency, s.DefaultPaymentTermDays, s.DefaultPrintLanguage, s.Status,
         [.. s.BankAccounts.OrderBy(static a => a.CreatedAt).ThenBy(static a => a.Id).Select(static a => new BankAccountResponse(a.Id, a.Name, a.Iban, a.Swift, a.AccountNumber, a.IsDefault))],
         [.. s.Series.OrderBy(static x => x.CreatedAt).ThenBy(static x => x.Id).Select(static x => new SeriesResponse(x.Id, x.DocumentType, x.Format, x.FirstCounter, x.Status))],
-        s.Version, s.CreatedAt, s.UpdatedAt);
+        s.Version, s.CreatedAt, s.UpdatedAt, s.DefaultPaymentMethod);
 
     private static TaxRateResponse Show(TaxRate r) => new(r.Id, r.Name, r.RatePercent, r.ValidFrom, r.ValidTo, r.IsStandard, r.Status, r.Version, r.CreatedAt, r.UpdatedAt);
 

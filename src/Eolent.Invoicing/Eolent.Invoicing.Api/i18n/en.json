@@ -1,5 +1,6 @@
 {
   "Invoicing.Invoice.NotDraft.Detail": "The invoice is confirmed and final: it cannot be changed, and lines cannot be added or removed.",
+  "Invoicing.Invoice.NotPayableAtConfirmation.Detail": "Only cash, card or QR payment can be paid at the moment of confirmation.",
   "Invoicing.Invoice.NoLines.Detail": "An invoice without lines cannot be confirmed.",
   "Invoicing.Invoice.SellerNotFound.Detail": "The seller does not exist.",
   "Invoicing.Invoice.SellerNotActive.Detail": "The seller is deactivated and cannot issue new invoices.",

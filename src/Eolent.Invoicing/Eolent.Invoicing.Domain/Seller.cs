@@ -31,6 +31,9 @@ public sealed class Seller : ITenantScoped, IVersioned
     /// <summary>The print language a new invoice starts with.</summary>
     public string? DefaultPrintLanguage { get; set; }
 
+    /// <summary>The payment method a new invoice starts with, see <see cref="PaymentMethods"/>.</summary>
+    public string DefaultPaymentMethod { get; set; } = PaymentMethods.BankTransfer;
+
     /// <summary>See <see cref="MasterStatuses"/>.</summary>
     public string Status { get; set; } = MasterStatuses.Active;
 
