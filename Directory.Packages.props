@@ -8,10 +8,10 @@
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
     <!-- The kernel release this add-on is built and tested against. The packages accept it and every later version up to the next minor (NuGet's lower bound; the module catalog
          of the hub states the supported range, >=0.2.0-alpha.1 <0.3.0). The nightly workflow overrides it with a build of the kernel's main branch. -->
-    <EolentKernelVersion Condition="'$(EolentKernelVersion)' == ''">0.2.0-alpha.6</EolentKernelVersion>
+    <EolentKernelVersion Condition="'$(EolentKernelVersion)' == ''">0.2.0-alpha.7</EolentKernelVersion>
     <!-- The Parties release Invoicing is built against (eolent-parties-dotnet): the source projects use its Contracts only (hub ADR 0009), the tests the whole module.
          The dependency in module.json (versionRange of "parties") must accept it; CI checks that. -->
-    <EolentPartiesVersion Condition="'$(EolentPartiesVersion)' == ''">0.2.0-alpha.6</EolentPartiesVersion>
+    <EolentPartiesVersion Condition="'$(EolentPartiesVersion)' == ''">0.2.0-alpha.7</EolentPartiesVersion>
   </PropertyGroup>
 
   <ItemGroup>
@@ -33,6 +33,13 @@
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
     <PackageVersion Include="xunit" Version="2.9.3" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.1" />
+  </ItemGroup>
+
+  <!-- Transitive pin (CentralPackageTransitivePinningEnabled): nothing here references it directly. The kernel's dependencies ask for Microsoft.Bcl.Cryptography >= 10.0.2,
+       which has a known high severity vulnerability (GHSA-jhxf-6qff-p2jg), fixed in 10.0.16. A pinned package also becomes a dependency of the packages this repository
+       publishes, so an application gets this version too. -->
+  <ItemGroup>
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
   </ItemGroup>
 
 </Project>
