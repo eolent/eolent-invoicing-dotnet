@@ -6,15 +6,24 @@ Every released version of the `Eolent.Invoicing*` packages, newest first. While 
 
 **Schema change:** the module ships no migrations, so the application adds one in its own project for `PaymentMethod` and `PaidAtConfirmation` of `invoicing_invoice` and `DefaultPaymentMethod` of `invoicing_seller`. Existing rows get `bankTransfer` and `false`.
 
-### Fixed
-
-- `Microsoft.Bcl.Cryptography` is held at 10.0.16, which fixes [GHSA-jhxf-6qff-p2jg](https://github.com/advisories/GHSA-jhxf-6qff-p2jg).
-
 ### Added
 
 - **A payment method on the invoice** (PRD I13), with a default on the seller, printed on the invoice.
 - **Paid at confirmation** (PRD I14) for cash, card and QR payment.
 - `invoicing.invoice.confirmed` also carries the confirmation time, the accounting currency, rate and total, the payment method and `paidAtConfirmation` (PRD K2). `InvoiceInfo` carries the last two. Both records get new positional parameters, which breaks code that constructs or deconstructs `InvoiceInfo` or the event's data record (a test fake, a subscriber). The new parameters come last: `InvoiceInfo(…, PaymentMethod, PaidAtConfirmation)`; the event data is `(InvoiceId, SellerId, CustomerCompanyId, DocumentNumber, GrandTotal, Currency, ConfirmedAt, AccountingCurrency, ConversionRate, AccountingGrandTotal, PaymentMethod, PaidAtConfirmation)`, in JSON in camel case.
+
+## 0.2.0-alpha.7
+
+**Upgrade from `0.2.0-alpha.6`:** this version needs the kernel and Parties `0.2.0-alpha.7` or later in the `0.2` minor. Raise the kernel (`EolentVersion` in an application made with `dotnet new eolent-saas`), `Eolent.Parties` and `Eolent.Invoicing` to `0.2.0-alpha.7` in `Directory.Packages.props`, then restore. The module has no schema change.
+
+### Changed
+
+- **Built on the kernel and Parties `0.2.0-alpha.7`** (`EolentKernelVersion`, `EolentPartiesVersion`), one version for all of Eolent (hub ADR 0024). The module's code and its description (`openapi/invoicing.v1.json`) did not change.
+- **New transitive packages** from the kernel `0.2.0-alpha.7`: `Cronos` 0.13.0 and `PublicHoliday` 4.0.2.
+
+### Security
+
+- **`Microsoft.Bcl.Cryptography` is held at 10.0.16** (was 10.0.2, transitive), which fixes the high severity vulnerability [GHSA-jhxf-6qff-p2jg](https://github.com/advisories/GHSA-jhxf-6qff-p2jg). The packages now depend on it, so an application that installs `Eolent.Invoicing` gets 10.0.16.
 
 ## 0.2.0-alpha.6
 
