@@ -2,7 +2,9 @@
 
 Every released version of the `Eolent.Invoicing*` packages, newest first. While the version is `0.x` a breaking change is allowed but must be recorded here (hub ADR 0004).
 
-## Unreleased
+## 0.2.0-alpha.8
+
+**Upgrade from `0.2.0-alpha.7`:** this version needs the kernel and Parties `0.2.0-alpha.8` or later in the `0.2` minor. Raise the kernel (`EolentVersion` in an application made with `dotnet new eolent-saas`), `Eolent.Parties` and `Eolent.Invoicing` to `0.2.0-alpha.8` in `Directory.Packages.props`, then restore.
 
 **Schema change:** the module ships no migrations, so the application adds one in its own project for `PaymentMethod`, `PaidAtConfirmation`, `PaymentState`, `PaidAmount`, `PaymentStateVersion` and `PaymentStateAsOf` of `invoicing_invoice` and `DefaultPaymentMethod` of `invoicing_seller`. Existing rows get `bankTransfer` and `false`.
 
@@ -13,6 +15,14 @@ Every released version of the `Eolent.Invoicing*` packages, newest first. While 
 - **A payment state** on a confirmed invoice (PRD I15), set by another module through `IInvoicePaymentState` (K3) only when the host adds `InvoicingModule` with `AcceptsPaymentState = true`; a new event `invoicing.invoice.payment-state-changed`.
 - `ISellerLookup` (PRD K4).
 - `invoicing.invoice.confirmed` also carries the confirmation time, the accounting currency, rate and total, the payment method and `paidAtConfirmation` (PRD K2). `InvoiceInfo` carries the last two. Both records get new positional parameters, which breaks code that constructs or deconstructs `InvoiceInfo` or the event's data record (a test fake, a subscriber). The new parameters come last: `InvoiceInfo(…, PaymentMethod, PaidAtConfirmation)`; the event data is `(InvoiceId, SellerId, CustomerCompanyId, DocumentNumber, GrandTotal, Currency, ConfirmedAt, AccountingCurrency, ConversionRate, AccountingGrandTotal, PaymentMethod, PaidAtConfirmation)`, in JSON in camel case.
+
+### Changed
+
+- **Built on the kernel and Parties `0.2.0-alpha.8`** (`EolentKernelVersion`, `EolentPartiesVersion`), one version for all of Eolent (hub ADR 0024).
+
+### Security
+
+- **The kernel `0.2.0-alpha.8` fixes the `Microsoft.Bcl.Cryptography` advisory** [GHSA-jhxf-6qff-p2jg](https://github.com/advisories/GHSA-jhxf-6qff-p2jg) in its own dependencies; the packages of this repository take it with the kernel and Parties.
 
 ## 0.2.0-alpha.7
 
