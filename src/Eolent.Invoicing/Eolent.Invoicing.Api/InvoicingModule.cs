@@ -10,8 +10,8 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 namespace Eolent.Invoicing.Api;
 
 /// <summary>
-/// The Invoicing module: sales invoices, sellers with their number series, tax rates. Add it with <c>builder.AddModule(new InvoicingModule())</c> after the Parties module; the application's context must be given the module's
-/// model (<c>IModuleModel</c>), which this registers. Map the operations with <c>endpoints.MapEolentInvoicing()</c> and call <c>AddEolentListQueries()</c> for their cursors.
+/// The Invoicing module: sales invoices, sellers with their number series, tax rates. Add it with <c>builder.AddModule(new InvoicingModule())</c> after the Parties module; it registers its own
+/// model (<c>IModuleModel</c>), which the application's context takes from the container. Map the operations with <c>endpoints.MapEolentInvoicing()</c> and call <c>AddEolentListQueries()</c> for their cursors.
 /// </summary>
 public sealed class InvoicingModule : EolentModule
 {
