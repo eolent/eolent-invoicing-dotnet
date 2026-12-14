@@ -21,12 +21,15 @@ In an application made with `dotnet new eolent-saas` (or `eolent new`), with the
 Then, in the host:
 
 ```csharp
+using Eolent.Invoicing.Api;
+using Eolent.Parties.Api;
+
 modules.AddModule(new PartiesModule()).AddModule(new InvoicingModule());   // inside AddEolent; Invoicing depends on Parties
 app.MapEolentParties();
 app.MapEolentInvoicing();
 ```
 
-and give the application's context both models (`new PartiesModel()`, `new InvoicingModel()`), then add a migration (`eolent migrations add AddInvoicing`): the modules ship no migrations, the application owns them. See the [Parties README](https://github.com/eolent/eolent-parties-dotnet#readme) for its own setting. The permissions, settings and operations of Invoicing are in its manifest, [`module.json`](src/Eolent.Invoicing/Eolent.Invoicing.Api/module.json).
+The modules register their own models, and the application's context takes them from the container (`IEnumerable<IModuleModel>`, as the `HostContext` of `dotnet new eolent-app` does), so there is nothing to pass by hand. Add a migration (`eolent migrations add AddInvoicing`): the modules ship no migrations, the application owns them. See the [Parties README](https://github.com/eolent/eolent-parties-dotnet#readme) for its own setting. The permissions, settings and operations of Invoicing are in its manifest, [`module.json`](src/Eolent.Invoicing/Eolent.Invoicing.Api/module.json).
 
 | Version of `Eolent.Invoicing` | Kernel (`Eolent.Kernel*`) | Parties (`Eolent.Parties*`) |
 |---|---|---|
