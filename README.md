@@ -10,8 +10,8 @@ In an application made with `dotnet new eolent-saas` (or `eolent new`), with the
 
 ```xml
 <!-- Directory.Packages.props -->
-<PackageVersion Include="Eolent.Parties" Version="0.2.0-alpha.9" />
-<PackageVersion Include="Eolent.Invoicing" Version="0.2.0-alpha.9" />
+<PackageVersion Include="Eolent.Parties" Version="0.2.0-alpha.13" />
+<PackageVersion Include="Eolent.Invoicing" Version="0.2.0-alpha.13" />
 
 <!-- the host project -->
 <PackageReference Include="Eolent.Parties" />
@@ -33,6 +33,7 @@ The modules register their own models, and the application's context takes them 
 
 | Version of `Eolent.Invoicing` | Kernel (`Eolent.Kernel*`) | Parties (`Eolent.Parties*`) |
 |---|---|---|
+| `0.2.0-alpha.13` | `>=0.2.0-alpha.13 <0.3.0` | `>=0.2.0-alpha.13 <0.3.0` |
 | `0.2.0-alpha.9` | `>=0.2.0-alpha.9 <0.3.0` | `>=0.2.0-alpha.9 <0.3.0` |
 | `0.2.0-alpha.8` | `>=0.2.0-alpha.8 <0.3.0` | `>=0.2.0-alpha.8 <0.3.0` |
 | `0.2.0-alpha.7` | `>=0.2.0-alpha.7 <0.3.0` | `>=0.2.0-alpha.7 <0.3.0` |
