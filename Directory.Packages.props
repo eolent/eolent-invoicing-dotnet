@@ -11,7 +11,7 @@
     <EolentKernelVersion Condition="'$(EolentKernelVersion)' == ''">0.2.0-alpha.14</EolentKernelVersion>
     <!-- The Parties release Invoicing is built against (eolent-parties-dotnet): the source projects use its Contracts only (hub ADR 0009), the tests the whole module.
          The dependency in module.json (versionRange of "parties") must accept it; CI checks that. -->
-    <EolentPartiesVersion Condition="'$(EolentPartiesVersion)' == ''">0.2.0-alpha.13</EolentPartiesVersion>
+    <EolentPartiesVersion Condition="'$(EolentPartiesVersion)' == ''">0.2.0-alpha.14</EolentPartiesVersion>
   </PropertyGroup>
 
   <ItemGroup>
