@@ -2,6 +2,15 @@
 
 Every released version of the `Eolent.Invoicing*` packages, newest first. While the version is `0.x` a breaking change is allowed but must be recorded here (hub ADR 0004).
 
+## 0.2.0-alpha.16
+
+**Upgrade from `0.2.0-alpha.15`:** this version needs the kernel `0.2.0-alpha.16` or later in the `0.2` minor (and Parties `0.2.0-alpha.15` or later). Raise the kernel (`EolentVersion` in an application made with `dotnet new eolent-saas`) and `Eolent.Invoicing` to `0.2.0-alpha.16` in `Directory.Packages.props`, restore, and commit the `packages.lock.json` files it rewrites. Invoicing itself has no schema change in this release; read the changelog of the kernel for theirs.
+
+### Changed
+
+- **Needs the kernel `0.2.0-alpha.16` or later** (the NuGet lower bound of the packages rises with it): an application still on an older alpha raises it before restoring.
+- **Built on the kernel `0.2.0-alpha.16`** (`EolentKernelVersion`), one version for all of Eolent (hub ADR 0024). The code of the module is unchanged. It is still built against Parties `0.2.0-alpha.15`, which is the newest Parties on nuget.org at this release.
+
 ## 0.2.0-alpha.15
 
 **Upgrade from `0.2.0-alpha.14`:** this version needs the kernel and Parties `0.2.0-alpha.15` or later in the `0.2` minor. Raise the kernel (`EolentVersion` in an application made with `dotnet new eolent-saas`), `Eolent.Parties` and `Eolent.Invoicing` to `0.2.0-alpha.15` in `Directory.Packages.props`, restore, and commit the `packages.lock.json` files it rewrites. Invoicing itself has no schema change in this release; read the changelogs of the kernel and Parties for theirs.
