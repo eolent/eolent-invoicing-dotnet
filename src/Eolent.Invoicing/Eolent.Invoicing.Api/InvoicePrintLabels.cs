@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -42,8 +43,8 @@ public static class InvoicePrintLabels
         return Tables.Keys.FirstOrDefault(k => k == language);
     }
 
-    /// <summary>The table of every language of the list.</summary>
-    public static readonly IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> Tables = new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.Ordinal)
+    /// <summary>The table of every language of the list, read-only. The ten tables that are not in <see cref="ReleasedCultures"/> are unreviewed machine drafts and are never printed; keep them out of customer-facing documentation until a native speaker or accountant has read them.</summary>
+    public static readonly IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> Tables = Freeze(new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal)
     {
         ["en"] = new Dictionary<string, string>(StringComparer.Ordinal)
         {
@@ -477,5 +478,8 @@ public static class InvoicePrintLabels
             ["method.offset"] = "抵销",
             ["method.other"] = "其他",
         },
-    };
+    });
+
+    private static FrozenDictionary<string, IReadOnlyDictionary<string, string>> Freeze(Dictionary<string, Dictionary<string, string>> tables)
+        => tables.ToFrozenDictionary(static t => t.Key, static t => (IReadOnlyDictionary<string, string>)t.Value.ToFrozenDictionary(StringComparer.Ordinal), StringComparer.Ordinal);
 }
