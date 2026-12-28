@@ -18,89 +18,12 @@ public static class InvoicePrint
 {
     private static readonly JsonSerializerOptions SnapshotJson = new(JsonSerializerDefaults.Web);
 
-    private static readonly Dictionary<string, Dictionary<string, string>> Labels = new(StringComparer.Ordinal)
-    {
-        ["en"] = new(StringComparer.Ordinal)
-        {
-            ["title"] = "Invoice",
-            ["seller"] = "Seller",
-            ["customer"] = "Customer",
-            ["regno"] = "Registration no.",
-            ["taxno"] = "Tax no.",
-            ["issued"] = "Issued",
-            ["taxpoint"] = "Tax point",
-            ["due"] = "Due",
-            ["number"] = "Number",
-            ["vs"] = "Variable symbol",
-            ["bank"] = "Bank account",
-            ["narration"] = "Description",
-            ["qty"] = "Quantity",
-            ["price"] = "Unit price",
-            ["rate"] = "VAT %",
-            ["total"] = "Total",
-            ["base"] = "Base",
-            ["vat"] = "VAT",
-            ["grand"] = "Total to pay",
-            ["reverse"] = "Reverse charge: the customer accounts for the VAT.",
-            ["note"] = "Note",
-            ["accounting"] = "In the accounting currency",
-            ["method"] = "Payment method",
-            ["method.bankTransfer"] = "Bank transfer",
-            ["method.qrPayment"] = "QR payment",
-            ["method.cash"] = "Cash",
-            ["method.card"] = "Card",
-            ["method.cashOnDelivery"] = "Cash on delivery",
-            ["method.voucher"] = "Voucher",
-            ["method.cheque"] = "Cheque",
-            ["method.virtualAsset"] = "Virtual asset",
-            ["method.offset"] = "Offset",
-            ["method.other"] = "Other",
-        },
-        ["cs"] = new(StringComparer.Ordinal)
-        {
-            ["title"] = "Faktura",
-            ["seller"] = "Dodavatel",
-            ["customer"] = "Odběratel",
-            ["regno"] = "IČO",
-            ["taxno"] = "DIČ",
-            ["issued"] = "Datum vystavení",
-            ["taxpoint"] = "Datum zdanitelného plnění",
-            ["due"] = "Splatnost",
-            ["number"] = "Číslo",
-            ["vs"] = "Variabilní symbol",
-            ["bank"] = "Bankovní účet",
-            ["narration"] = "Popis",
-            ["qty"] = "Množství",
-            ["price"] = "Cena za jednotku",
-            ["rate"] = "DPH %",
-            ["total"] = "Celkem",
-            ["base"] = "Základ",
-            ["vat"] = "DPH",
-            ["grand"] = "Celkem k úhradě",
-            ["reverse"] = "Daň odvede zákazník (přenesená daňová povinnost).",
-            ["note"] = "Poznámka",
-            ["accounting"] = "V účetní měně",
-            ["method"] = "Způsob úhrady",
-            ["method.bankTransfer"] = "Bankovní převod",
-            ["method.qrPayment"] = "QR platba",
-            ["method.cash"] = "Hotově",
-            ["method.card"] = "Platební karta",
-            ["method.cashOnDelivery"] = "Dobírka",
-            ["method.voucher"] = "Poukázka",
-            ["method.cheque"] = "Šek",
-            ["method.virtualAsset"] = "Virtuální aktivum",
-            ["method.offset"] = "Zápočet",
-            ["method.other"] = "Jiný",
-        },
-    };
-
-    /// <summary>The page for a confirmed invoice. The language is the print language of the invoice (the part before a dash, in lower case) when it is supported, English otherwise.</summary>
+    /// <summary>The page for a confirmed invoice. The language is the print language of the invoice when it is one of the languages released for printing (<see cref="InvoicePrintLabels"/>), English otherwise.</summary>
     public static string Render(Invoice invoice)
     {
         ArgumentNullException.ThrowIfNull(invoice);
         var snapshot = JsonSerializer.Deserialize<InvoiceSnapshot>(invoice.Snapshot ?? throw new InvalidOperationException("Only a confirmed invoice is printed."), SnapshotJson)!;
-        var code = (invoice.PrintLanguage ?? "en").Split('-')[0].ToLowerInvariant();
-        var t = Labels.GetValueOrDefault(code) ?? Labels["en"];
+        var (code, t) = InvoicePrintLabels.ForTag(invoice.PrintLanguage);
         var culture = CultureInfo.InvariantCulture;
         string E(string? text) => WebUtility.HtmlEncode(text ?? string.Empty);
         string M(decimal amount) => amount.ToString("N2", culture).Replace(',', ' ');
@@ -151,7 +74,7 @@ public static class InvoicePrint
         return page.Append("</body></html>").ToString();
     }
 
-    private static string Party(string title, PartySnapshot party, Dictionary<string, string> t, Func<string?, string> e)
+    private static string Party(string title, PartySnapshot party, IReadOnlyDictionary<string, string> t, Func<string?, string> e)
     {
         var text = new StringBuilder("<div><h3>").Append(e(title)).Append("</h3><p><strong>").Append(e(party.Name)).Append("</strong>");
         if (party.Address is { } address)
