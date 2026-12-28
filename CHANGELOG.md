@@ -4,6 +4,12 @@ Every released version of the `Eolent.Invoicing*` packages, newest first. While 
 
 ## Unreleased
 
+## 0.2.0-alpha.19
+
+**Upgrade from `0.2.0-alpha.18`:** this version needs the kernel and Parties `0.2.0-alpha.19` or later in the `0.2` minor. Raise the kernel (`EolentVersion` in an application made with `dotnet new eolent-saas`), `Eolent.Parties` and `Eolent.Invoicing` to `0.2.0-alpha.19` in `Directory.Packages.props`, then restore.
+
+- Released with every kernel release at the kernel's version (hub ADR 0024): built on the kernel `0.2.0-alpha.19` and Parties `0.2.0-alpha.19`. The dependency range of `parties` in `module.json` is now `>=0.2.0-alpha.19 <0.3.0` (it was `>=0.2.0-alpha.18 <0.3.0`).
+
 - The printed invoice knows the twelve languages of the platform (the languages plan, step L6). `InvoicePrintLabels` holds the words of every language: English and Czech as they have always been, ten machine drafts (`de`, `es`, `fr`, `it`, `pt-BR`, `pl`, `nl`, `sk`, `ja`, `zh-Hans`) that no native speaker or accountant has read. The print holds them back: only the languages in `InvoicePrintLabels.ReleasedCultures` print in their own words, every other language prints in English (and says `lang="en"`), because the invoice carries terms with a legal meaning. The print language of an invoice is now matched like a browser language (`pt` and `pt-PT` are `pt-BR`, `zh-CN` is `zh-Hans`, Traditional Chinese and anything else get English). A correction by a native speaker is one pull request that changes the table, the list and the column "Invoice print" of `docs/languages.md` of the hub from *held* to *reviewed*; CI compares the list with that column. Nothing changes for English and Czech invoices.
 
 ## 0.2.0-alpha.18
