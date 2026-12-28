@@ -13,7 +13,7 @@ namespace Eolent.Invoicing.Api;
 public static class InvoicePrintLabels
 {
     /// <summary>The languages whose table has been read and that print in their own words; every other language prints in English. Keep it on one line: the hub's check reads it.</summary>
-    public static readonly string[] ReleasedCultures = ["en", "cs"];
+    public static IReadOnlyList<string> ReleasedCultures { get; } = ["en", "cs"];
 
     /// <summary>The language of the print and its words for a language tag of the invoice (<c>cs-CZ</c>, <c>pt</c>, <c>zh-Hans</c>): the tag is matched to the twelve like a browser language, and a held or unknown one gets English.</summary>
     public static (string Code, IReadOnlyDictionary<string, string> Labels) ForTag(string? tag)
@@ -22,7 +22,7 @@ public static class InvoicePrintLabels
         return code is not null && ReleasedCultures.Contains(code, StringComparer.Ordinal) ? (code, Tables[code]) : ("en", Tables["en"]);
     }
 
-    /// <summary>The language of the list that <paramref name="tag"/> names, or null: the part before a dash, <c>pt</c> and every <c>pt-*</c> is <c>pt-BR</c>, <c>zh</c> and <c>zh-CN</c>, <c>zh-SG</c>, <c>zh-Hans</c> are <c>zh-Hans</c>, Traditional Chinese (<c>zh-TW</c>, <c>zh-HK</c>, <c>zh-MO</c>, <c>zh-Hant</c>) is none, and a script wins over a region (<c>zh-Hans-HK</c> is <c>zh-Hans</c>).</summary>
+    /// <summary>The language of the list that <paramref name="tag"/> names, or null: the part before a dash, <c>pt</c> and every <c>pt-*</c> is <c>pt-BR</c>, <c>zh</c> and <c>zh-CN</c>, <c>zh-SG</c>, <c>zh-Hans</c> are <c>zh-Hans</c>, Traditional Chinese (<c>zh-TW</c>, <c>zh-HK</c>, <c>zh-MO</c>, <c>zh-Hant</c>) is none, and a script wins over a region (<c>zh-Hans-HK</c> is <c>zh-Hans</c>). Any other <c>zh</c> tag is Simplified on purpose, as in the negotiation of the hub (<c>spec/supported-cultures.json</c>).</summary>
     public static string? Supported(string? tag)
     {
         var parts = (tag ?? string.Empty).Trim().Replace('_', '-').ToLowerInvariant().Split('-');
