@@ -33,6 +33,8 @@ public sealed class InvoicePrintLabelsTests
     [InlineData("zh-CN", "zh-Hans")]
     [InlineData("zh-Hans-CN", "zh-Hans")]
     [InlineData("zh-Hans-HK", "zh-Hans")]
+    [InlineData("zh-Hans-TW", "zh-Hans")]
+    [InlineData("zh-Hant-HK", null)]
     [InlineData("zh-TW", null)]
     [InlineData("zh-Hant", null)]
     [InlineData("ru", null)]
