@@ -124,6 +124,25 @@ public sealed class AccountingCurrencyTests
     }
 
     [Fact]
+    [Trait("requirement", "I6")]
+    public async Task A_copy_of_an_invoice_confirmed_before_it_kept_its_accounting_currency_takes_the_sellers()
+    {
+        var f = new ServiceTests.Fixture();
+        var old = await EuroDraftAsync(f);
+        await LineAsync(f, old);
+        await f.Invoicing.ConfirmAsync(old, CancellationToken.None);
+        old.AccountingCurrency = null;
+        var copy = await f.Invoicing.DuplicateAsync(old, CancellationToken.None);
+        Assert.Equal((25m, "CZK"), (copy.ConversionRate, copy.AccountingCurrency));
+        await f.Invoicing.ConfirmAsync(copy, CancellationToken.None);
+
+        // Nobody knows what the rate of a draft that old was set for: its copy asks for it.
+        var draft = await EuroDraftAsync(f);
+        draft.AccountingCurrency = null;
+        Assert.Null((await f.Invoicing.DuplicateAsync(draft, CancellationToken.None)).AccountingCurrency);
+    }
+
+    [Fact]
     [Trait("requirement", "G1")]
     [Trait("requirement", "I1")]
     public async Task A_loaded_invoice_gets_the_accounting_currency_of_its_seller()

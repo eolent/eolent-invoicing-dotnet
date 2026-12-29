@@ -494,7 +494,8 @@ public sealed class InvoiceService : IInvoiceLookup
         }
         else if (copy.TaxPointDate == source.TaxPointDate)
         {
-            copy.AccountingCurrency = source.AccountingCurrency;
+            // A confirmed invoice without one is older than the property and shows the seller's, which has not changed since: a change stamps it.
+            copy.AccountingCurrency = source.AccountingCurrency ?? (source.IsDraft ? null : seller.AccountingCurrency);
         }
 
         _store.Add(copy);
