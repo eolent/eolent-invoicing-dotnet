@@ -15,13 +15,13 @@ public static class InvoiceStatuses
     public const string Confirmed = "confirmed";
 }
 
-/// <summary>The document types. Only invoices are created in v1; a credit note is added later without a change of the schema.</summary>
+/// <summary>The document types (PRD N1, CN1): each has its own number series.</summary>
 public static class DocumentTypes
 {
     /// <summary>A sales invoice.</summary>
     public const string Invoice = "invoice";
 
-    /// <summary>A credit note (not created in v1).</summary>
+    /// <summary>A credit note: it corrects one confirmed invoice.</summary>
     public const string CreditNote = "creditNote";
 }
 
@@ -107,11 +107,11 @@ public static partial class NumberFormat
     }
 
     /// <summary>
-    /// The key of the sequence that holds the counter of an invoice series (PRD N2): one sequence per series, and per year when the format has <c>{yyyy}</c> (year 0000 otherwise). The series id is in the key, so a
+    /// The key of the sequence that holds the counter of a series (PRD N2): one sequence per series, and per year when the format has <c>{yyyy}</c> (year 0000 otherwise). The series id is in the key, so a
     /// series that replaces another with the same format starts its own counter and never meets the numbers of the retired one. A key is lower-case letters, digits and a few characters; a <see cref="Guid"/> is written in lower case.
     /// </summary>
-    public static string SequenceKey(Guid sellerId, Guid seriesId, string format, int year)
-        => "invoicing.invoice:" + sellerId.ToString("D") + ":" + seriesId.ToString("D") + ":" + (RestartsEveryYear(format) ? year.ToString("D4", CultureInfo.InvariantCulture) : "0000");
+    public static string SequenceKey(Guid sellerId, Guid seriesId, string format, int year, string documentType = DocumentTypes.Invoice)
+        => (documentType == DocumentTypes.CreditNote ? "invoicing.credit-note:" : "invoicing.invoice:") + sellerId.ToString("D") + ":" + seriesId.ToString("D") + ":" + (RestartsEveryYear(format) ? year.ToString("D4", CultureInfo.InvariantCulture) : "0000");
 }
 
 /// <summary>One row of the VAT summary an invoice has after confirmation.</summary>

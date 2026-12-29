@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
@@ -61,13 +62,13 @@ public sealed class PrintLinkService
         _tenants = tenants;
     }
 
-    /// <summary>Creates a print link for a confirmed invoice of the current tenant (I12a): a draft is a conflict.</summary>
+    /// <summary>Creates a print link for a confirmed invoice or credit note of the current tenant (I12a, CN12): a draft is a conflict.</summary>
     public async Task<CreatedPrintLink> CreateAsync(Invoice invoice, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(invoice);
         if (invoice.IsDraft)
         {
-            throw EolentException.Of("Invoicing.Invoice.NotConfirmed", 409);
+            throw EolentException.Of(invoice.IsCreditNote ? "Invoicing.CreditNote.NotConfirmed" : "Invoicing.Invoice.NotConfirmed", 409);
         }
 
         var now = _time.GetUtcNow();
@@ -113,7 +114,12 @@ public sealed class PrintLinkService
         Invoice? invoice;
         using (AmbientTenantContext.Use(link.TenantId))
         {
-            invoice = await _invoices.GetAsync(link.InvoiceId, cancellationToken).ConfigureAwait(false);
+            invoice = await _invoices.GetAsync(link.InvoiceId, cancellationToken).ConfigureAwait(false) ?? await _invoices.GetCreditNoteAsync(link.InvoiceId, cancellationToken).ConfigureAwait(false);
+            if (invoice is { CorrectsInvoiceId: { } corrected })
+            {
+                // The printed credit note names the invoice it corrects.
+                invoice.CorrectedDocumentNumber = (await _invoices.GetDocumentNumbersAsync([corrected], cancellationToken).ConfigureAwait(false)).GetValueOrDefault(corrected);
+            }
         }
 
         // Of two requests at once both load the invoice; exactly one consumes the link and gets the page.

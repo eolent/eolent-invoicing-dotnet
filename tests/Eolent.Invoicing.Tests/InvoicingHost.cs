@@ -34,6 +34,12 @@ public sealed class InvoicingHost : IAsyncDisposable
 
     public static readonly Guid Reader = Guid.Parse("a0000000-0000-4000-8000-0000000000bb");
 
+    /// <summary>Holds every permission on invoices and none on credit notes.</summary>
+    public static readonly Guid InvoiceStaff = Guid.Parse("a0000000-0000-4000-8000-0000000000dd");
+
+    /// <summary>Reads and writes credit note drafts, and confirms invoices but not credit notes.</summary>
+    public static readonly Guid CreditWriter = Guid.Parse("a0000000-0000-4000-8000-0000000000ee");
+
     public static readonly Guid Operator = Guid.Parse("c0000000-0000-4000-8000-0000000000cc");
 
     private readonly WebApplication _app;
@@ -97,6 +103,8 @@ public sealed class InvoicingHost : IAsyncDisposable
         var grants = new InMemoryGrantStore();
         grants.Set(Admin, ConformanceFixture.TenantA, true);
         grants.Set(Reader, ConformanceFixture.TenantA, false, "Invoicing.Invoices", "Invoicing.Invoices.Read", "Invoicing.Catalog", "Invoicing.Catalog.Read");
+        grants.Set(InvoiceStaff, ConformanceFixture.TenantA, false, "Invoicing.Invoices", "Invoicing.Invoices.Read", "Invoicing.Invoices.Create", "Invoicing.Invoices.Update", "Invoicing.Invoices.Delete", "Invoicing.Invoices.Confirm");
+        grants.Set(CreditWriter, ConformanceFixture.TenantA, false, "Invoicing.CreditNotes", "Invoicing.CreditNotes.Read", "Invoicing.CreditNotes.Create", "Invoicing.CreditNotes.Update", "Invoicing.CreditNotes.Delete", "Invoicing.Invoices.Confirm");
         grants.Set(ConformanceFixture.UserB.Subject, ConformanceFixture.TenantB, true);
         builder.Services.AddSingleton<IGrantStore>(grants);
         builder.Services.AddSingleton<IFeatureOverrideStore, InMemoryFeatureOverrideStore>();

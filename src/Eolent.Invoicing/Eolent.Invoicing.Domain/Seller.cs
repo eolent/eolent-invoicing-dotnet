@@ -62,7 +62,13 @@ public sealed class Seller : ITenantScoped, IVersioned
     public bool IsActive => Status == MasterStatuses.Active;
 
     /// <summary>The active invoice series, or null.</summary>
-    public NumberSeries? ActiveInvoiceSeries => Series.FirstOrDefault(static s => s.IsActive && s.DocumentType == DocumentTypes.Invoice);
+    public NumberSeries? ActiveInvoiceSeries => ActiveSeries(DocumentTypes.Invoice);
+
+    /// <summary>The active credit note series, or null (PRD N1, CN7).</summary>
+    public NumberSeries? ActiveCreditNoteSeries => ActiveSeries(DocumentTypes.CreditNote);
+
+    /// <summary>The active series of a document type, or null.</summary>
+    public NumberSeries? ActiveSeries(string documentType) => Series.FirstOrDefault(s => s.IsActive && s.DocumentType == documentType);
 }
 
 /// <summary>A bank account of a seller (PRD S2).</summary>

@@ -247,19 +247,21 @@ public sealed class SellerService : ISellerLookup
         ArgumentNullException.ThrowIfNull(request);
         new CreateSeriesValidator().Validate(request).ThrowIfInvalid();
 
-        // The numbers of a format belong to one series for ever: a second series of the same seller with the same format would start its own counter and reissue numbers, which the unique number forbids (PRD N3).
-        if (seller.Series.Any(s => s.DocumentType == DocumentTypes.Invoice && s.Format == request.Format))
+        var type = request.DocumentType ?? DocumentTypes.Invoice;
+
+        // The numbers of a format belong to one series for ever, whatever the types: a second series of the same seller with the same format would start its own counter and reissue numbers, which the unique number forbids (PRD N1, N3).
+        if (seller.Series.Any(s => s.Format == request.Format))
         {
             throw new EolentValidationException([new ValidationItem("Invoicing.Series.FormatUsed", "format")]);
         }
 
-        if (seller.ActiveInvoiceSeries is { } current)
+        if (seller.ActiveSeries(type) is { } current)
         {
             current.Retire();
             await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        var series = new NumberSeries { Id = _ids.NewId(), SellerId = seller.Id, DocumentType = DocumentTypes.Invoice, Format = request.Format!, FirstCounter = request.FirstCounter!.Value, CreatedAt = _time.GetUtcNow() };
+        var series = new NumberSeries { Id = _ids.NewId(), SellerId = seller.Id, DocumentType = type, Format = request.Format!, FirstCounter = request.FirstCounter!.Value, CreatedAt = _time.GetUtcNow() };
         seller.Series.Add(series);
         _store.AddSeries(series);
         await Touch(seller, cancellationToken).ConfigureAwait(false);

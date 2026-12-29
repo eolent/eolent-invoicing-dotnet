@@ -410,6 +410,12 @@ public sealed class InvoiceService : IInvoiceLookup
         var bank = invoice.BankAccountId is { } bankId ? seller.BankAccounts.SingleOrDefault(a => a.Id == bankId) : null;
         var totals = invoice.Calculate();
 
+        // No invoice charges less than nothing (PRD I3b): no rate may sum below zero, so the grand total cannot either. Something already invoiced is given back with a credit note.
+        if (totals.Rows.Any(static r => r.Base < 0m))
+        {
+            throw new EolentValidationException([new ValidationItem("Invoicing.Invoice.NegativeRate", "lines")]);
+        }
+
         foreach (var old in invoice.VatRows.ToList())
         {
             invoice.VatRows.Remove(old);
@@ -547,7 +553,7 @@ public sealed class InvoiceService : IInvoiceLookup
     {
         ArgumentNullException.ThrowIfNull(ids);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(ids.Count, IInvoiceLookup.MaxItems);
-        return await InfosAsync(await _store.GetConfirmedAsync(ids, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
+        return await InfosAsync(await _store.GetConfirmedAsync(ids, DocumentTypes.Invoice, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -556,7 +562,7 @@ public sealed class InvoiceService : IInvoiceLookup
         ArgumentNullException.ThrowIfNull(documentNumber);
         ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(limit, IInvoiceLookup.MaxItems);
-        return await InfosAsync(await _store.SearchConfirmedAsync(documentNumber, limit, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
+        return await InfosAsync(await _store.SearchConfirmedAsync(documentNumber, limit, DocumentTypes.Invoice, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -569,7 +575,7 @@ public sealed class InvoiceService : IInvoiceLookup
             throw new ArgumentOutOfRangeException(nameof(lastDay), "The range ends before it starts.");
         }
 
-        return await InfosAsync(await _store.ListConfirmedByTaxPointAsync(firstDay, lastDay, limit, after, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
+        return await InfosAsync(await _store.ListConfirmedByTaxPointAsync(firstDay, lastDay, limit, after, DocumentTypes.Invoice, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<IReadOnlyList<InvoiceInfo>> InfosAsync(IReadOnlyList<Invoice> invoices, CancellationToken cancellationToken)
@@ -599,7 +605,11 @@ public sealed class InvoiceService : IInvoiceLookup
                 i.TotalLinesAccounting ?? 0m,
                 i.GrandTotalAccounting ?? 0m,
                 [.. i.VatRows.OrderBy(static r => r.RatePercent).Select(static r => new InvoiceVatInfo(r.RatePercent, r.Base, r.Vat, r.Total, r.BaseAccounting, r.VatAccounting, r.TotalAccounting))],
-                i.Snapshot ?? string.Empty, i.PaymentMethod, i.PaidAtConfirmation)),
+                i.Snapshot ?? string.Empty, i.PaymentMethod, i.PaidAtConfirmation)
+            {
+                CreditedTotal = i.CreditedTotal,
+                CreditedTotalAccounting = i.CreditedTotalAccounting,
+            }),
         ];
     }
 

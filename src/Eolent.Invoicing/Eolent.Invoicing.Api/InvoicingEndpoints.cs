@@ -29,7 +29,7 @@ public sealed record PrintLinkResponse(string Url, DateTimeOffset ExpiresAt);
 
 /// <summary>
 /// An invoice as the API shows it: <c>id</c>, <c>createdAt</c> and <c>updatedAt</c> are on every persisted resource (spec/api-conventions.md section 4); <c>version</c> is the concurrency token, also sent as the <c>ETag</c>.
-/// The totals and the VAT rows are null and empty for a draft; the legacy identifier is never shown (PRD G1).
+/// The totals and the VAT rows are null and empty for a draft; the legacy identifier is never shown (PRD G1). <c>creditedTotal</c> is what confirmed credit notes took off (zero or negative, PRD CN9), null for a draft.
 /// </summary>
 public sealed record InvoiceResponse(
     Guid Id,
@@ -62,7 +62,9 @@ public sealed record InvoiceResponse(
     string? PaymentState,
     decimal? PaidAmount,
     long? PaymentStateVersion,
-    DateTimeOffset? PaymentStateAsOf);
+    DateTimeOffset? PaymentStateAsOf,
+    decimal? CreditedTotal,
+    decimal? CreditedTotalAccounting);
 
 /// <summary>The envelope of a list of invoices (spec/api-conventions.md section 5); the items carry no lines.</summary>
 public sealed record InvoiceListResponse(IReadOnlyList<InvoiceResponse> Items, string? NextCursor, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? TotalCount = null);
@@ -132,6 +134,7 @@ public static class InvoicingEndpoints
     {
         ArgumentNullException.ThrowIfNull(endpoints);
         MapInvoices(endpoints);
+        CreditNoteEndpoints.Map(endpoints);
         MapSellers(endpoints);
         MapTaxRates(endpoints);
         CatalogEndpoints.Map(endpoints);
@@ -189,7 +192,7 @@ public static class InvoicingEndpoints
             .EolentOperation(Module, "invoicingInvoicesPrintLinkCreate", Tenancy.TenantScoped, "Invoice", "A print link: a URL on this API that opens the printable page of a confirmed invoice once, within one minute, without any other credential. A draft is not printed: 409.")
             .Produces<PrintLinkResponse>(StatusCodes.Status201Created);
         endpoints.MapGet("/api/v1/print/{token}", (Func<string, HttpContext, PrintLinkService, Task<IResult>>)OpenPrintLinkAsync)
-            .EolentOperation(Module, "invoicingPrintLinksOpen", Tenancy.None, null, "The printable invoice of a print link, as an HTML page with a strict Content-Security-Policy. The link is the only credential; it is consumed by the first request, and a repeat, an expired or an unknown link is 410.")
+            .EolentOperation(Module, "invoicingPrintLinksOpen", Tenancy.None, null, "The printable invoice or credit note of a print link, as an HTML page with a strict Content-Security-Policy. The link is the only credential; it is consumed by the first request, and a repeat, an expired or an unknown link is 410.")
             .Produces(StatusCodes.Status200OK, contentType: "text/html")
             .ProducesProblem(StatusCodes.Status410Gone);
         endpoints.MapPost("/api/v1/invoices/{invoiceId}/duplicate", (Func<string, HttpContext, InvoiceService, Task<IResult>>)DuplicateAsync)
@@ -274,7 +277,7 @@ public static class InvoicingEndpoints
             .Produces<SellerResponse>(StatusCodes.Status200OK);
         endpoints.MapPost("/api/v1/sellers/{sellerId}/series", (Func<string, HttpContext, SellerService, Task<IResult>>)AddSeriesAsync)
             .RequirePermission("Invoicing.Sellers.Manage")
-            .EolentOperation(Module, "invoicingSellerSeriesCreate", Tenancy.TenantScoped, "Seller", "Start a number series for a seller's invoices and retire the active one. Answers with the seller.")
+            .EolentOperation(Module, "invoicingSellerSeriesCreate", Tenancy.TenantScoped, "Seller", "Start a number series for a seller's invoices or credit notes (documentType) and retire the active one of that type. Answers with the seller.")
             .Idempotent()
             .Accepts<CreateSeries>("application/json")
             .RequiresIfMatch()
@@ -349,7 +352,8 @@ public static class InvoicingEndpoints
         i.TotalLines, i.GrandTotal, i.TotalLinesAccounting, i.GrandTotalAccounting,
         withLines ? [.. i.Lines.OrderBy(static l => l.Position).Select(static l => new InvoiceLineResponse(l.Id, l.Position, l.ProductId, l.Narration, l.Quantity, l.UnitPrice, l.TaxRateId, l.TaxRatePercent, l.LineTotal))] : [],
         withLines ? [.. i.VatRows.OrderBy(static r => r.RatePercent).Select(Show)] : [],
-        i.Version, i.CreatedAt, i.UpdatedAt, i.ConfirmedAt, i.PaymentMethod, i.PaidAtConfirmation, i.PaymentState, i.PaidAmount, i.PaymentStateVersion, i.PaymentStateAsOf);
+        i.Version, i.CreatedAt, i.UpdatedAt, i.ConfirmedAt, i.PaymentMethod, i.PaidAtConfirmation, i.PaymentState, i.PaidAmount, i.PaymentStateVersion, i.PaymentStateAsOf,
+        i.IsDraft ? null : i.CreditedTotal, i.IsDraft ? null : i.CreditedTotalAccounting);
 
     private static SellerResponse Show(Seller s) => new(
         s.Id, s.CompanyId, s.DefaultCurrency, s.AccountingCurrency, s.DefaultPaymentTermDays, s.DefaultPrintLanguage, s.Status,
@@ -427,7 +431,12 @@ public static class InvoicingEndpoints
     private static async Task<IResult> CreatePrintLinkAsync(string invoiceId, HttpContext context, InvoiceService invoices, PrintLinkService links)
     {
         var invoice = await invoices.GetRequiredAsync(ParseId(invoiceId), context.RequestAborted).ConfigureAwait(false);
-        var link = await links.CreateAsync(invoice, context.RequestAborted).ConfigureAwait(false);
+        return await PrintLinkAsync(invoice, context, links).ConfigureAwait(false);
+    }
+
+    internal static async Task<IResult> PrintLinkAsync(Invoice document, HttpContext context, PrintLinkService links)
+    {
+        var link = await links.CreateAsync(document, context.RequestAborted).ConfigureAwait(false);
         // The public address of the API: configured (Invoicing:PublicBaseUrl) behind a proxy that does not forward the host reliably, otherwise the address the request came to.
         var configured = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetService<Microsoft.Extensions.Configuration.IConfiguration>(context.RequestServices)?["Invoicing:PublicBaseUrl"];
         var origin = string.IsNullOrWhiteSpace(configured) ? $"{context.Request.Scheme}://{context.Request.Host}{context.Request.PathBase}" : configured.TrimEnd('/');
