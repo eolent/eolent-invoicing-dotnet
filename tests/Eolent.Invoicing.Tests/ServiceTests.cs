@@ -83,6 +83,14 @@ public sealed class ServiceTests
         {
         }
 
+        public void AddInstalment(InvoiceInstalment instalment)
+        {
+        }
+
+        public void RemoveInstalment(InvoiceInstalment instalment)
+        {
+        }
+
         public void AddVatRow(InvoiceVatRow row)
         {
         }

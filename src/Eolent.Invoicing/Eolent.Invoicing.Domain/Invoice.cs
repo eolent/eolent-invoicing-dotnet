@@ -99,7 +99,33 @@ public sealed class Invoice : ITenantScoped, IVersioned, IRequiresNumber
     public bool IsUnpaid => PaymentState is PaymentStates.Unpaid or PaymentStates.PartlyPaid && Outstanding > 0m;
 
     /// <summary>Whether the invoice is overdue on <paramref name="day"/> (PRD L3): unpaid, and its due date is before that day. On the due date it is not yet overdue.</summary>
-    public bool IsOverdue(DateOnly day) => IsUnpaid && DueDate < day;
+    public bool IsOverdue(DateOnly day) => IsUnpaid && (Instalments.Count == 0 ? DueDate < day : AmountDue(day) > 0m);
+
+    /// <summary>The instalments the invoice is paid in (PRD IP1); empty for an invoice paid at once.</summary>
+    public List<InvoiceInstalment> Instalments { get; } = [];
+
+    // What is to be paid on the instalments up to and including each date: what is credited takes away from the latest ones first (PRD IP3).
+    private IEnumerable<(DateOnly DueDate, decimal Before, decimal Cumulative)> Schedule()
+    {
+        var charged = Math.Max(0m, (GrandTotal ?? 0m) + CreditedTotal);
+        var sum = 0m;
+        foreach (var instalment in Instalments.OrderBy(static i => i.DueDate))
+        {
+            var before = Math.Min(sum, charged);
+            sum += instalment.Amount;
+            yield return (instalment.DueDate, before, Math.Min(sum, charged));
+        }
+    }
+
+    /// <summary>
+    /// What is due on <paramref name="day"/> (PRD IP4): the instalments dated before it, after what is credited, less what is paid, never below zero. Null without instalments, without a payment state and for a draft.
+    /// </summary>
+    public decimal? AmountDue(DateOnly day)
+        => Outstanding is null || Instalments.Count == 0 ? null : Math.Max(0m, Schedule().Where(s => s.DueDate < day).Select(static s => s.Cumulative).LastOrDefault() - (PaidAmount ?? 0m));
+
+    /// <summary>The first date on or after <paramref name="day"/> on which an instalment is not yet covered by what is paid (PRD IP4); null when there is none or <see cref="AmountDue"/> is null.</summary>
+    public DateOnly? NextDueDate(DateOnly day)
+        => Outstanding is null ? null : Schedule().Where(s => s.DueDate >= day && s.Cumulative > Math.Max(s.Before, PaidAmount ?? 0m)).Select(static s => (DateOnly?)s.DueDate).FirstOrDefault();
 
     /// <summary>The module an invoice was created for (PRD O5); null for one made in Invoicing. Set together with the type and the id.</summary>
     public string? SourceModule { get; set; }
@@ -262,6 +288,25 @@ public sealed class InvoiceLine : ITenantScoped
 
     /// <summary>When the line was added.</summary>
     public DateTimeOffset CreatedAt { get; set; }
+}
+
+/// <summary>One instalment of an invoice (PRD IP1): an amount and the day it is due. Unique per invoice and day.</summary>
+public sealed class InvoiceInstalment : ITenantScoped
+{
+    /// <summary>The identifier.</summary>
+    public Guid Id { get; set; }
+
+    /// <summary>The tenant.</summary>
+    public Guid TenantId { get; set; }
+
+    /// <summary>The invoice.</summary>
+    public Guid InvoiceId { get; set; }
+
+    /// <summary>The day it is due.</summary>
+    public DateOnly DueDate { get; set; }
+
+    /// <summary>The amount in the invoice currency, greater than zero.</summary>
+    public decimal Amount { get; set; }
 }
 
 /// <summary>One row of the VAT summary of a confirmed invoice (PRD I3): one per rate.</summary>

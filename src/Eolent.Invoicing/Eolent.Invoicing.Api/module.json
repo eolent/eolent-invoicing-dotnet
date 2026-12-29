@@ -111,6 +111,11 @@
       ]
     },
     {
+      "name": "InvoiceInstalment",
+      "tenancy": "tenantScoped",
+      "auditing": true
+    },
+    {
       "name": "InvoiceLine",
       "tenancy": "tenantScoped",
       "auditing": true
@@ -363,7 +368,7 @@
       "operationId": "invoicingInvoicesGet",
       "method": "GET",
       "path": "/api/v1/invoices/{invoiceId}",
-      "description": "One invoice with its lines and, once confirmed, its VAT rows.",
+      "description": "One invoice with its lines, its instalments and, once confirmed, its VAT rows. amountDue and nextDueDate of an invoice in instalments are of the day asOf.",
       "permission": "Invoicing.Invoices.Read",
       "tenancy": "tenantScoped",
       "entity": "Invoice"
@@ -401,6 +406,15 @@
       "path": "/api/v1/invoices/{invoiceId}/duplicate",
       "description": "Copy an invoice into a new draft: the header with today's dates and the lines, no number.",
       "permission": "Invoicing.Invoices.Create",
+      "tenancy": "tenantScoped",
+      "entity": "Invoice"
+    },
+    {
+      "operationId": "invoicingInvoiceInstalmentsSet",
+      "method": "PUT",
+      "path": "/api/v1/invoices/{invoiceId}/instalments",
+      "description": "Set the instalments of a draft as a whole: two to sixty with rising dates from the issue date on, or an empty list to remove them. The due date is the last of them; confirming asks that they add up to the grand total.",
+      "permission": "Invoicing.Invoices.Update",
       "tenancy": "tenantScoped",
       "entity": "Invoice"
     },

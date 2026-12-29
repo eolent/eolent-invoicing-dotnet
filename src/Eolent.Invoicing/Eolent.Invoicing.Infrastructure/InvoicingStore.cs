@@ -228,6 +228,7 @@ public sealed class InvoicingModel : IModuleModel
             invoice.HasOne<SellerBankAccount>().WithMany().HasForeignKey(static i => new { i.TenantId, i.SellerId, i.BankAccountId }).HasPrincipalKey(static a => new { a.TenantId, a.SellerId, a.Id }).OnDelete(DeleteBehavior.NoAction);
             invoice.HasMany(static i => i.Lines).WithOne().HasForeignKey(static l => new { l.TenantId, l.InvoiceId }).HasPrincipalKey(static i => new { i.TenantId, i.Id }).OnDelete(DeleteBehavior.Cascade);
             invoice.HasMany(static i => i.VatRows).WithOne().HasForeignKey(static r => new { r.TenantId, r.InvoiceId }).HasPrincipalKey(static i => new { i.TenantId, i.Id }).OnDelete(DeleteBehavior.Cascade);
+            invoice.HasMany(static i => i.Instalments).WithOne().HasForeignKey(static r => new { r.TenantId, r.InvoiceId }).HasPrincipalKey(static i => new { i.TenantId, i.Id }).OnDelete(DeleteBehavior.Cascade);
             invoice.HasOne<Invoice>().WithMany().HasForeignKey(static i => new { i.TenantId, i.CorrectsInvoiceId }).HasPrincipalKey(static i => new { i.TenantId, i.Id }).OnDelete(DeleteBehavior.NoAction);
             invoice.HasIndex(static i => new { i.TenantId, i.CorrectsInvoiceId });
             invoice.HasIndex(static i => new { i.TenantId, i.SellerId, i.DocumentNumber }).IsUnique();
@@ -273,6 +274,16 @@ public sealed class InvoicingModel : IModuleModel
             line.HasOne<InvoiceLine>().WithMany().HasForeignKey(static l => new { l.TenantId, l.CorrectsLineId }).HasPrincipalKey(static l => new { l.TenantId, l.Id }).OnDelete(DeleteBehavior.NoAction);
         });
 
+        modelBuilder.Entity<InvoiceInstalment>(instalment =>
+        {
+            instalment.ToTable("invoicing_invoice_instalment");
+            instalment.HasKey(static r => r.Id);
+            instalment.Property(static r => r.Id).ValueGeneratedNever();
+            instalment.Property(static r => r.Amount).HasPrecision(14, 2);
+            instalment.HasIndex(static r => new { r.TenantId, r.InvoiceId, r.DueDate }).IsUnique();
+            instalment.ToTable(static t => t.HasCheckConstraint("ck_invoicing_invoice_instalment_amount", "\"Amount\" > 0"));
+        });
+
         modelBuilder.Entity<InvoiceVatRow>(row =>
         {
             row.Property(static r => r.Discount).HasPrecision(14, 2).HasDefaultValue(0m);
@@ -303,7 +314,7 @@ public sealed class EfInvoiceStore : IInvoiceStore
         _context = context;
     }
 
-    private IQueryable<Invoice> Full => _context.Set<Invoice>().Include(static i => i.Lines).Include(static i => i.VatRows);
+    private IQueryable<Invoice> Full => _context.Set<Invoice>().Include(static i => i.Lines).Include(static i => i.VatRows).Include(static i => i.Instalments);
 
     /// <inheritdoc />
     public Task<Invoice?> GetAsync(Guid id, CancellationToken cancellationToken) => Full.SingleOrDefaultAsync(i => i.Id == id && i.DocumentType == DocumentTypes.Invoice, cancellationToken);
@@ -353,7 +364,7 @@ public sealed class EfInvoiceStore : IInvoiceStore
     }
 
     private IQueryable<Invoice> Confirmed(string documentType)
-        => _context.Set<Invoice>().Include(static i => i.VatRows).AsNoTracking().Where(i => i.Status == InvoiceStatuses.Confirmed && i.DocumentType == documentType);
+        => _context.Set<Invoice>().Include(static i => i.VatRows).Include(static i => i.Instalments).AsNoTracking().Where(i => i.Status == InvoiceStatuses.Confirmed && i.DocumentType == documentType);
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<Invoice>> GetConfirmedAsync(IReadOnlyCollection<Guid> ids, string documentType, CancellationToken cancellationToken)
@@ -472,7 +483,8 @@ public sealed class EfInvoiceStore : IInvoiceStore
 
         if (filter.OverdueOn is { } day)
         {
-            query = query.Where(i => i.DueDate < day);
+            // Of an invoice in instalments, what is dated before the day must exceed what is paid (PRD IP4).
+            query = query.Where(i => i.Instalments.Any() ? i.Instalments.Where(x => x.DueDate < day).Sum(x => x.Amount) > (i.PaidAmount ?? 0m) : i.DueDate < day);
         }
 
         return query;
@@ -500,7 +512,7 @@ public sealed class EfInvoiceStore : IInvoiceStore
             InvoiceOrder.DueDateDescending => items.OrderByDescending(static i => i.DueDate).ThenByDescending(static i => i.Id),
             _ => items.OrderByDescending(static i => i.CreatedAt).ThenByDescending(static i => i.Id),
         };
-        var rows = await ordered.Take(limit + 1).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var rows = await ordered.Include(static i => i.Instalments).Take(limit + 1).ToListAsync(cancellationToken).ConfigureAwait(false);
         return new InvoicePage(rows.Take(limit).ToList(), rows.Count > limit);
     }
 
@@ -560,6 +572,20 @@ public sealed class EfInvoiceStore : IInvoiceStore
     {
         ArgumentNullException.ThrowIfNull(line);
         _context.Set<InvoiceLine>().Remove(line);
+    }
+
+    /// <inheritdoc />
+    public void AddInstalment(InvoiceInstalment instalment)
+    {
+        ArgumentNullException.ThrowIfNull(instalment);
+        _context.Set<InvoiceInstalment>().Add(instalment);
+    }
+
+    /// <inheritdoc />
+    public void RemoveInstalment(InvoiceInstalment instalment)
+    {
+        ArgumentNullException.ThrowIfNull(instalment);
+        _context.Set<InvoiceInstalment>().Remove(instalment);
     }
 
     /// <inheritdoc />

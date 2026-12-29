@@ -89,6 +89,11 @@ public sealed record CreditNoteLineRequest(Guid? InvoiceLineId = null, decimal? 
 /// <param name="Lines">The lines that replace all lines; null leaves them.</param>
 public sealed record CreditNotePatch(Patch Header, IReadOnlyList<CreditNoteLineRequest>? Lines);
 
+/// <summary>One instalment as a client gives it (PRD IP1).</summary>
+/// <param name="DueDate">The day it is due.</param>
+/// <param name="Amount">The amount in the invoice currency, greater than zero.</param>
+public sealed record InstalmentRequest(DateOnly? DueDate, decimal? Amount);
+
 /// <summary>What invoicing keeps about paying of a customer (PRD CL1, CL2); null for none.</summary>
 /// <param name="PaymentTermDays">The customer's payment term in days.</param>
 /// <param name="CreditLimit">The credit limit.</param>

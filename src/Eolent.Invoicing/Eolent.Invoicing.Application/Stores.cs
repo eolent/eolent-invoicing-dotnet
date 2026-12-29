@@ -139,6 +139,12 @@ public interface IInvoiceStore
     /// <summary>Stops a line from existing.</summary>
     void RemoveLine(InvoiceLine line);
 
+    /// <summary>Starts tracking a new instalment.</summary>
+    void AddInstalment(InvoiceInstalment instalment);
+
+    /// <summary>Removes an instalment.</summary>
+    void RemoveInstalment(InvoiceInstalment instalment);
+
     /// <summary>Starts tracking a new VAT row.</summary>
     void AddVatRow(InvoiceVatRow row);
 

@@ -200,6 +200,19 @@ public sealed class InvoiceService : IInvoiceLookup
         var issue = patch.Has("issueDate") ? patch.Date("issueDate") ?? throw new EolentValidationException([ValidationItem.Required("issueDate")]) : invoice.IssueDate;
         var taxPoint = patch.Has("taxPointDate") ? patch.Date("taxPointDate") ?? throw new EolentValidationException([ValidationItem.Required("taxPointDate")]) : invoice.TaxPointDate;
         var due = patch.Has("dueDate") ? patch.Date("dueDate") ?? throw new EolentValidationException([ValidationItem.Required("dueDate")]) : invoice.DueDate;
+        if (invoice.Instalments.Count > 0)
+        {
+            if (due != invoice.DueDate)
+            {
+                throw new EolentValidationException([new ValidationItem("Invoicing.Invoice.DueDateFromInstalments", "dueDate")]);
+            }
+
+            if (invoice.Instalments.Min(static i => i.DueDate) < issue)
+            {
+                throw new EolentValidationException([new ValidationItem("Invoicing.Invoice.InstalmentBeforeIssueDate", "issueDate")]);
+            }
+        }
+
         var term = patch.Has("paymentTermDays") ? patch.WholeNumber("paymentTermDays") : invoice.PaymentTermDays;
         if (term is null or < 0 or > 3650)
         {
@@ -266,6 +279,83 @@ public sealed class InvoiceService : IInvoiceLookup
         }
 
         await TouchAsync(invoice, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The fewest and the most instalments of an invoice (PRD IP1).</summary>
+    public const int MinInstalments = 2;
+
+    /// <summary>The most instalments of an invoice.</summary>
+    public const int MaxInstalments = 60;
+
+    /// <summary>
+    /// Sets the instalments of a draft as a whole (PRD IP1); an empty list removes them. While it has them its due date is the last of them. Their sum is checked at confirmation (IP2), not here.
+    /// </summary>
+    public async Task SetInstalmentsAsync(Invoice invoice, IReadOnlyList<InstalmentRequest> instalments, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(invoice);
+        ArgumentNullException.ThrowIfNull(instalments);
+        RequireDraft(invoice);
+        CheckInstalments(invoice.IssueDate, instalments);
+
+        // A row of a day that stays is kept and takes the new amount.
+        var byDay = invoice.Instalments.ToDictionary(static i => i.DueDate);
+        foreach (var gone in invoice.Instalments.Where(i => instalments.All(r => r.DueDate != i.DueDate)).ToList())
+        {
+            invoice.Instalments.Remove(gone);
+            _store.RemoveInstalment(gone);
+        }
+
+        foreach (var request in instalments)
+        {
+            if (byDay.TryGetValue(request.DueDate!.Value, out var kept))
+            {
+                kept.Amount = request.Amount!.Value;
+                continue;
+            }
+
+            var added = new InvoiceInstalment { Id = _ids.NewId(), InvoiceId = invoice.Id, DueDate = request.DueDate.Value, Amount = request.Amount!.Value };
+            invoice.Instalments.Add(added);
+            _store.AddInstalment(added);
+        }
+
+        invoice.DueDate = instalments.Count > 0 ? instalments[^1].DueDate!.Value : invoice.IssueDate.AddDays(invoice.PaymentTermDays);
+        await TouchAsync(invoice, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static void CheckInstalments(DateOnly issue, IReadOnlyList<InstalmentRequest> instalments)
+    {
+        if (instalments.Count == 0)
+        {
+            return;
+        }
+
+        if (instalments.Count is < MinInstalments or > MaxInstalments)
+        {
+            throw new EolentValidationException([ValidationItem.Invalid("instalments")]);
+        }
+
+        DateOnly? previous = null;
+        for (var index = 0; index < instalments.Count; index++)
+        {
+            var field = FormattableString.Invariant($"instalments[{index}].");
+            if (instalments[index] is not { DueDate: { } day, Amount: { } amount })
+            {
+                throw new EolentValidationException([ValidationItem.Required(field + (instalments[index]?.DueDate is null ? "dueDate" : "amount"))]);
+            }
+
+            if (amount <= 0m || amount > 999_999_999_999.99m || decimal.Round(amount, 2) != amount)
+            {
+                throw new EolentValidationException([ValidationItem.Invalid(field + "amount")]);
+            }
+
+            // The days rise, and none is before the issue date.
+            if (day < issue || day <= previous)
+            {
+                throw new EolentValidationException([ValidationItem.Invalid(field + "dueDate")]);
+            }
+
+            previous = day;
+        }
     }
 
     /// <summary>Deletes a draft with its lines. A confirmed invoice is never deleted (PRD I5).</summary>
@@ -480,6 +570,20 @@ public sealed class InvoiceService : IInvoiceLookup
             throw new EolentValidationException([new ValidationItem("Invoicing.Invoice.NegativeRate", "lines")]);
         }
 
+        // An invoice in instalments asks for all of its total, on the days of the schedule and not on delivery (PRD IP2).
+        if (invoice.Instalments.Count > 0)
+        {
+            if (invoice.PaidAtConfirmation || invoice.PaymentMethod == PaymentMethods.CashOnDelivery)
+            {
+                throw new EolentValidationException([new ValidationItem("Invoicing.Invoice.InstalmentsNotAllowed", "instalments")]);
+            }
+
+            if (invoice.Instalments.Sum(static i => i.Amount) != totals.GrandTotal)
+            {
+                throw new EolentValidationException([new ValidationItem("Invoicing.Invoice.InstalmentsDoNotAddUp", "instalments")]);
+            }
+        }
+
         foreach (var old in invoice.VatRows.ToList())
         {
             invoice.VatRows.Remove(old);
@@ -597,6 +701,16 @@ public sealed class InvoiceService : IInvoiceLookup
             _store.AddLine(added);
         }
 
+        // The amounts as they are, the days moved as far as the issue date moved (PRD IP2).
+        var moved = copy.IssueDate.DayNumber - source.IssueDate.DayNumber;
+        foreach (var instalment in source.Instalments.OrderBy(static i => i.DueDate))
+        {
+            var added = new InvoiceInstalment { Id = _ids.NewId(), InvoiceId = copy.Id, DueDate = instalment.DueDate.AddDays(moved), Amount = instalment.Amount };
+            copy.Instalments.Add(added);
+            _store.AddInstalment(added);
+            copy.DueDate = added.DueDate;
+        }
+
         Publish(Created, copy);
         await _unit.CommitCheckedAsync(cancellationToken).ConfigureAwait(false);
         return copy;
@@ -708,6 +822,7 @@ public sealed class InvoiceService : IInvoiceLookup
             {
                 CreditedTotal = i.CreditedTotal,
                 CreditedTotalAccounting = i.CreditedTotalAccounting,
+                Instalments = [.. i.Instalments.OrderBy(static r => r.DueDate).Select(static r => new InvoiceInstalmentInfo(r.DueDate, r.Amount))],
                 Source = i.SourceModule is null ? null : new InvoiceSource(i.SourceModule, i.SourceType!, i.SourceId!, i.SourceLabel),
             }),
         ];

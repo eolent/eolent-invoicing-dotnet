@@ -114,6 +114,17 @@ public static class InvoicePrint
             page.Append("<p>").Append(E(t["accounting"])).Append(": ").Append(M(invoice.GrandTotalAccounting ?? 0m)).Append(" (&times; ").Append(invoice.ConversionRate.ToString("0.######", culture)).Append(")</p>");
         }
 
+        if (invoice.Instalments.Count > 0)
+        {
+            page.Append("<h3>").Append(E(t["instalments"])).Append("</h3><table><thead><tr><th>").Append(E(t["due"])).Append("</th><th class=\"n\">").Append(E(t["instalments.amount"])).Append("</th></tr></thead><tbody>");
+            foreach (var instalment in invoice.Instalments.OrderBy(static i => i.DueDate))
+            {
+                page.Append("<tr><td>").Append(D(instalment.DueDate)).Append("</td><td class=\"n\">").Append(M(instalment.Amount)).Append("</td></tr>");
+            }
+
+            page.Append("</tbody></table>");
+        }
+
         if (invoice.IsReverseCharge)
         {
             page.Append("<p><strong>").Append(E(t["reverse"])).Append("</strong></p>");

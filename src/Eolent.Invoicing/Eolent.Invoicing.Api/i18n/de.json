@@ -55,5 +55,9 @@
   "Invoicing.Legacy.InvoiceNotLoaded.Detail": "Die korrigierte Rechnung wurde nicht geladen.",
   "Invoicing.Legacy.IdUsed.Detail": "Die Altsystem-Kennung gehört zu einem Beleg anderer Art.",
   "Invoicing.Request.Conflict.Detail": "Eine andere Anfrage hat im selben Moment dieselben Daten geändert. Nichts wurde gespeichert: Laden Sie die Daten neu und wiederholen Sie den Vorgang.",
-  "Invoicing.Line.PriceDiffers.Detail": "Der Preis weicht vom Preis der Preisliste ab. Verwenden Sie den Listenpreis oder kennzeichnen Sie den Preis als vereinbart."
+  "Invoicing.Line.PriceDiffers.Detail": "Der Preis weicht vom Preis der Preisliste ab. Verwenden Sie den Listenpreis oder kennzeichnen Sie den Preis als vereinbart.",
+  "Invoicing.Invoice.DueDateFromInstalments.Detail": "Das Fälligkeitsdatum einer Rechnung in Raten ist das Datum der letzten Rate: Ändern Sie die Raten.",
+  "Invoicing.Invoice.InstalmentBeforeIssueDate.Detail": "Eine Rate wäre vor dem Rechnungsdatum fällig: Ändern Sie zuerst die Raten.",
+  "Invoicing.Invoice.InstalmentsDoNotAddUp.Detail": "Die Raten ergeben zusammen nicht den Gesamtbetrag der Rechnung.",
+  "Invoicing.Invoice.InstalmentsNotAllowed.Detail": "Eine bei der Bestätigung bezahlte oder per Nachnahme zahlbare Rechnung kann keine Raten haben."
 }
