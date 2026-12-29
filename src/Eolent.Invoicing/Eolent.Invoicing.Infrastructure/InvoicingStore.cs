@@ -423,8 +423,8 @@ public sealed class EfInvoiceStore : IInvoiceStore
     }
 
     /// <inheritdoc />
-    public async Task<Guid?> FindByLegacyIdAsync(string legacyId, CancellationToken cancellationToken)
-        => await _context.Set<Invoice>().AsNoTracking().Where(i => i.LegacyId == legacyId).Select(static i => (Guid?)i.Id).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+    public async Task<Guid?> FindByLegacyIdAsync(string legacyId, string documentType, CancellationToken cancellationToken)
+        => await _context.Set<Invoice>().AsNoTracking().Where(i => i.LegacyId == legacyId && i.DocumentType == documentType).Select(static i => (Guid?)i.Id).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
 
     /// <inheritdoc />
     public Task<bool> DocumentNumberExistsAsync(Guid sellerId, string documentNumber, CancellationToken cancellationToken)

@@ -50,7 +50,7 @@ public sealed class ServiceTests
 
         public Task<int> CountAsync(InvoiceFilter filter, CancellationToken cancellationToken) => Task.FromResult(Filtered(filter).Count());
 
-        public Task<Guid?> FindByLegacyIdAsync(string legacyId, CancellationToken cancellationToken) => Task.FromResult(Rows.FirstOrDefault(r => r.LegacyId == legacyId)?.Id);
+        public Task<Guid?> FindByLegacyIdAsync(string legacyId, string documentType, CancellationToken cancellationToken) => Task.FromResult(Rows.FirstOrDefault(r => r.LegacyId == legacyId && r.DocumentType == documentType)?.Id);
 
         public Task<bool> DocumentNumberExistsAsync(Guid sellerId, string documentNumber, CancellationToken cancellationToken) => Task.FromResult(Rows.Any(r => r.SellerId == sellerId && r.DocumentNumber == documentNumber));
 

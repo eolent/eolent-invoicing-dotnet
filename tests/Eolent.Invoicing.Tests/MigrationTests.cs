@@ -212,4 +212,85 @@ public sealed class MigrationTests
         await f.SellerService.AddSeriesAsync(f.Seller, new CreateSeries("{yyyy}/{counter:0000}", first), CancellationToken.None);
         Assert.Equal("2026/0043", (await f.ConfirmedAsync(new DateOnly(2026, 11, 24))).DocumentNumber);
     }
+
+    private static LegacyCreditNote Note(ServiceTests.Fixture f, string id = "erp:cn1", string number = "CN001", decimal amount = 40m, string invoice = "erp:1", string reason = "Returned")
+    {
+        var vat = Math.Round(amount * 0.21m, 2);
+        return new(id, invoice, number, reason, new DateOnly(2026, 10, 8), new DateOnly(2026, 10, 7), -amount, -amount - vat, -amount, -amount - vat,
+            [new LegacyLine(1, "Back", -1m, -amount, f.Standard.Id, 21m)], [new LegacyVatRow(21m, -amount, -vat, -amount, -vat)]);
+    }
+
+    [Fact]
+    [Trait("requirement", "G5")]
+    public async Task An_old_credit_note_is_loaded_after_its_invoice_with_its_figures_and_lowers_what_was_charged()
+    {
+        var f = new ServiceTests.Fixture();
+        var service = Service(f);
+        var early = await Assert.ThrowsAsync<EolentValidationException>(() => service.ImportCreditNoteAsync(Note(f), CancellationToken.None));
+        Assert.Equal("Invoicing.Legacy.InvoiceNotLoaded", Assert.Single(early.Items).Code);
+
+        var invoiceId = await service.ImportInvoiceAsync(Legacy(f), CancellationToken.None);
+        var id = await service.ImportCreditNoteAsync(Note(f), CancellationToken.None);
+        Assert.Equal(id, await service.ImportCreditNoteAsync(Note(f), CancellationToken.None));
+        Assert.Equal(id, await service.ResolveCreditNoteAsync("erp:cn1", CancellationToken.None));
+        Assert.Null(await service.ResolveInvoiceAsync("erp:cn1", CancellationToken.None));
+        Assert.Null(await service.ResolveCreditNoteAsync("erp:1", CancellationToken.None));
+
+        var note = (await f.Invoices.GetCreditNoteAsync(id, CancellationToken.None))!;
+        var invoice = (await f.Invoices.GetAsync(invoiceId, CancellationToken.None))!;
+        Assert.Equal((DocumentTypes.CreditNote, InvoiceStatuses.Confirmed, "CN001", "Returned", invoiceId, true), (note.DocumentType, note.Status, note.DocumentNumber, note.Reason, note.CorrectsInvoiceId, note.LegacyNumber));
+        Assert.Equal((-40m, -48.4m, invoice.SellerId, invoice.CustomerCompanyId, "CZK", "CZK", 1m), (note.TotalLines, note.GrandTotal, note.SellerId, note.CustomerCompanyId, note.Currency, note.AccountingCurrency, note.ConversionRate));
+        Assert.Equal((-8.4m, -48.4m), (note.VatRows[0].Vat, note.VatRows[0].Total));
+        Assert.Equal(invoice.Snapshot, note.Snapshot);
+        Assert.Equal((-48.4m, -48.4m), (invoice.CreditedTotal, invoice.CreditedTotalAccounting));
+        Assert.Empty(f.Sequences.Rows);
+        Assert.Empty((await service.FindDifferencesAsync(10, null, CancellationToken.None)).Items);
+    }
+
+    [Fact]
+    [Trait("requirement", "G5")]
+    public async Task An_old_credit_note_without_a_reason_a_negative_total_or_a_free_number_or_identifier_is_not_loaded()
+    {
+        var f = new ServiceTests.Fixture();
+        var service = Service(f);
+        await service.ImportInvoiceAsync(Legacy(f), CancellationToken.None);
+        foreach (var (note, code) in new (LegacyCreditNote, string)[]
+        {
+            (Note(f, reason: " "), "Eolent.Validation.Invalid"),
+            (Note(f, amount: -1m), "Eolent.Validation.Invalid"),
+            (Note(f, number: "20260001"), "Invoicing.Legacy.NumberExists"),
+            (Note(f, id: "erp:1"), "Invoicing.Legacy.IdUsed"),
+            (Note(f) with { Lines = [new LegacyLine(1, "x", -1m, -1m, Guid.NewGuid(), 21m)] }, "Invoicing.Legacy.TaxRateNotLoaded"),
+            (Note(f, invoice: "erp:99"), "Invoicing.Legacy.InvoiceNotLoaded"),
+        })
+        {
+            var refused = await Assert.ThrowsAsync<EolentValidationException>(() => service.ImportCreditNoteAsync(note, CancellationToken.None));
+            Assert.Equal(code, Assert.Single(refused.Items).Code);
+        }
+
+        Assert.Single(f.Invoices.Rows);
+        Assert.Equal(0m, f.Invoices.Rows[0].CreditedTotal);
+        await Assert.ThrowsAsync<EolentException>(() => Service(f, allowed: false).ImportCreditNoteAsync(Note(f), CancellationToken.None));
+        await Assert.ThrowsAsync<EolentException>(() => Service(f, allowed: false).ResolveCreditNoteAsync("erp:cn1", CancellationToken.None));
+    }
+
+    [Fact]
+    [Trait("requirement", "G5")]
+    [Trait("requirement", "I3b")]
+    public async Task The_check_lists_credit_notes_over_the_limit_and_negative_old_invoices()
+    {
+        var f = new ServiceTests.Fixture();
+        var service = Service(f);
+        await service.ImportInvoiceAsync(Legacy(f), CancellationToken.None);
+        await service.ImportCreditNoteAsync(Note(f, amount: 80m), CancellationToken.None);
+        await service.ImportCreditNoteAsync(Note(f, "erp:cn2", "CN002", 30m), CancellationToken.None);
+        await service.ImportInvoiceAsync(Legacy(f, "erp:neg", "20260060", -100m), CancellationToken.None);
+
+        var differences = (await service.FindDifferencesAsync(100, null, CancellationToken.None)).Items;
+        var over = Assert.Single(differences, static d => d.DocumentNumber == "20260001");
+        Assert.Equal(("creditLimit:21", -110m, -100m), (over.Field, over.Stored, over.Recomputed));
+        Assert.Equal([("negativeTotal", -121m), ("negativeVat:21", -21m)], differences.Where(static d => d.DocumentNumber == "20260060").Select(static d => (d.Field, d.Stored)).OrderBy(static d => d.Field, StringComparer.Ordinal));
+        Assert.Equal(3, differences.Count);
+    }
 }
+

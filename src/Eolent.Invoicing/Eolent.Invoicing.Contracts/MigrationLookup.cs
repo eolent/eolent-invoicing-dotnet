@@ -61,10 +61,46 @@ public sealed record LegacyInvoice(
     IReadOnlyList<LegacyLine> Lines,
     IReadOnlyList<LegacyVatRow> VatRows);
 
-/// <summary>An invoice whose stored figures differ from the recomputation by the rules of PRD I3 by more than one smallest unit (PRD G3).</summary>
-/// <param name="InvoiceId">The invoice.</param>
+/// <summary>
+/// A confirmed credit note of the old system, loaded after its invoice (PRD G5). Every quantity, total and VAT figure is <b>already a signed difference</b> (CN8): what reduces the invoice is negative; a source with other
+/// signs is converted by the migration run. The seller, the customer, the currency, the conversion rate and the snapshot are the invoice's.
+/// </summary>
+/// <param name="LegacyId">The identifier in the old system, prefixed with the system; never that of an invoice.</param>
+/// <param name="InvoiceLegacyId">The legacy identifier of the corrected invoice, which is loaded already.</param>
+/// <param name="DocumentNumber">The old document number, as text.</param>
+/// <param name="Reason">Why the invoice was corrected.</param>
+/// <param name="IssueDate">The issue date.</param>
+/// <param name="TaxPointDate">The day the reason for the correction arose.</param>
+/// <param name="TotalLines">The stored total of the lines.</param>
+/// <param name="GrandTotal">The stored grand total, below zero.</param>
+/// <param name="TotalLinesAccounting">The stored total of the lines in the accounting currency.</param>
+/// <param name="GrandTotalAccounting">The stored grand total in the accounting currency.</param>
+/// <param name="Lines">The lines.</param>
+/// <param name="VatRows">The stored VAT rows.</param>
+public sealed record LegacyCreditNote(
+    string LegacyId,
+    string InvoiceLegacyId,
+    string DocumentNumber,
+    string Reason,
+    DateOnly IssueDate,
+    DateOnly TaxPointDate,
+    decimal TotalLines,
+    decimal GrandTotal,
+    decimal TotalLinesAccounting,
+    decimal GrandTotalAccounting,
+    IReadOnlyList<LegacyLine> Lines,
+    IReadOnlyList<LegacyVatRow> VatRows);
+
+/// <summary>
+/// Something of the loaded documents to look at (PRD G3, G5): a stored figure that differs from the recomputation by the rules of PRD I3 by more than one smallest unit, an invoice whose credit notes exceed CN5, or an
+/// invoice with a negative total or VAT row (I3b).
+/// </summary>
+/// <param name="InvoiceId">The invoice or credit note.</param>
 /// <param name="DocumentNumber">Its document number.</param>
-/// <param name="Field">What differs: <c>totalLines</c>, <c>grandTotal</c>, or <c>vat:&lt;rate&gt;</c> (a rate with no stored row has a stored VAT of nothing).</param>
+/// <param name="Field">
+/// What differs: <c>totalLines</c>, <c>grandTotal</c>, or <c>vat:&lt;rate&gt;</c> (a rate with no stored row has a stored VAT of nothing). <c>creditLimit:&lt;rate&gt;</c>: the credit notes of the invoice took <c>Stored</c>
+/// of a rate whose row allows <c>Recomputed</c> (base, or VAT). <c>negativeTotal</c> and <c>negativeVat:&lt;rate&gt;</c>: the invoice has the negative figure <c>Stored</c>.
+/// </param>
 /// <param name="Stored">The stored figure.</param>
 /// <param name="Recomputed">The recomputed figure.</param>
 public sealed record MigrationDifference(Guid InvoiceId, string DocumentNumber, string Field, decimal Stored, decimal Recomputed);
@@ -75,7 +111,7 @@ public sealed record MigrationDifference(Guid InvoiceId, string DocumentNumber, 
 public sealed record MigrationDifferencePage(IReadOnlyList<MigrationDifference> Items, Guid? NextAfter);
 
 /// <summary>
-/// The migration-only side of the module (PRD G1 to G4). Every call needs the host permission <c>Invoicing.Migration.Resolve</c>, which no tenant role can hold. It is not reachable over HTTP.
+/// The migration-only side of the module (PRD G1 to G5). Every call needs the host permission <c>Invoicing.Migration.Resolve</c>, which no tenant role can hold. It is not reachable over HTTP.
 /// </summary>
 public interface IInvoicingMigration
 {
@@ -84,6 +120,15 @@ public interface IInvoicingMigration
 
     /// <summary>The loaded invoice that has this legacy identifier, or null.</summary>
     Task<Guid?> ResolveInvoiceAsync(string legacyId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Loads a confirmed credit note of the old system after its invoice and adds it to the invoice's credited totals, whether or not it is within the limit of CN5 (the check lists those that are not). Loading it again
+    /// (the same legacy identifier) answers the credit note that was loaded and changes nothing. One whose invoice is not loaded is refused.
+    /// </summary>
+    Task<Guid> ImportCreditNoteAsync(LegacyCreditNote creditNote, CancellationToken cancellationToken);
+
+    /// <summary>The loaded credit note that has this legacy identifier, or null.</summary>
+    Task<Guid?> ResolveCreditNoteAsync(string legacyId, CancellationToken cancellationToken);
 
     /// <summary>
     /// The differences of the loaded invoices whose stored figures differ from the recomputation by more than one smallest unit: <paramref name="limit"/> invoices are scanned from <paramref name="after"/>.

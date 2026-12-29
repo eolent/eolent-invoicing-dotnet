@@ -20,7 +20,7 @@ public interface IInvoicingMigrationGuard
     Task RequireAsync(CancellationToken cancellationToken);
 }
 
-/// <summary>The migration side of the module (PRD G1 to G4): old confirmed invoices are loaded as they are, and the check lists where the stored figures differ from the rules of PRD I3.</summary>
+/// <summary>The migration side of the module (PRD G1 to G5): old confirmed invoices and credit notes are loaded as they are, and the check lists where the stored figures differ from the rules of the module.</summary>
 public sealed class MigrationService : IInvoicingMigration
 {
     private static readonly JsonSerializerOptions SnapshotJson = new(JsonSerializerDefaults.Web);
@@ -59,7 +59,89 @@ public sealed class MigrationService : IInvoicingMigration
     public async Task<Guid?> ResolveInvoiceAsync(string legacyId, CancellationToken cancellationToken)
     {
         await _guard.RequireAsync(cancellationToken).ConfigureAwait(false);
-        return await _invoices.FindByLegacyIdAsync(Check(legacyId), cancellationToken).ConfigureAwait(false);
+        return await _invoices.FindByLegacyIdAsync(Check(legacyId), DocumentTypes.Invoice, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task<Guid?> ResolveCreditNoteAsync(string legacyId, CancellationToken cancellationToken)
+    {
+        await _guard.RequireAsync(cancellationToken).ConfigureAwait(false);
+        return await _invoices.FindByLegacyIdAsync(Check(legacyId), DocumentTypes.CreditNote, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task<Guid> ImportCreditNoteAsync(LegacyCreditNote creditNote, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(creditNote);
+        await _guard.RequireAsync(cancellationToken).ConfigureAwait(false);
+        var legacyId = Check(creditNote.LegacyId);
+        if (await _invoices.FindByLegacyIdAsync(legacyId, DocumentTypes.CreditNote, cancellationToken).ConfigureAwait(false) is { } loaded)
+        {
+            return loaded;
+        }
+
+        await RequireFreeLegacyIdAsync(legacyId, DocumentTypes.Invoice, cancellationToken).ConfigureAwait(false);
+        if (string.IsNullOrWhiteSpace(creditNote.DocumentNumber) || creditNote.DocumentNumber.Length > 255 || string.IsNullOrWhiteSpace(creditNote.Reason) || creditNote.Reason.Length > CreateCreditNoteValidator.MaxReason || creditNote.GrandTotal >= 0m)
+        {
+            throw new EolentValidationException([ValidationItem.Invalid("creditNote")]);
+        }
+
+        var invoice = await _invoices.FindByLegacyIdAsync(Check(creditNote.InvoiceLegacyId), DocumentTypes.Invoice, cancellationToken).ConfigureAwait(false) is { } invoiceId
+            ? await _invoices.GetAsync(invoiceId, cancellationToken).ConfigureAwait(false)
+            : null;
+        if (invoice is null)
+        {
+            throw new EolentValidationException([new ValidationItem("Invoicing.Legacy.InvoiceNotLoaded", "invoiceLegacyId")]);
+        }
+
+        if (await _invoices.DocumentNumberExistsAsync(invoice.SellerId, creditNote.DocumentNumber, cancellationToken).ConfigureAwait(false))
+        {
+            throw new EolentValidationException([new ValidationItem("Invoicing.Legacy.NumberExists", "documentNumber")]);
+        }
+
+        await RequireRatesAsync(creditNote.Lines, cancellationToken).ConfigureAwait(false);
+        var now = _time.GetUtcNow();
+        var snapshot = JsonSerializer.Deserialize<InvoiceSnapshot>(invoice.Snapshot!, SnapshotJson)! with { Bank = null };
+        var note = new Invoice
+        {
+            Id = _ids.NewId(),
+            DocumentType = DocumentTypes.CreditNote,
+            CorrectsInvoiceId = invoice.Id,
+            SellerId = invoice.SellerId,
+            CustomerCompanyId = invoice.CustomerCompanyId,
+            Currency = invoice.Currency,
+            IssueDate = creditNote.IssueDate,
+            TaxPointDate = creditNote.TaxPointDate,
+            DueDate = creditNote.IssueDate,
+            PrintLanguage = invoice.PrintLanguage,
+            IsReverseCharge = invoice.IsReverseCharge,
+            PaymentMethod = invoice.PaymentMethod,
+            ConversionRate = invoice.ConversionRate,
+            AccountingCurrency = invoice.AccountingCurrency ?? (await _sellers.GetAsync(invoice.SellerId, cancellationToken).ConfigureAwait(false))!.AccountingCurrency,
+            Reason = creditNote.Reason.Trim(),
+            Status = InvoiceStatuses.Confirmed,
+            DocumentNumber = creditNote.DocumentNumber,
+            ConfirmedAt = now,
+            TotalLines = creditNote.TotalLines,
+            GrandTotal = creditNote.GrandTotal,
+            TotalLinesAccounting = creditNote.TotalLinesAccounting,
+            GrandTotalAccounting = creditNote.GrandTotalAccounting,
+            LegacyNumber = true,
+            LegacyId = legacyId,
+            SnapshotSource = invoice.SnapshotSource,
+            Snapshot = JsonSerializer.Serialize(snapshot, SnapshotJson),
+            CreatedAt = now,
+            UpdatedAt = now,
+        };
+        _invoices.Add(note);
+        AddStored(note, creditNote.Lines, creditNote.VatRows, now);
+
+        invoice.CreditedTotal += creditNote.GrandTotal;
+        invoice.CreditedTotalAccounting += creditNote.GrandTotalAccounting;
+        invoice.UpdatedAt = now;
+
+        // The credit note and the invoice's credited total are saved together or not at all.
+        return await CommitLoadAsync(note, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -68,11 +150,12 @@ public sealed class MigrationService : IInvoicingMigration
         ArgumentNullException.ThrowIfNull(invoice);
         await _guard.RequireAsync(cancellationToken).ConfigureAwait(false);
         var legacyId = Check(invoice.LegacyId);
-        if (await _invoices.FindByLegacyIdAsync(legacyId, cancellationToken).ConfigureAwait(false) is { } loaded)
+        if (await _invoices.FindByLegacyIdAsync(legacyId, DocumentTypes.Invoice, cancellationToken).ConfigureAwait(false) is { } loaded)
         {
             return loaded;
         }
 
+        await RequireFreeLegacyIdAsync(legacyId, DocumentTypes.CreditNote, cancellationToken).ConfigureAwait(false);
         if (string.IsNullOrWhiteSpace(invoice.DocumentNumber) || invoice.DocumentNumber.Length > 255 || !InvoicingRules.IsCurrency(invoice.Currency) || invoice.ConversionRate <= 0m)
         {
             throw new EolentValidationException([ValidationItem.Invalid("invoice")]);
@@ -86,14 +169,7 @@ public sealed class MigrationService : IInvoicingMigration
             throw new EolentValidationException([new ValidationItem("Invoicing.Legacy.NumberExists", "documentNumber")]);
         }
 
-        foreach (var rateId in invoice.Lines.Select(static l => l.TaxRateId).Distinct())
-        {
-            if (await _rates.GetAsync(rateId, cancellationToken).ConfigureAwait(false) is null)
-            {
-                throw new EolentValidationException([new ValidationItem("Invoicing.Legacy.TaxRateNotLoaded", "taxRateId")]);
-            }
-        }
-
+        await RequireRatesAsync(invoice.Lines, cancellationToken).ConfigureAwait(false);
         var now = _time.GetUtcNow();
         var loadedInvoice = new Invoice
         {
@@ -124,12 +200,38 @@ public sealed class MigrationService : IInvoicingMigration
             UpdatedAt = now,
         };
         _invoices.Add(loadedInvoice);
-        foreach (var line in invoice.Lines)
+        AddStored(loadedInvoice, invoice.Lines, invoice.VatRows, now);
+        return await CommitLoadAsync(loadedInvoice, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task RequireFreeLegacyIdAsync(string legacyId, string otherType, CancellationToken cancellationToken)
+    {
+        if (await _invoices.FindByLegacyIdAsync(legacyId, otherType, cancellationToken).ConfigureAwait(false) is not null)
+        {
+            throw new EolentValidationException([new ValidationItem("Invoicing.Legacy.IdUsed", "legacyId")]);
+        }
+    }
+
+    private async Task RequireRatesAsync(IReadOnlyList<LegacyLine> lines, CancellationToken cancellationToken)
+    {
+        foreach (var rateId in lines.Select(static l => l.TaxRateId).Distinct())
+        {
+            if (await _rates.GetAsync(rateId, cancellationToken).ConfigureAwait(false) is null)
+            {
+                throw new EolentValidationException([new ValidationItem("Invoicing.Legacy.TaxRateNotLoaded", "taxRateId")]);
+            }
+        }
+    }
+
+    // The lines and VAT rows exactly as the old system stored them (PRD G3).
+    private void AddStored(Invoice document, IReadOnlyList<LegacyLine> lines, IReadOnlyList<LegacyVatRow> rows, DateTimeOffset now)
+    {
+        foreach (var line in lines)
         {
             var added = new InvoiceLine
             {
                 Id = _ids.NewId(),
-                InvoiceId = loadedInvoice.Id,
+                InvoiceId = document.Id,
                 Position = line.Position,
                 Narration = string.IsNullOrWhiteSpace(line.Narration) ? "-" : line.Narration.Trim(),
                 Quantity = line.Quantity,
@@ -138,16 +240,16 @@ public sealed class MigrationService : IInvoicingMigration
                 LineTotal = line.LineTotal,
                 CreatedAt = now,
             };
-            loadedInvoice.Lines.Add(added);
+            document.Lines.Add(added);
             _invoices.AddLine(added);
         }
 
-        foreach (var row in invoice.VatRows)
+        foreach (var row in rows)
         {
             var added = new InvoiceVatRow
             {
                 Id = _ids.NewId(),
-                InvoiceId = loadedInvoice.Id,
+                InvoiceId = document.Id,
                 RatePercent = row.RatePercent,
                 Base = row.Base,
                 Vat = row.Vat,
@@ -156,20 +258,23 @@ public sealed class MigrationService : IInvoicingMigration
                 VatAccounting = row.VatAccounting,
                 TotalAccounting = row.BaseAccounting + row.VatAccounting,
             };
-            loadedInvoice.VatRows.Add(added);
+            document.VatRows.Add(added);
             _invoices.AddVatRow(added);
         }
+    }
 
+    private async Task<Guid> CommitLoadAsync(Invoice document, CancellationToken cancellationToken)
+    {
         try
         {
             await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (UniqueViolationException)
         {
-            // Two loads of the same old invoice at the same time: the unique index on the legacy id let one commit win. The loser forgets its invoice (the next load in the same unit of work must not insert it
-            // again) and answers with the winner's, the loading being idempotent; a violation of another index (the document number) finds no invoice with this legacy id and goes on as it was.
-            _invoices.Discard(loadedInvoice);
-            if (await _invoices.FindByLegacyIdAsync(legacyId, cancellationToken).ConfigureAwait(false) is { } winner && winner != loadedInvoice.Id)
+            // Two loads of the same old document at the same time: the unique index on the legacy id let one commit win. The loser forgets its document (the next load in the same unit of work must not insert it
+            // again) and answers with the winner's, the loading being idempotent; a violation of another index (the document number) finds no document with this legacy id and goes on as it was.
+            _invoices.Discard(document);
+            if (await _invoices.FindByLegacyIdAsync(document.LegacyId!, document.DocumentType, cancellationToken).ConfigureAwait(false) is { } winner && winner != document.Id)
             {
                 return winner;
             }
@@ -178,11 +283,11 @@ public sealed class MigrationService : IInvoicingMigration
         }
         catch (Exception)
         {
-            _invoices.Discard(loadedInvoice);
+            _invoices.Discard(document);
             throw;
         }
 
-        return loadedInvoice.Id;
+        return document.Id;
     }
 
     /// <inheritdoc />
@@ -193,9 +298,19 @@ public sealed class MigrationService : IInvoicingMigration
         ArgumentOutOfRangeException.ThrowIfGreaterThan(limit, IInvoiceLookup.MaxItems);
         var differences = new List<MigrationDifference>();
         var scanned = await _invoices.ListLegacyAsync(limit, after, cancellationToken).ConfigureAwait(false);
-        foreach (var invoice in scanned)
+        foreach (var document in scanned)
         {
-            differences.AddRange(Differences(invoice));
+            differences.AddRange(Differences(document));
+            if (document.IsCreditNote)
+            {
+                continue;
+            }
+
+            differences.AddRange(Negative(document));
+            if (document.CreditedTotal != 0m)
+            {
+                differences.AddRange(OverCredited(document, await _invoices.ListConfirmedCreditNotesAsync(document.Id, cancellationToken).ConfigureAwait(false)));
+            }
         }
 
         return new MigrationDifferencePage(differences, scanned.Count >= limit ? scanned[^1].Id : null);
@@ -220,17 +335,59 @@ public sealed class MigrationService : IInvoicingMigration
         foreach (var row in totals.Rows)
         {
             var stored = invoice.VatRows.FirstOrDefault(r => r.RatePercent == row.RatePercent);
-            Compare("vat:" + row.RatePercent.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture), stored?.Vat ?? 0m, row.Vat);
+            Compare("vat:" + Percent(row.RatePercent), stored?.Vat ?? 0m, row.Vat);
         }
 
         // A stored row of a rate the recomputation does not produce (a stray or wrong row in the old data) is a difference too: the recomputed VAT of that rate is nothing.
         foreach (var stray in invoice.VatRows.Where(r => totals.Rows.All(t => t.RatePercent != r.RatePercent)))
         {
-            Compare("vat:" + stray.RatePercent.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture), stray.Vat, 0m);
+            Compare("vat:" + Percent(stray.RatePercent), stray.Vat, 0m);
         }
 
         return found;
     }
+
+    // An invoice from before PRD I3b: it charges less than nothing in all or at a rate.
+    private static IEnumerable<MigrationDifference> Negative(Invoice invoice)
+    {
+        var number = invoice.DocumentNumber ?? string.Empty;
+        if (invoice.GrandTotal < 0m)
+        {
+            yield return new MigrationDifference(invoice.Id, number, "negativeTotal", invoice.GrandTotal.Value, 0m);
+        }
+
+        foreach (var row in invoice.VatRows.Where(static r => r.Base < 0m || r.Vat < 0m).OrderBy(static r => r.RatePercent))
+        {
+            yield return new MigrationDifference(invoice.Id, number, "negativeVat:" + Percent(row.RatePercent), row.Vat < 0m ? row.Vat : row.Base, 0m);
+        }
+    }
+
+    // The limit of PRD CN5: what remains of each VAT row stays between nothing and the row, in base and VAT and in both currencies.
+    private static IEnumerable<MigrationDifference> OverCredited(Invoice invoice, IReadOnlyCollection<Invoice> creditNotes)
+    {
+        foreach (var group in creditNotes.SelectMany(static n => n.VatRows).GroupBy(static r => r.RatePercent).OrderBy(static g => g.Key))
+        {
+            var row = invoice.VatRows.FirstOrDefault(r => r.RatePercent == group.Key);
+            foreach (var (invoiced, credited) in new[]
+            {
+                (row?.Base ?? 0m, group.Sum(static r => r.Base)),
+                (row?.Vat ?? 0m, group.Sum(static r => r.Vat)),
+                (row?.BaseAccounting ?? 0m, group.Sum(static r => r.BaseAccounting)),
+                (row?.VatAccounting ?? 0m, group.Sum(static r => r.VatAccounting)),
+            })
+            {
+                var left = invoiced + credited;
+                if (left < Math.Min(0m, invoiced) || left > Math.Max(0m, invoiced))
+                {
+                    // One entry per rate: the first figure that is over says where to look.
+                    yield return new MigrationDifference(invoice.Id, invoice.DocumentNumber ?? string.Empty, "creditLimit:" + Percent(group.Key), credited, -invoiced);
+                    break;
+                }
+            }
+        }
+    }
+
+    private static string Percent(decimal rate) => rate.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
 
     private static string Check(string legacyId)
         => string.IsNullOrWhiteSpace(legacyId) || legacyId.Length > 100 ? throw new EolentValidationException([ValidationItem.Invalid("legacyId")]) : legacyId;

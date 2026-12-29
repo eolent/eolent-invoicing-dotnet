@@ -517,6 +517,51 @@ public abstract class InvoicingDataContract
     }
 
     [Fact]
+    [Trait("requirement", "G5")]
+    public async Task An_old_credit_note_is_loaded_with_its_invoices_credited_total_or_not_at_all()
+    {
+        using var host = Host(Guid.NewGuid().ToString());
+        using var tenant = AmbientTenantContext.Use(TenantA);
+        var (seller, rate) = await SetUpAsync(host);
+        LegacyCreditNote Old(string id, string number, decimal amount) => new(
+            id, "erp:1", number, "Returned", new DateOnly(2026, 10, 8), new DateOnly(2026, 10, 7), -amount, -amount * 1.21m, -amount, -amount * 1.21m,
+            [new LegacyLine(1, "Back", -1m, -amount, rate, 21m)], [new LegacyVatRow(21m, -amount, -amount * 0.21m, -amount, -amount * 0.21m)]);
+        await using (var scope = host.CreateAsyncScope())
+        {
+            var migration = scope.ServiceProvider.GetRequiredService<IInvoicingMigration>();
+            var invoice = await migration.ImportInvoiceAsync(new LegacyInvoice(
+                "erp:1", seller, CustomerCompany, "20260042", "CZK", new DateOnly(2026, 10, 5), new DateOnly(2026, 9, 30), new DateOnly(2026, 10, 19), 14, 1m, false, "cs",
+                100m, 121m, 100m, 121m, [new LegacyLine(1, "Work", 1m, 100m, rate, 21m)], [new LegacyVatRow(21m, 100m, 21m, 100m, 21m)]), CancellationToken.None);
+            var first = await migration.ImportCreditNoteAsync(Old("erp:cn1", "CN001", 100m), CancellationToken.None);
+            Assert.Equal(first, await migration.ImportCreditNoteAsync(Old("erp:cn1", "CN001", 100m), CancellationToken.None));
+
+        }
+
+        // Refused by the database (two lines at one position): neither the credit note nor the change of the credited total is saved.
+        await using (var scope = host.CreateAsyncScope())
+        {
+            var broken = Old("erp:cn2", "CN002", 100m);
+            await Assert.ThrowsAnyAsync<Exception>(() => scope.ServiceProvider.GetRequiredService<IInvoicingMigration>().ImportCreditNoteAsync(broken with { Lines = [broken.Lines[0], broken.Lines[0]] }, CancellationToken.None));
+        }
+
+        await using (var scope = host.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<IInvoicingMigration>().ImportCreditNoteAsync(Old("erp:cn3", "CN003", 100m), CancellationToken.None);
+        }
+
+        await using (var scope = host.CreateAsyncScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<Context>();
+            var invoice = await context.Set<Invoice>().AsNoTracking().SingleAsync(i => i.LegacyId == "erp:1");
+            Assert.Equal((-242m, -242m), (invoice.CreditedTotal, invoice.CreditedTotalAccounting));
+            Assert.Equal(2, await context.Set<Invoice>().CountAsync(i => i.CorrectsInvoiceId == invoice.Id));
+            var migration = scope.ServiceProvider.GetRequiredService<IInvoicingMigration>();
+            var over = Assert.Single((await migration.FindDifferencesAsync(10, null, CancellationToken.None)).Items);
+            Assert.Equal(("20260042", "creditLimit:21", -200m, -100m), (over.DocumentNumber, over.Field, over.Stored, over.Recomputed));
+        }
+    }
+
+    [Fact]
     [Trait("requirement", "CN1")]
     [Trait("requirement", "CN7")]
     public async Task The_database_keeps_the_shape_of_a_credit_note_and_the_invoice_and_line_it_corrects()
