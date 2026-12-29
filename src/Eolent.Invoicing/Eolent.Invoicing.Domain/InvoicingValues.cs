@@ -5,6 +5,22 @@ using System.Text.RegularExpressions;
 
 namespace Eolent.Invoicing.Domain;
 
+/// <summary>What another module says about the payment of an invoice (PRD I15); the same values as in Contracts, which the domain does not reference.</summary>
+public static class PaymentStates
+{
+    /// <summary>Nothing is paid.</summary>
+    public const string Unpaid = "unpaid";
+
+    /// <summary>A part is paid.</summary>
+    public const string PartlyPaid = "partlyPaid";
+
+    /// <summary>All is paid.</summary>
+    public const string Paid = "paid";
+
+    /// <summary>Not a stored value: the list filter for a confirmed invoice without a state (PRD L1).</summary>
+    public const string Unknown = "unknown";
+}
+
 /// <summary>The states of an invoice (PRD section 5).</summary>
 public static class InvoiceStatuses
 {

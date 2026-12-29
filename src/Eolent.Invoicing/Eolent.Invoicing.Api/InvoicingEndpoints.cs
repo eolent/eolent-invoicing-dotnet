@@ -64,7 +64,8 @@ public sealed record InvoiceResponse(
     long? PaymentStateVersion,
     DateTimeOffset? PaymentStateAsOf,
     decimal? CreditedTotal,
-    decimal? CreditedTotalAccounting);
+    decimal? CreditedTotalAccounting,
+    decimal? Outstanding);
 
 /// <summary>The envelope of a list of invoices (spec/api-conventions.md section 5); the items carry no lines.</summary>
 public sealed record InvoiceListResponse(IReadOnlyList<InvoiceResponse> Items, string? NextCursor, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? TotalCount = null);
@@ -123,8 +124,12 @@ public static class InvoicingEndpoints
             new ListFilterSpec("status"),
             new ListFilterSpec("issuedFrom"),
             new ListFilterSpec("issuedTo"),
+            new ListFilterSpec("paymentState"),
+            new ListFilterSpec("dueDate", ListFilterType.Text, true),
+            new ListFilterSpec("unpaid"),
+            new ListFilterSpec("overdue"),
         ],
-        Sortable = ["createdAt"],
+        Sortable = ["createdAt", "dueDate"],
         DefaultSort = new ListSort("createdAt", Descending: true),
         Searchable = true,
     };
@@ -145,8 +150,9 @@ public static class InvoicingEndpoints
     {
         endpoints.MapGet("/api/v1/invoices", (Func<HttpContext, InvoiceService, ListCursorCodec, Task<IResult>>)ListInvoicesAsync)
             .RequirePermission("Invoicing.Invoices.Read")
-            .EolentOperation(Module, "invoicingInvoicesList", Tenancy.TenantScoped, "Invoice", "The invoices of the current tenant, newest first, without lines; filter[sellerId], filter[customerCompanyId], filter[status] (draft or confirmed), filter[issuedFrom] and filter[issuedTo] (yyyy-MM-dd); q finds a document number.")
+            .EolentOperation(Module, "invoicingInvoicesList", Tenancy.TenantScoped, "Invoice", "The invoices of the current tenant, newest first, without lines; filter[sellerId], filter[customerCompanyId], filter[status] (draft or confirmed), filter[issuedFrom] and filter[issuedTo] (yyyy-MM-dd); q finds a document number. Of confirmed invoices only: filter[paymentState] (any of unpaid, partlyPaid, paid, unknown), filter[dueDate] with [lt], [lte], [gt] or [gte], filter[unpaid]=true and filter[overdue]=true (due before asOf, today in UTC without it). sort=dueDate or -dueDate sorts by the due date.")
             .EolentList(InvoiceSpec)
+            .WithQueryParameter("asOf", "string", "The day filter[overdue] asks about (yyyy-MM-dd), usually the date of the user; today in UTC without it.", format: "date")
             .Produces<InvoiceListResponse>(StatusCodes.Status200OK);
         endpoints.MapPost("/api/v1/invoices", (Func<HttpContext, InvoiceService, Task<IResult>>)CreateInvoiceAsync)
             .RequirePermission("Invoicing.Invoices.Create")
@@ -353,7 +359,7 @@ public static class InvoicingEndpoints
         withLines ? [.. i.Lines.OrderBy(static l => l.Position).Select(static l => new InvoiceLineResponse(l.Id, l.Position, l.ProductId, l.Narration, l.Quantity, l.UnitPrice, l.TaxRateId, l.TaxRatePercent, l.LineTotal))] : [],
         withLines ? [.. i.VatRows.OrderBy(static r => r.RatePercent).Select(Show)] : [],
         i.Version, i.CreatedAt, i.UpdatedAt, i.ConfirmedAt, i.PaymentMethod, i.PaidAtConfirmation, i.PaymentState, i.PaidAmount, i.PaymentStateVersion, i.PaymentStateAsOf,
-        i.IsDraft ? null : i.CreditedTotal, i.IsDraft ? null : i.CreditedTotalAccounting);
+        i.IsDraft ? null : i.CreditedTotal, i.IsDraft ? null : i.CreditedTotalAccounting, i.Outstanding);
 
     private static SellerResponse Show(Seller s) => new(
         s.Id, s.CompanyId, s.DefaultCurrency, s.AccountingCurrency, s.DefaultPaymentTermDays, s.DefaultPrintLanguage, s.Status,
@@ -496,11 +502,13 @@ public static class InvoicingEndpoints
     {
         var request = ListQueryParser.Parse(context.Request, InvoiceSpec);
         var sort = request.Sort[0];
-        if (request.Sort.Count > 1 || sort.Property != "createdAt" || !sort.Descending)
+        if (request.Sort.Count > 1 || sort is not ({ Property: "createdAt", Descending: true } or { Property: "dueDate" }))
         {
             throw new EolentValidationException([ValidationItem.InvalidParameter("sort")]);
         }
 
+        var order = sort.Property == "createdAt" ? InvoiceOrder.Newest : sort.Descending ? InvoiceOrder.DueDateDescending : InvoiceOrder.DueDate;
+        var asOf = AsOf(context);
         Guid? One(string name) => request.Equal.TryGetValue(name, out var values) && values.Count == 1 && values[0] is Guid id ? id : null;
         string? Text(string name) => request.Equal.TryGetValue(name, out var values) && values.Count == 1 ? Convert.ToString(values[0], CultureInfo.InvariantCulture) : null;
         DateOnly? Day(string name) => Text(name) is { } text
@@ -512,7 +520,25 @@ public static class InvoicingEndpoints
             throw new EolentValidationException([ValidationItem.InvalidParameter("filter[status]")]);
         }
 
-        var filter = new InvoiceFilter(One("sellerId"), One("customerCompanyId"), status, Day("issuedFrom"), Day("issuedTo"), request.Search);
+        var states = request.Equal.TryGetValue("paymentState", out var given) ? given.Select(static v => Convert.ToString(v, CultureInfo.InvariantCulture)!).Distinct().ToList() : [];
+        if (states.Any(static s => s is not (PaymentStates.Unpaid or PaymentStates.PartlyPaid or PaymentStates.Paid or PaymentStates.Unknown)))
+        {
+            throw new EolentValidationException([ValidationItem.InvalidParameter("filter[paymentState]")]);
+        }
+
+        // A view is either asked for or not: there is no list of what is not unpaid or not overdue.
+        bool Asked(string name) => request.Equal.ContainsKey(name)
+            && (Text(name) == "true" ? true : throw new EolentValidationException([ValidationItem.InvalidParameter("filter[" + name + "]")]));
+        var (dueFrom, dueTo) = DueRange(request.Ranges, Day("dueDate"));
+        var filter = new InvoiceFilter(One("sellerId"), One("customerCompanyId"), status, Day("issuedFrom"), Day("issuedTo"), request.Search)
+        {
+            PaymentStates = states,
+            DueFrom = dueFrom,
+            DueTo = dueTo,
+            Unpaid = Asked("unpaid"),
+            OverdueOn = Asked("overdue") ? asOf : null,
+            Order = order,
+        };
         InvoicePosition? after = null;
         if (request.Cursor is not null)
         {
@@ -524,6 +550,11 @@ public static class InvoicingEndpoints
             }
 
             after = new InvoicePosition(created, id);
+            if (order != InvoiceOrder.Newest)
+            {
+                // The cursor of this order carries the due date where the other carries the time of creation.
+                after = after with { DueDate = DateOnly.FromDateTime(created.UtcDateTime) };
+            }
         }
 
         int? total = request.IncludeTotal ? await service.CountAsync(filter, context.RequestAborted).ConfigureAwait(false) : null;
@@ -532,10 +563,59 @@ public static class InvoicingEndpoints
         if (page.HasMore)
         {
             var last = page.Items[^1];
-            next = codec.Encode(CursorPurpose, request, [last.CreatedAt.UtcDateTime.ToString("O", CultureInfo.InvariantCulture), last.Id.ToString()]);
+            var key = order == InvoiceOrder.Newest ? last.CreatedAt.UtcDateTime : last.DueDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+            next = codec.Encode(CursorPurpose, request, [key.ToString("O", CultureInfo.InvariantCulture), last.Id.ToString()]);
         }
 
         return Results.Json(new InvoiceListResponse([.. page.Items.Select(static i => Show(i, false))], next, total));
+    }
+
+    // The day a question about overdue or due amounts is asked about (PRD L3): the client's, or today in UTC.
+    private static DateOnly AsOf(HttpContext context)
+    {
+        var text = context.Request.Query["asOf"];
+        if (text.Count == 0)
+        {
+            var time = context.RequestServices.GetService(typeof(TimeProvider)) as TimeProvider ?? TimeProvider.System;
+            return DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
+        }
+
+        return text.Count == 1 && DateOnly.TryParseExact(text[0], "O", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day)
+            ? day
+            : throw new EolentValidationException([ValidationItem.InvalidParameter("asOf")]);
+    }
+
+    // filter[dueDate] and its bounds as one range of days, both ends included; several bounds on one side narrow it.
+    private static (DateOnly? From, DateOnly? To) DueRange(IEnumerable<ListRange> ranges, DateOnly? equal)
+    {
+        var from = equal;
+        var to = equal;
+        foreach (var range in ranges.Where(static r => r.Property == "dueDate"))
+        {
+            if (!DateOnly.TryParseExact(Convert.ToString(range.Value, CultureInfo.InvariantCulture), "O", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
+            {
+                throw new EolentValidationException([ValidationItem.InvalidParameter("filter[dueDate]")]);
+            }
+
+            // A strict bound at the edge of the calendar leaves no day: a range that ends before it starts.
+            if ((range.Operator == "gt" && day == DateOnly.MaxValue) || (range.Operator == "lt" && day == DateOnly.MinValue))
+            {
+                return (DateOnly.MaxValue, DateOnly.MinValue);
+            }
+
+            if (range.Operator is "gt" or "gte")
+            {
+                var bound = range.Operator == "gt" ? day.AddDays(1) : day;
+                from = from is { } f && f > bound ? f : bound;
+            }
+            else
+            {
+                var bound = range.Operator == "lt" ? day.AddDays(-1) : day;
+                to = to is { } t && t < bound ? t : bound;
+            }
+        }
+
+        return (from, to);
     }
 
     private static async Task<IResult> ListSellersAsync(HttpContext context, SellerService service)

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
@@ -454,5 +455,81 @@ public sealed class HttpTests : IDisposable
         }
 
         Assert.DoesNotContain(token, await _host.OutboxAndRowsAsText(), StringComparison.Ordinal);
+    }
+
+    private async Task<string> ConfirmedAsync(HttpClient client, World world, decimal total, string issue)
+    {
+        var (id, tag) = await DraftAsync(client, world, issue);
+        tag = await AddLineAsync(client, id, tag, world.Standard, total, Guid.NewGuid().ToString());
+        await ExpectAsync(await client.SendAsync(Request(HttpMethod.Post, $"/api/v1/invoices/{id}/confirm", ifMatch: tag, key: Guid.NewGuid().ToString())), HttpStatusCode.OK);
+        return id;
+    }
+
+    private async Task<string[]> IdsAsync(HttpClient client, string query)
+    {
+        var page = await InvoicingHost.ReadAsync(await ExpectAsync(await client.GetAsync("/api/v1/invoices?" + query), HttpStatusCode.OK));
+        return [.. page.GetProperty("items").EnumerateArray().Select(static i => i.GetProperty("id").GetString()!)];
+    }
+
+    [Fact]
+    [Trait("requirement", "L1")]
+    [Trait("requirement", "L2")]
+    [Trait("requirement", "L3")]
+    [Trait("requirement", "L4")]
+    public async Task The_list_finds_unpaid_and_overdue_invoices_and_shows_what_is_outstanding()
+    {
+        var client = _host.Client(InvoicingHost.Admin);
+        var world = await SetUpAsync(client);
+        // Due 14 days after the issue date.
+        var unpaid = await ConfirmedAsync(client, world, 100m, "2026-10-01");
+        var partly = await ConfirmedAsync(client, world, 200m, "2026-11-01");
+        var paid = await ConfirmedAsync(client, world, 300m, "2026-10-05");
+        var unknown = await ConfirmedAsync(client, world, 400m, "2026-12-01");
+        var (draft, _) = await DraftAsync(client, world, "2026-10-01");
+        await _host.PayAsync(Guid.Parse(unpaid), "unpaid", 0m);
+        await _host.PayAsync(Guid.Parse(partly), "partlyPaid", 42m);
+        await _host.PayAsync(Guid.Parse(paid), "paid", 400m);
+
+        async Task<JsonElement> OutstandingAsync(string id) => (await InvoicingHost.ReadAsync(await client.GetAsync($"/api/v1/invoices/{id}"))).GetProperty("outstanding");
+        Assert.Equal(121m, (await OutstandingAsync(unpaid)).GetDecimal());
+        Assert.Equal(200m, (await OutstandingAsync(partly)).GetDecimal());
+        Assert.Equal(0m, (await OutstandingAsync(paid)).GetDecimal());
+        Assert.Equal(JsonValueKind.Null, (await OutstandingAsync(unknown)).ValueKind);
+        Assert.Equal(JsonValueKind.Null, (await OutstandingAsync(draft)).ValueKind);
+
+        Assert.Equal([unpaid], await IdsAsync(client, "filter[paymentState]=unpaid"));
+        Assert.Equal([unknown], await IdsAsync(client, "filter[paymentState]=unknown"));
+        Assert.Equal([unknown, partly], await IdsAsync(client, "filter[paymentState]=partlyPaid,unknown"));
+        Assert.Equal([partly, unpaid], await IdsAsync(client, "filter[unpaid]=true"));
+        Assert.Equal([unpaid], await IdsAsync(client, "filter[overdue]=true&asOf=2026-11-15"));
+        Assert.Equal([partly, unpaid], await IdsAsync(client, "filter[overdue]=true&asOf=2026-11-16"));
+        // Due on 2026-10-15: not overdue on that day.
+        Assert.Empty(await IdsAsync(client, "filter[overdue]=true&asOf=2026-10-15"));
+        // Without asOf it is today (the clock of the host is the real one).
+        Assert.Contains(unpaid, await IdsAsync(client, "filter[overdue]=true"));
+        Assert.Equal([unpaid, paid, partly, unknown], await IdsAsync(client, "sort=dueDate&filter[status]=confirmed"));
+        Assert.Equal([unknown, partly, paid, unpaid], await IdsAsync(client, "sort=-dueDate&filter[status]=confirmed"));
+        Assert.Equal([paid, partly], await IdsAsync(client, "sort=dueDate&filter[dueDate][gt]=2026-10-15&filter[dueDate][lt]=2026-12-15"));
+        Assert.Equal([unpaid, paid], await IdsAsync(client, "sort=dueDate&filter[dueDate][lte]=2026-10-19"));
+
+        // A page after the other by the due date; the draft, due 2026-10-15 too, is in the list when no filter asks about payment.
+        var seen = new List<string>();
+        var url = "/api/v1/invoices?sort=dueDate&limit=2&includeTotal=true";
+        var next = url;
+        while (next is not null)
+        {
+            var page = await InvoicingHost.ReadAsync(await ExpectAsync(await client.GetAsync(next), HttpStatusCode.OK));
+            Assert.Equal(5, page.GetProperty("totalCount").GetInt32());
+            seen.AddRange(page.GetProperty("items").EnumerateArray().Select(static i => i.GetProperty("id").GetString()!));
+            next = page.GetProperty("nextCursor").GetString() is { } cursor ? url + "&cursor=" + Uri.EscapeDataString(cursor) : null;
+        }
+
+        Assert.Equal(5, seen.Distinct().Count());
+        Assert.Equal([paid, partly, unknown], seen.Skip(2));
+
+        foreach (var wrong in new[] { "filter[paymentState]=late", "filter[unpaid]=false", "filter[overdue]=1", "asOf=tomorrow", "filter[dueDate][lt]=soon", "sort=dueDate,createdAt", "sort=createdAt" })
+        {
+            await ExpectAsync(await client.GetAsync("/api/v1/invoices?" + wrong), HttpStatusCode.BadRequest);
+        }
     }
 }

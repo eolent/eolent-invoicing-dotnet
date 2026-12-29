@@ -90,6 +90,17 @@ public sealed class Invoice : ITenantScoped, IVersioned, IRequiresNumber
     /// <summary>When the last update of the payment state was applied.</summary>
     public DateTimeOffset? PaymentStateAsOf { get; set; }
 
+    /// <summary>
+    /// What is still to be paid (PRD L2): the grand total plus the credited total, which is zero or negative, less the paid amount, never below zero. Null without a payment state, of a draft and of a credit note: nothing is known.
+    /// </summary>
+    public decimal? Outstanding => IsDraft || IsCreditNote || PaymentState is null ? null : Math.Max(0m, (GrandTotal ?? 0m) + CreditedTotal - (PaidAmount ?? 0m));
+
+    /// <summary>Whether the invoice is unpaid (PRD L3): its state says so and something is outstanding.</summary>
+    public bool IsUnpaid => PaymentState is PaymentStates.Unpaid or PaymentStates.PartlyPaid && Outstanding > 0m;
+
+    /// <summary>Whether the invoice is overdue on <paramref name="day"/> (PRD L3): unpaid, and its due date is before that day. On the due date it is not yet overdue.</summary>
+    public bool IsOverdue(DateOnly day) => IsUnpaid && DueDate < day;
+
     /// <summary>A free note.</summary>
     public string? Note { get; set; }
 

@@ -96,7 +96,7 @@ public sealed class InvoicingHost : IAsyncDisposable
         builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
         builder.Logging.AddProvider(new CaptureAll(Logs));
         builder.Configuration["Parties:TombstoneSecret"] = "test-secret-of-the-installation";
-        builder.Services.AddEolent(modules => modules.AddModule(new PartiesModule()).AddModule(new InvoicingModule()));
+        builder.Services.AddEolent(modules => modules.AddModule(new PartiesModule()).AddModule(new InvoicingModule { AcceptsPaymentState = true }));
         builder.Services.AddEolentTenancy();
         builder.Services.AddSingleton<ITenantDirectory>(_tenants);
         builder.Services.AddEolentAuthorization(options => options.HostPrincipalsMayHoldTenantPermissions = true);
@@ -178,6 +178,14 @@ public sealed class InvoicingHost : IAsyncDisposable
     }
 
     public IServiceProvider Services => _app.Services;
+
+    /// <summary>Says what is paid of a confirmed invoice of tenant A, as the module that knows about payments would.</summary>
+    public async Task PayAsync(Guid invoiceId, string state, decimal paid, long version = 1)
+    {
+        using var tenant = AmbientTenantContext.Use(ConformanceFixture.TenantA);
+        await using var scope = _app.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<Eolent.Invoicing.Contracts.IInvoicePaymentState>().UpdateAsync(invoiceId, state, paid, version, CancellationToken.None);
+    }
 
     private sealed class Capture(List<string> errors) : Microsoft.Extensions.Logging.ILoggerProvider
     {

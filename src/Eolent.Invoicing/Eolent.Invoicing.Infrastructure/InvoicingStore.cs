@@ -205,6 +205,8 @@ public sealed class InvoicingModel : IModuleModel
             invoice.Property(static i => i.LegacyId).HasMaxLength(100);
             invoice.Ignore(static i => i.IsDraft);
             invoice.Ignore(static i => i.IsCreditNote);
+            invoice.Ignore(static i => i.Outstanding);
+            invoice.Ignore(static i => i.IsUnpaid);
             invoice.Ignore(static i => i.CorrectedDocumentNumber);
             invoice.Property(static i => i.Reason).HasMaxLength(1000);
             invoice.Property(static i => i.CreditedTotal).HasPrecision(14, 2).HasDefaultValue(0m);
@@ -224,6 +226,7 @@ public sealed class InvoicingModel : IModuleModel
             invoice.HasIndex(static i => new { i.TenantId, i.CustomerCompanyId });
             invoice.HasIndex(static i => new { i.TenantId, i.TaxPointDate });
             invoice.HasIndex(static i => new { i.TenantId, i.CreatedAt });
+            invoice.HasIndex(static i => new { i.TenantId, i.DueDate });
             invoice.HasIndex(static i => new { i.TenantId, i.LegacyId }).IsUnique();
             invoice.ToTable(static t =>
             {
@@ -398,6 +401,39 @@ public sealed class EfInvoiceStore : IInvoiceStore
             query = query.Where(i => i.DocumentNumber != null && i.DocumentNumber.Contains(number));
         }
 
+        if (filter.PaymentStates.Count > 0 || filter.DueFrom is not null || filter.DueTo is not null || filter.Unpaid || filter.OverdueOn is not null)
+        {
+            query = query.Where(static i => i.Status == InvoiceStatuses.Confirmed);
+        }
+
+        if (filter.PaymentStates.Count > 0)
+        {
+            var states = filter.PaymentStates.Where(static s => s != PaymentStates.Unknown).ToList();
+            var unknown = filter.PaymentStates.Contains(PaymentStates.Unknown);
+            query = query.Where(i => (unknown && i.PaymentState == null) || (i.PaymentState != null && states.Contains(i.PaymentState)));
+        }
+
+        if (filter.DueFrom is { } dueFrom)
+        {
+            query = query.Where(i => i.DueDate >= dueFrom);
+        }
+
+        if (filter.DueTo is { } dueTo)
+        {
+            query = query.Where(i => i.DueDate <= dueTo);
+        }
+
+        // The definitions of Invoice.IsUnpaid and Invoice.IsOverdue, as the database can read them (PRD L3).
+        if (filter.Unpaid || filter.OverdueOn is not null)
+        {
+            query = query.Where(static i => (i.PaymentState == PaymentStates.Unpaid || i.PaymentState == PaymentStates.PartlyPaid) && i.GrandTotal + i.CreditedTotal - (i.PaidAmount ?? 0m) > 0m);
+        }
+
+        if (filter.OverdueOn is { } day)
+        {
+            query = query.Where(i => i.DueDate < day);
+        }
+
         return query;
     }
 
@@ -408,11 +444,22 @@ public sealed class EfInvoiceStore : IInvoiceStore
         var items = Filtered(filter);
         if (after is not null)
         {
-            var (at, id) = (after.CreatedAt, after.Id);
-            items = items.Where(i => i.CreatedAt < at || (i.CreatedAt == at && i.Id.CompareTo(id) < 0));
+            var (at, id, due) = (after.CreatedAt, after.Id, after.DueDate);
+            items = filter.Order switch
+            {
+                InvoiceOrder.DueDate => items.Where(i => i.DueDate > due || (i.DueDate == due && i.Id.CompareTo(id) > 0)),
+                InvoiceOrder.DueDateDescending => items.Where(i => i.DueDate < due || (i.DueDate == due && i.Id.CompareTo(id) < 0)),
+                _ => items.Where(i => i.CreatedAt < at || (i.CreatedAt == at && i.Id.CompareTo(id) < 0)),
+            };
         }
 
-        var rows = await items.OrderByDescending(static i => i.CreatedAt).ThenByDescending(static i => i.Id).Take(limit + 1).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var ordered = filter.Order switch
+        {
+            InvoiceOrder.DueDate => items.OrderBy(static i => i.DueDate).ThenBy(static i => i.Id),
+            InvoiceOrder.DueDateDescending => items.OrderByDescending(static i => i.DueDate).ThenByDescending(static i => i.Id),
+            _ => items.OrderByDescending(static i => i.CreatedAt).ThenByDescending(static i => i.Id),
+        };
+        var rows = await ordered.Take(limit + 1).ToListAsync(cancellationToken).ConfigureAwait(false);
         return new InvoicePage(rows.Take(limit).ToList(), rows.Count > limit);
     }
 

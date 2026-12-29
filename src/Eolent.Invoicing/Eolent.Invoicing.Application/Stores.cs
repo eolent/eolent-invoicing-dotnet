@@ -9,9 +9,26 @@ namespace Eolent.Invoicing.Application;
 /// <summary>The position after which the next page starts: the last item of the previous page.</summary>
 /// <param name="CreatedAt">When the last item was created.</param>
 /// <param name="Id">Its identifier, which breaks ties.</param>
-public sealed record InvoicePosition(DateTimeOffset CreatedAt, Guid Id);
+public sealed record InvoicePosition(DateTimeOffset CreatedAt, Guid Id)
+{
+    /// <summary>The due date of the last item, when the list is sorted by it.</summary>
+    public DateOnly DueDate { get; init; }
+}
 
-/// <summary>A page of invoices, newest first.</summary>
+/// <summary>The order of an invoice list.</summary>
+public enum InvoiceOrder
+{
+    /// <summary>Newest first.</summary>
+    Newest,
+
+    /// <summary>By the due date, the earliest first.</summary>
+    DueDate,
+
+    /// <summary>By the due date, the latest first.</summary>
+    DueDateDescending,
+}
+
+/// <summary>A page of invoices.</summary>
 /// <param name="Items">The items of the page.</param>
 /// <param name="HasMore">Whether more items follow.</param>
 public sealed record InvoicePage(IReadOnlyList<Invoice> Items, bool HasMore);
@@ -36,6 +53,24 @@ public sealed record InvoiceFilter(Guid? SellerId, Guid? CustomerCompanyId, stri
 
     /// <summary>With a tax point date on or before.</summary>
     public DateOnly? TaxPointTo { get; init; }
+
+    /// <summary>Only confirmed invoices with one of these payment states; <c>unknown</c> is one without a state (PRD L1). Empty for any.</summary>
+    public IReadOnlyList<string> PaymentStates { get; init; } = [];
+
+    /// <summary>Only confirmed invoices due on or after.</summary>
+    public DateOnly? DueFrom { get; init; }
+
+    /// <summary>Only confirmed invoices due on or before.</summary>
+    public DateOnly? DueTo { get; init; }
+
+    /// <summary>Only unpaid invoices (PRD L3).</summary>
+    public bool Unpaid { get; init; }
+
+    /// <summary>Only invoices that are overdue on this day (PRD L3).</summary>
+    public DateOnly? OverdueOn { get; init; }
+
+    /// <summary>The order of the list.</summary>
+    public InvoiceOrder Order { get; init; }
 }
 
 /// <summary>The persistence the invoice use cases need.</summary>
@@ -65,7 +100,7 @@ public interface IInvoiceStore
     /// <summary>The tracked confirmed invoices of the seller that have no accounting currency of their own.</summary>
     Task<IReadOnlyList<Invoice>> ListConfirmedWithoutAccountingCurrencyAsync(Guid sellerId, CancellationToken cancellationToken);
 
-    /// <summary>A page of invoices, newest first, without lines.</summary>
+    /// <summary>A page of invoices in the order of the filter, without lines.</summary>
     Task<InvoicePage> ListAsync(int limit, InvoicePosition? after, InvoiceFilter filter, CancellationToken cancellationToken);
 
     /// <summary>How many invoices match.</summary>

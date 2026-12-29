@@ -6191,7 +6191,7 @@
         "tags": [
           "invoicing"
         ],
-        "summary": "The invoices of the current tenant, newest first, without lines; filter[sellerId], filter[customerCompanyId], filter[status] (draft or confirmed), filter[issuedFrom] and filter[issuedTo] (yyyy-MM-dd); q finds a document number.",
+        "summary": "The invoices of the current tenant, newest first, without lines; filter[sellerId], filter[customerCompanyId], filter[status] (draft or confirmed), filter[issuedFrom] and filter[issuedTo] (yyyy-MM-dd); q finds a document number. Of confirmed invoices only: filter[paymentState] (any of unpaid, partlyPaid, paid, unknown), filter[dueDate] with [lt], [lte], [gt] or [gte], filter[unpaid]=true and filter[overdue]=true (due before asOf, today in UTC without it). sort=dueDate or -dueDate sorts by the due date.",
         "x-eolent-permission": "Invoicing.Invoices.Read",
         "x-eolent-tenancy": "tenantScoped",
         "security": [
@@ -6200,14 +6200,19 @@
           }
         ],
         "x-eolent-sortable": [
-          "createdAt"
+          "createdAt",
+          "dueDate"
         ],
         "x-eolent-filterable": [
           "sellerId",
           "customerCompanyId",
           "status",
           "issuedFrom",
-          "issuedTo"
+          "issuedTo",
+          "paymentState",
+          "dueDate",
+          "unpaid",
+          "overdue"
         ],
         "x-eolent-searchable": true,
         "parameters": [
@@ -6249,11 +6254,20 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "asOf",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "The day filter[overdue] asks about (yyyy-MM-dd), usually the date of the user; today in UTC without it."
           }
         ],
         "responses": {
           "200": {
-            "description": "The invoices of the current tenant, newest first, without lines; filter[sellerId], filter[customerCompanyId], filter[status] (draft or confirmed), filter[issuedFrom] and filter[issuedTo] (yyyy-MM-dd); q finds a document number.",
+            "description": "The invoices of the current tenant, newest first, without lines; filter[sellerId], filter[customerCompanyId], filter[status] (draft or confirmed), filter[issuedFrom] and filter[issuedTo] (yyyy-MM-dd); q finds a document number. Of confirmed invoices only: filter[paymentState] (any of unpaid, partlyPaid, paid, unknown), filter[dueDate] with [lt], [lte], [gt] or [gte], filter[unpaid]=true and filter[overdue]=true (due before asOf, today in UTC without it). sort=dueDate or -dueDate sorts by the due date.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6505,6 +6519,12 @@
                               "number",
                               "null"
                             ]
+                          },
+                          "outstanding": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -6540,7 +6560,8 @@
                           "paymentStateVersion",
                           "paymentStateAsOf",
                           "creditedTotal",
-                          "creditedTotalAccounting"
+                          "creditedTotalAccounting",
+                          "outstanding"
                         ]
                       }
                     },
@@ -6985,6 +7006,12 @@
                         "number",
                         "null"
                       ]
+                    },
+                    "outstanding": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
@@ -7020,7 +7047,8 @@
                     "paymentStateVersion",
                     "paymentStateAsOf",
                     "creditedTotal",
-                    "creditedTotalAccounting"
+                    "creditedTotalAccounting",
+                    "outstanding"
                   ]
                 }
               }
@@ -7458,6 +7486,12 @@
                         "number",
                         "null"
                       ]
+                    },
+                    "outstanding": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
@@ -7493,7 +7527,8 @@
                     "paymentStateVersion",
                     "paymentStateAsOf",
                     "creditedTotal",
-                    "creditedTotalAccounting"
+                    "creditedTotalAccounting",
+                    "outstanding"
                   ]
                 }
               }
@@ -8015,6 +8050,12 @@
                         "number",
                         "null"
                       ]
+                    },
+                    "outstanding": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
@@ -8050,7 +8091,8 @@
                     "paymentStateVersion",
                     "paymentStateAsOf",
                     "creditedTotal",
-                    "creditedTotalAccounting"
+                    "creditedTotalAccounting",
+                    "outstanding"
                   ]
                 }
               }
@@ -8420,6 +8462,12 @@
                         "number",
                         "null"
                       ]
+                    },
+                    "outstanding": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
@@ -8455,7 +8503,8 @@
                     "paymentStateVersion",
                     "paymentStateAsOf",
                     "creditedTotal",
-                    "creditedTotalAccounting"
+                    "creditedTotalAccounting",
+                    "outstanding"
                   ]
                 }
               }
@@ -9287,6 +9336,12 @@
                         "number",
                         "null"
                       ]
+                    },
+                    "outstanding": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
@@ -9322,7 +9377,8 @@
                     "paymentStateVersion",
                     "paymentStateAsOf",
                     "creditedTotal",
-                    "creditedTotalAccounting"
+                    "creditedTotalAccounting",
+                    "outstanding"
                   ]
                 }
               }
@@ -9750,6 +9806,12 @@
                         "number",
                         "null"
                       ]
+                    },
+                    "outstanding": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
@@ -9785,7 +9847,8 @@
                     "paymentStateVersion",
                     "paymentStateAsOf",
                     "creditedTotal",
-                    "creditedTotalAccounting"
+                    "creditedTotalAccounting",
+                    "outstanding"
                   ]
                 }
               }
@@ -10172,6 +10235,12 @@
                         "number",
                         "null"
                       ]
+                    },
+                    "outstanding": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
@@ -10207,7 +10276,8 @@
                     "paymentStateVersion",
                     "paymentStateAsOf",
                     "creditedTotal",
-                    "creditedTotalAccounting"
+                    "creditedTotalAccounting",
+                    "outstanding"
                   ]
                 }
               }
@@ -10667,6 +10737,12 @@
                         "number",
                         "null"
                       ]
+                    },
+                    "outstanding": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
@@ -10702,7 +10778,8 @@
                     "paymentStateVersion",
                     "paymentStateAsOf",
                     "creditedTotal",
-                    "creditedTotalAccounting"
+                    "creditedTotalAccounting",
+                    "outstanding"
                   ]
                 }
               }
