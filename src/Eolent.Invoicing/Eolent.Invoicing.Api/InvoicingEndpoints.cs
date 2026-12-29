@@ -132,6 +132,7 @@ public static class InvoicingEndpoints
     {
         ArgumentNullException.ThrowIfNull(endpoints);
         MapInvoices(endpoints);
+        CreditNoteEndpoints.Map(endpoints);
         MapSellers(endpoints);
         MapTaxRates(endpoints);
         CatalogEndpoints.Map(endpoints);

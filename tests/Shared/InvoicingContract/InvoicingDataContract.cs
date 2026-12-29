@@ -9,7 +9,11 @@ using Eolent.Invoicing.Contracts;
 using Eolent.Invoicing.Domain;
 using Eolent.Kernel.Data;
 using Eolent.Kernel.Errors;
+using Eolent.Kernel.Identifiers;
 using Eolent.Kernel.Modules;
+using Eolent.Kernel.Numbering;
+using Eolent.Kernel.Outbox;
+using Eolent.Kernel.Persistence;
 using Eolent.Kernel.Tenants;
 using Eolent.Parties.Api;
 using Eolent.Parties.Contracts;
@@ -601,4 +605,156 @@ public abstract class InvoicingDataContract
             await Rejects.SaveAsync(() => context.SaveChangesAsync());
         }
     }
+
+    // Holds every confirmation at its read of the seller, which comes after it has counted what was already credited.
+    private sealed class Meeting(ISellerStore sellers, Barrier barrier) : ISellerStore
+    {
+        public async Task<Seller?> GetAsync(Guid id, CancellationToken cancellationToken)
+        {
+            var seller = await sellers.GetAsync(id, cancellationToken);
+            Assert.True(await Task.Run(() => barrier.SignalAndWait(TimeSpan.FromSeconds(30)), cancellationToken), "the other confirmation did not come");
+            return seller;
+        }
+
+        public Task<Guid?> FindByCompanyAsync(Guid companyId, CancellationToken cancellationToken) => sellers.FindByCompanyAsync(companyId, cancellationToken);
+
+        public Task<IReadOnlyList<Seller>> ListAsync(bool includeDeactivated, CancellationToken cancellationToken) => sellers.ListAsync(includeDeactivated, cancellationToken);
+
+        public void Add(Seller seller) => sellers.Add(seller);
+
+        public void AddBankAccount(SellerBankAccount account) => sellers.AddBankAccount(account);
+
+        public void RemoveBankAccount(SellerBankAccount account) => sellers.RemoveBankAccount(account);
+
+        public void AddSeries(NumberSeries series) => sellers.AddSeries(series);
+    }
+
+    // A seller with both series and a confirmed invoice of 100 + 21.
+    private static async Task<Guid> SellAsync(ServiceProvider host)
+    {
+        var (seller, rate) = await SetUpAsync(host);
+        await using (var scope = host.CreateAsyncScope())
+        {
+            var sellers = scope.ServiceProvider.GetRequiredService<SellerService>();
+            await sellers.AddSeriesAsync(await sellers.GetRequiredAsync(seller, CancellationToken.None), new CreateSeries("CN{counter:000}", 1, DocumentTypes.CreditNote), CancellationToken.None);
+        }
+
+        return (await ConfirmOneAsync(host, seller, rate, new DateOnly(2026, 11, 24))).Id;
+    }
+
+    private static async Task<Guid> DraftCreditAsync(ServiceProvider host, Guid invoice)
+    {
+        await using var scope = host.CreateAsyncScope();
+        var request = new CreateCreditNote(new DateOnly(2026, 11, 25), "Returned", IssueDate: new DateOnly(2026, 11, 25));
+        return (await scope.ServiceProvider.GetRequiredService<CreditNoteService>().CreateAsync(invoice, request, CancellationToken.None)).Id;
+    }
+
+    // The number of the confirmed credit note, or null when the confirmation was refused because of the other one.
+    private static async Task<string?> ConfirmCreditAsync(ServiceProvider host, Guid id, Barrier? barrier = null)
+    {
+        using var tenant = AmbientTenantContext.Use(TenantA);
+        await using var scope = host.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var service = barrier is null
+            ? services.GetRequiredService<CreditNoteService>()
+            : new CreditNoteService(services.GetRequiredService<IInvoiceStore>(), new Meeting(services.GetRequiredService<ISellerStore>(), barrier), services.GetRequiredService<ISequenceAdmin>(),
+                services.GetRequiredService<IUnitOfWork>(), services.GetRequiredService<IIdGenerator>(), TimeProvider.System, services.GetRequiredService<IOutbox>());
+        var note = await service.GetRequiredAsync(id, CancellationToken.None);
+        try
+        {
+            await service.ConfirmAsync(note, CancellationToken.None);
+            return note.DocumentNumber;
+        }
+        catch (ConcurrencyConflictException)
+        {
+            return null;
+        }
+        catch (EolentValidationException refused) when (barrier is null && refused.Items.Single().Code is "Invoicing.CreditNote.LineExceeded" or "Invoicing.CreditNote.RateExceeded")
+        {
+            return null;
+        }
+    }
+
+    private static async Task AssertCreditedOnceAsync(ServiceProvider host, Guid invoiceId)
+    {
+        await using var scope = host.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<Context>();
+        var invoice = await context.Set<Invoice>().AsNoTracking().SingleAsync(i => i.Id == invoiceId);
+        Assert.Equal((-121m, -121m), (invoice.CreditedTotal, invoice.CreditedTotalAccounting));
+        Assert.Single(await context.Set<Invoice>().AsNoTracking().Where(i => i.CorrectsInvoiceId == invoiceId && i.Status == InvoiceStatuses.Confirmed).ToListAsync());
+        Assert.Single(await context.Outbox.AsNoTracking().Where(r => r.Type == "invoicing.credit-note.confirmed").ToListAsync());
+    }
+
+    [Fact]
+    [Trait("requirement", "CN5")]
+    public async Task Of_two_confirmations_that_both_counted_before_the_other_was_saved_only_one_passes_the_limit()
+    {
+        using var host = Host(Guid.NewGuid().ToString());
+        using var tenant = AmbientTenantContext.Use(TenantA);
+        var invoice = await SellAsync(host);
+        var first = await DraftCreditAsync(host, invoice);
+        var second = await DraftCreditAsync(host, invoice);
+
+        using var barrier = new Barrier(2);
+        var numbers = await Task.WhenAll(ConfirmCreditAsync(host, first, barrier), ConfirmCreditAsync(host, second, barrier));
+        Assert.Equal("CN001", Assert.Single(numbers, static n => n is not null));
+        await AssertCreditedOnceAsync(host, invoice);
+    }
+
+    [Fact]
+    [Trait("requirement", "CN5")]
+    public async Task Of_many_confirmations_at_once_for_one_invoice_exactly_one_passes()
+    {
+        using var host = Host(Guid.NewGuid().ToString());
+        using var tenant = AmbientTenantContext.Use(TenantA);
+        var invoice = await SellAsync(host);
+        var drafts = new List<Guid>();
+        for (var i = 0; i < 6; i++)
+        {
+            drafts.Add(await DraftCreditAsync(host, invoice));
+        }
+
+        var numbers = await Task.WhenAll(drafts.Select(id => ConfirmCreditAsync(host, id)));
+        Assert.Equal("CN001", Assert.Single(numbers, static n => n is not null));
+        await AssertCreditedOnceAsync(host, invoice);
+    }
+
+    [Fact]
+    [Trait("requirement", "K5")]
+    [Trait("requirement", "CN7")]
+    public async Task A_confirmed_credit_note_and_its_event_are_saved_together_and_no_invoice_event_is()
+    {
+        using var host = Host(Guid.NewGuid().ToString());
+        using var tenant = AmbientTenantContext.Use(TenantA);
+        var invoice = await SellAsync(host);
+        var id = await DraftCreditAsync(host, invoice);
+
+        int invoiceEvents;
+        await using (var scope = host.CreateAsyncScope())
+        {
+            invoiceEvents = await scope.ServiceProvider.GetRequiredService<Context>().Outbox.CountAsync(r => r.Type.StartsWith("invoicing.invoice."));
+        }
+
+        // The lines are replaced as a whole, at the same positions.
+        await using (var scope = host.CreateAsyncScope())
+        {
+            var service = scope.ServiceProvider.GetRequiredService<CreditNoteService>();
+            var note = await service.GetRequiredAsync(id, CancellationToken.None);
+            var patch = Patch.Read(System.Text.Json.JsonDocument.Parse("{}").RootElement, []);
+            await service.UpdateAsync(note, new CreditNotePatch(patch, [new CreditNoteLineRequest(RatePercent: 21m, Narration: "Rebate", Amount: 10m)]), CancellationToken.None);
+        }
+
+        Assert.Equal("CN001", await ConfirmCreditAsync(host, id));
+
+        await using var read = host.CreateAsyncScope();
+        var context = read.ServiceProvider.GetRequiredService<Context>();
+        var row = Assert.Single(await context.Outbox.AsNoTracking().Where(r => r.Type == "invoicing.credit-note.confirmed").ToListAsync());
+        var data = Eolent.Kernel.Events.EventEnvelope.FromJson(row.Json).Data;
+        Assert.Equal(("CN001", id.ToString(), invoice.ToString(), -12.1m, "2026-11-25", TenantA), (data.GetProperty("documentNumber").GetString(), data.GetProperty("creditNoteId").GetString(),
+            data.GetProperty("correctedInvoiceId").GetString(), data.GetProperty("grandTotal").GetDecimal(), data.GetProperty("taxPointDate").GetString(), row.TenantId));
+        Assert.Equal(invoiceEvents, await context.Outbox.CountAsync(r => r.Type.StartsWith("invoicing.invoice.")));
+        var stored = await read.ServiceProvider.GetRequiredService<CreditNoteService>().GetRequiredAsync(id, CancellationToken.None);
+        Assert.Equal((-10m, -12.1m, 1), (Assert.Single(stored.Lines).LineTotal, stored.GrandTotal, stored.VatRows.Count));
+    }
 }
+

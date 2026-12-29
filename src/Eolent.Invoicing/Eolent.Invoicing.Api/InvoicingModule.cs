@@ -31,6 +31,7 @@ public sealed class InvoicingModule : EolentModule
         services.TryAddScoped<ISellerStore, EfSellerStore>();
         services.TryAddScoped<ITaxRateStore, EfTaxRateStore>();
         services.TryAddScoped<InvoiceService>();
+        services.TryAddScoped<CreditNoteService>();
         services.TryAddScoped<SellerService>();
         services.TryAddScoped<TaxRateService>();
         services.TryAddScoped<ICatalogStore, EfCatalogStore>();

@@ -553,7 +553,7 @@ public sealed class InvoiceService : IInvoiceLookup
     {
         ArgumentNullException.ThrowIfNull(ids);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(ids.Count, IInvoiceLookup.MaxItems);
-        return await InfosAsync(await _store.GetConfirmedAsync(ids, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
+        return await InfosAsync(await _store.GetConfirmedAsync(ids, DocumentTypes.Invoice, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -562,7 +562,7 @@ public sealed class InvoiceService : IInvoiceLookup
         ArgumentNullException.ThrowIfNull(documentNumber);
         ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(limit, IInvoiceLookup.MaxItems);
-        return await InfosAsync(await _store.SearchConfirmedAsync(documentNumber, limit, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
+        return await InfosAsync(await _store.SearchConfirmedAsync(documentNumber, limit, DocumentTypes.Invoice, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -575,7 +575,7 @@ public sealed class InvoiceService : IInvoiceLookup
             throw new ArgumentOutOfRangeException(nameof(lastDay), "The range ends before it starts.");
         }
 
-        return await InfosAsync(await _store.ListConfirmedByTaxPointAsync(firstDay, lastDay, limit, after, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
+        return await InfosAsync(await _store.ListConfirmedByTaxPointAsync(firstDay, lastDay, limit, after, DocumentTypes.Invoice, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<IReadOnlyList<InvoiceInfo>> InfosAsync(IReadOnlyList<Invoice> invoices, CancellationToken cancellationToken)

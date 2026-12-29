@@ -63,6 +63,30 @@ public sealed record CreateInvoice(Guid? SellerId, Guid? CustomerCompanyId, Date
 /// <param name="ProductId">The product.</param>
 public sealed record CreateLine(Guid? TaxRateId, string? Narration, decimal? Quantity = null, decimal? UnitPrice = null, decimal? LineTotal = null, Guid? ProductId = null);
 
+/// <summary>What a client sends to create a draft credit note for an invoice (PRD CN1). The totals and the number are not the client's.</summary>
+/// <param name="TaxPointDate">The day the reason for the correction arose; required, never defaulted.</param>
+/// <param name="Reason">Why the invoice is corrected; required to confirm.</param>
+/// <param name="Note">A note.</param>
+/// <param name="IssueDate">The issue date, not before the invoice's; today when null.</param>
+/// <param name="Lines">What is credited; everything that remains when null or empty.</param>
+public sealed record CreateCreditNote(DateOnly? TaxPointDate, string? Reason = null, string? Note = null, DateOnly? IssueDate = null, IReadOnlyList<CreditNoteLineRequest>? Lines = null);
+
+/// <summary>
+/// One line of a credit note as a client gives it (PRD CN3), in one of two forms. By line: <paramref name="InvoiceLineId"/> and, for a part, <paramref name="Quantity"/>. By rate: <paramref name="RatePercent"/>,
+/// <paramref name="Narration"/> and <paramref name="Amount"/>.
+/// </summary>
+/// <param name="InvoiceLineId">The line of the invoice.</param>
+/// <param name="Quantity">The quantity to credit, with the sign of the invoice line's quantity; the whole remaining quantity when null.</param>
+/// <param name="RatePercent">A rate the invoice has a VAT row for.</param>
+/// <param name="Narration">What is credited, in words.</param>
+/// <param name="Amount">The amount without VAT, positive.</param>
+public sealed record CreditNoteLineRequest(Guid? InvoiceLineId = null, decimal? Quantity = null, decimal? RatePercent = null, string? Narration = null, decimal? Amount = null);
+
+/// <summary>A change of a draft credit note (PRD CN10).</summary>
+/// <param name="Header">The merge patch of the header fields.</param>
+/// <param name="Lines">The lines that replace all lines; null leaves them.</param>
+public sealed record CreditNotePatch(Patch Header, IReadOnlyList<CreditNoteLineRequest>? Lines);
+
 /// <summary>Currency codes and the other small rules shared by the validators.</summary>
 public static partial class InvoicingRules
 {
@@ -217,5 +241,46 @@ public sealed class CreateLineValidator : AbstractValidator<CreateLine>
         RuleFor(static l => l.Quantity).Must(static q => q is null || (decimal.Round(q.Value, 4) == q.Value && q.Value != 0m)).WithMessage("a quantity is not zero and has up to four decimals");
         RuleFor(static l => l.UnitPrice).Must(static p => p is null || decimal.Round(p.Value, 2) == p.Value).WithMessage("a price has at most two decimals");
         RuleFor(static l => l.LineTotal).Must(static p => p is null || decimal.Round(p.Value, 2) == p.Value).WithMessage("a total has at most two decimals");
+    }
+}
+
+/// <summary>The rules of a new credit note (PRD CN1, CN7).</summary>
+public sealed class CreateCreditNoteValidator : AbstractValidator<CreateCreditNote>
+{
+    /// <summary>The longest reason.</summary>
+    public const int MaxReason = 1000;
+
+    /// <summary>The longest note.</summary>
+    public const int MaxNote = 2000;
+
+    /// <summary>Creates the validator.</summary>
+    public CreateCreditNoteValidator()
+    {
+        RuleFor(static c => c.TaxPointDate).NotNull();
+        RuleFor(static c => c.Reason).MaximumLength(MaxReason);
+        RuleFor(static c => c.Note).MaximumLength(MaxNote);
+        RuleForEach(static c => c.Lines).NotNull().SetValidator(new CreditNoteLineValidator());
+    }
+}
+
+/// <summary>The rules of a credit note line (PRD CN3): by line or by rate, never both.</summary>
+public sealed class CreditNoteLineValidator : AbstractValidator<CreditNoteLineRequest>
+{
+    /// <summary>Creates the validator.</summary>
+    public CreditNoteLineValidator()
+    {
+        When(static l => l.InvoiceLineId is not null, () =>
+        {
+            RuleFor(static l => l.Quantity).Must(static q => q is null || (decimal.Round(q.Value, 4) == q.Value && q.Value != 0m)).WithMessage("a quantity is not zero and has up to four decimals");
+            RuleFor(static l => l.RatePercent).Null();
+            RuleFor(static l => l.Narration).Null();
+            RuleFor(static l => l.Amount).Null();
+        }).Otherwise(() =>
+        {
+            RuleFor(static l => l.Quantity).Null();
+            RuleFor(static l => l.RatePercent).NotNull();
+            RuleFor(static l => l.Narration).NotEmpty().MaximumLength(1000);
+            RuleFor(static l => l.Amount).NotNull().Must(static a => a is null || (a.Value > 0m && decimal.Round(a.Value, 2) == a.Value)).WithMessage("an amount is positive with at most two decimals");
+        });
     }
 }

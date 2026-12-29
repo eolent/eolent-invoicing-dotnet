@@ -23,22 +23,44 @@ public sealed record InvoicePage(IReadOnlyList<Invoice> Items, bool HasMore);
 /// <param name="IssuedFrom">Issued on or after.</param>
 /// <param name="IssuedTo">Issued on or before.</param>
 /// <param name="DocumentNumber">The document number contains this text.</param>
-public sealed record InvoiceFilter(Guid? SellerId, Guid? CustomerCompanyId, string? Status, DateOnly? IssuedFrom, DateOnly? IssuedTo, string? DocumentNumber);
+public sealed record InvoiceFilter(Guid? SellerId, Guid? CustomerCompanyId, string? Status, DateOnly? IssuedFrom, DateOnly? IssuedTo, string? DocumentNumber)
+{
+    /// <summary>Which documents: invoices, or credit notes. A list is never of both.</summary>
+    public string DocumentType { get; init; } = DocumentTypes.Invoice;
+
+    /// <summary>Only the credit notes of this invoice.</summary>
+    public Guid? CorrectsInvoiceId { get; init; }
+
+    /// <summary>With a tax point date on or after.</summary>
+    public DateOnly? TaxPointFrom { get; init; }
+
+    /// <summary>With a tax point date on or before.</summary>
+    public DateOnly? TaxPointTo { get; init; }
+}
 
 /// <summary>The persistence the invoice use cases need.</summary>
 public interface IInvoiceStore
 {
-    /// <summary>One tracked invoice with its lines and VAT rows, or null.</summary>
+    /// <summary>One tracked invoice with its lines and VAT rows, or null. A credit note is not found by it.</summary>
     Task<Invoice?> GetAsync(Guid id, CancellationToken cancellationToken);
 
-    /// <summary>The confirmed invoices with these ids, with their lines and VAT rows, not tracked.</summary>
-    Task<IReadOnlyList<Invoice>> GetConfirmedAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
+    /// <summary>One tracked credit note with its lines and VAT rows, or null. An invoice is not found by it.</summary>
+    Task<Invoice?> GetCreditNoteAsync(Guid id, CancellationToken cancellationToken);
 
-    /// <summary>The confirmed invoices whose document number contains the text, with their VAT rows, not tracked.</summary>
-    Task<IReadOnlyList<Invoice>> SearchConfirmedAsync(string documentNumber, int limit, CancellationToken cancellationToken);
+    /// <summary>The confirmed credit notes of an invoice, with their lines and VAT rows, not tracked.</summary>
+    Task<IReadOnlyList<Invoice>> ListConfirmedCreditNotesAsync(Guid invoiceId, CancellationToken cancellationToken);
 
-    /// <summary>The confirmed invoices with a tax point date in the range, oldest first (then by id), after the invoice <paramref name="after"/>, with their VAT rows, not tracked.</summary>
-    Task<IReadOnlyList<Invoice>> ListConfirmedByTaxPointAsync(DateOnly firstDay, DateOnly lastDay, int limit, Guid? after, CancellationToken cancellationToken);
+    /// <summary>The document numbers of the documents with these ids, for those that have one.</summary>
+    Task<IReadOnlyDictionary<Guid, string>> GetDocumentNumbersAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
+
+    /// <summary>The confirmed documents of a type with these ids, with their VAT rows, not tracked.</summary>
+    Task<IReadOnlyList<Invoice>> GetConfirmedAsync(IReadOnlyCollection<Guid> ids, string documentType, CancellationToken cancellationToken);
+
+    /// <summary>The confirmed documents of a type whose document number contains the text, with their VAT rows, not tracked.</summary>
+    Task<IReadOnlyList<Invoice>> SearchConfirmedAsync(string documentNumber, int limit, string documentType, CancellationToken cancellationToken);
+
+    /// <summary>The confirmed documents of a type with a tax point date in the range, oldest first (then by id), after the document <paramref name="after"/>, with their VAT rows, not tracked.</summary>
+    Task<IReadOnlyList<Invoice>> ListConfirmedByTaxPointAsync(DateOnly firstDay, DateOnly lastDay, int limit, Guid? after, string documentType, CancellationToken cancellationToken);
 
     /// <summary>The tracked confirmed invoices of the seller that have no accounting currency of their own.</summary>
     Task<IReadOnlyList<Invoice>> ListConfirmedWithoutAccountingCurrencyAsync(Guid sellerId, CancellationToken cancellationToken);

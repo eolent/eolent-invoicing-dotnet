@@ -290,14 +290,32 @@ public sealed class EfInvoiceStore : IInvoiceStore
     private IQueryable<Invoice> Full => _context.Set<Invoice>().Include(static i => i.Lines).Include(static i => i.VatRows);
 
     /// <inheritdoc />
-    public Task<Invoice?> GetAsync(Guid id, CancellationToken cancellationToken) => Full.SingleOrDefaultAsync(i => i.Id == id, cancellationToken);
+    public Task<Invoice?> GetAsync(Guid id, CancellationToken cancellationToken) => Full.SingleOrDefaultAsync(i => i.Id == id && i.DocumentType == DocumentTypes.Invoice, cancellationToken);
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<Invoice>> GetConfirmedAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
+    public Task<Invoice?> GetCreditNoteAsync(Guid id, CancellationToken cancellationToken) => Full.SingleOrDefaultAsync(i => i.Id == id && i.DocumentType == DocumentTypes.CreditNote, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<Invoice>> ListConfirmedCreditNotesAsync(Guid invoiceId, CancellationToken cancellationToken)
+        => await Full.AsNoTracking().Where(i => i.CorrectsInvoiceId == invoiceId && i.Status == InvoiceStatuses.Confirmed).OrderBy(static i => i.ConfirmedAt).ThenBy(static i => i.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyDictionary<Guid, string>> GetDocumentNumbersAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(ids);
         var wanted = ids.ToList();
-        return await _context.Set<Invoice>().Include(static i => i.VatRows).AsNoTracking().Where(i => i.Status == InvoiceStatuses.Confirmed && wanted.Contains(i.Id)).ToListAsync(cancellationToken).ConfigureAwait(false);
+        return await _context.Set<Invoice>().AsNoTracking().Where(i => wanted.Contains(i.Id) && i.DocumentNumber != null).ToDictionaryAsync(static i => i.Id, static i => i.DocumentNumber!, cancellationToken).ConfigureAwait(false);
+    }
+
+    private IQueryable<Invoice> Confirmed(string documentType)
+        => _context.Set<Invoice>().Include(static i => i.VatRows).AsNoTracking().Where(i => i.Status == InvoiceStatuses.Confirmed && i.DocumentType == documentType);
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<Invoice>> GetConfirmedAsync(IReadOnlyCollection<Guid> ids, string documentType, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        var wanted = ids.ToList();
+        return await Confirmed(documentType).Where(i => wanted.Contains(i.Id)).ToListAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -305,18 +323,18 @@ public sealed class EfInvoiceStore : IInvoiceStore
         => await _context.Set<Invoice>().Where(i => i.SellerId == sellerId && i.Status == InvoiceStatuses.Confirmed && i.AccountingCurrency == null).ToListAsync(cancellationToken).ConfigureAwait(false);
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<Invoice>> SearchConfirmedAsync(string documentNumber, int limit, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<Invoice>> SearchConfirmedAsync(string documentNumber, int limit, string documentType, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(documentNumber);
-        return await _context.Set<Invoice>().Include(static i => i.VatRows).AsNoTracking()
-            .Where(i => i.Status == InvoiceStatuses.Confirmed && i.DocumentNumber!.Contains(documentNumber))
+        return await Confirmed(documentType)
+            .Where(i => i.DocumentNumber!.Contains(documentNumber))
             .OrderBy(static i => i.DocumentNumber).ThenBy(static i => i.Id).Take(limit).ToListAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<Invoice>> ListConfirmedByTaxPointAsync(DateOnly firstDay, DateOnly lastDay, int limit, Guid? after, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<Invoice>> ListConfirmedByTaxPointAsync(DateOnly firstDay, DateOnly lastDay, int limit, Guid? after, string documentType, CancellationToken cancellationToken)
     {
-        var query = _context.Set<Invoice>().Include(static i => i.VatRows).AsNoTracking().Where(i => i.Status == InvoiceStatuses.Confirmed && i.TaxPointDate >= firstDay && i.TaxPointDate <= lastDay);
+        var query = Confirmed(documentType).Where(i => i.TaxPointDate >= firstDay && i.TaxPointDate <= lastDay);
         if (after is { } last)
         {
             var anchor = await _context.Set<Invoice>().AsNoTracking().Where(i => i.Id == last).Select(static i => new { i.TaxPointDate, i.Id }).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
@@ -332,7 +350,23 @@ public sealed class EfInvoiceStore : IInvoiceStore
 
     private IQueryable<Invoice> Filtered(InvoiceFilter filter)
     {
-        var query = _context.Set<Invoice>().AsNoTracking();
+        var documentType = filter.DocumentType;
+        var query = _context.Set<Invoice>().AsNoTracking().Where(i => i.DocumentType == documentType);
+        if (filter.CorrectsInvoiceId is { } corrected)
+        {
+            query = query.Where(i => i.CorrectsInvoiceId == corrected);
+        }
+
+        if (filter.TaxPointFrom is { } taxFrom)
+        {
+            query = query.Where(i => i.TaxPointDate >= taxFrom);
+        }
+
+        if (filter.TaxPointTo is { } taxTo)
+        {
+            query = query.Where(i => i.TaxPointDate <= taxTo);
+        }
+
         if (filter.SellerId is { } seller)
         {
             query = query.Where(i => i.SellerId == seller);

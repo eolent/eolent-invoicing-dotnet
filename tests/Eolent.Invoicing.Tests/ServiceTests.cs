@@ -23,20 +23,32 @@ public sealed class ServiceTests
     {
         public List<Invoice> Rows { get; } = [];
 
-        public Task<Invoice?> GetAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(Rows.SingleOrDefault(r => r.Id == id));
+        public Task<Invoice?> GetAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(Rows.SingleOrDefault(r => r.Id == id && !r.IsCreditNote));
 
-        public Task<IReadOnlyList<Invoice>> GetConfirmedAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
-            => Task.FromResult<IReadOnlyList<Invoice>>([.. Rows.Where(r => !r.IsDraft && ids.Contains(r.Id))]);
+        public Task<Invoice?> GetCreditNoteAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(Rows.SingleOrDefault(r => r.Id == id && r.IsCreditNote));
 
-        public Task<IReadOnlyList<Invoice>> SearchConfirmedAsync(string documentNumber, int limit, CancellationToken cancellationToken)
-            => Task.FromResult<IReadOnlyList<Invoice>>([.. Rows.Where(r => !r.IsDraft && r.DocumentNumber!.Contains(documentNumber, StringComparison.Ordinal)).Take(limit)]);
+        private IEnumerable<Invoice> Confirmed(string documentType) => Rows.Where(r => !r.IsDraft && r.DocumentType == documentType);
 
-        public Task<IReadOnlyList<Invoice>> ListConfirmedByTaxPointAsync(DateOnly firstDay, DateOnly lastDay, int limit, Guid? after, CancellationToken cancellationToken)
-            => Task.FromResult<IReadOnlyList<Invoice>>([.. Rows.Where(r => !r.IsDraft && r.TaxPointDate >= firstDay && r.TaxPointDate <= lastDay).OrderBy(static r => r.TaxPointDate).ThenBy(static r => r.Id).Take(limit)]);
+        public Task<IReadOnlyList<Invoice>> ListConfirmedCreditNotesAsync(Guid invoiceId, CancellationToken cancellationToken)
+            => Task.FromResult<IReadOnlyList<Invoice>>([.. Confirmed(DocumentTypes.CreditNote).Where(r => r.CorrectsInvoiceId == invoiceId)]);
 
-        public Task<InvoicePage> ListAsync(int limit, InvoicePosition? after, InvoiceFilter filter, CancellationToken cancellationToken) => Task.FromResult(new InvoicePage([.. Rows.Take(limit)], Rows.Count > limit));
+        public Task<IReadOnlyDictionary<Guid, string>> GetDocumentNumbersAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
+            => Task.FromResult<IReadOnlyDictionary<Guid, string>>(Rows.Where(r => ids.Contains(r.Id) && r.DocumentNumber is not null).ToDictionary(static r => r.Id, static r => r.DocumentNumber!));
 
-        public Task<int> CountAsync(InvoiceFilter filter, CancellationToken cancellationToken) => Task.FromResult(Rows.Count);
+        public Task<IReadOnlyList<Invoice>> GetConfirmedAsync(IReadOnlyCollection<Guid> ids, string documentType, CancellationToken cancellationToken)
+            => Task.FromResult<IReadOnlyList<Invoice>>([.. Confirmed(documentType).Where(r => ids.Contains(r.Id))]);
+
+        public Task<IReadOnlyList<Invoice>> SearchConfirmedAsync(string documentNumber, int limit, string documentType, CancellationToken cancellationToken)
+            => Task.FromResult<IReadOnlyList<Invoice>>([.. Confirmed(documentType).Where(r => r.DocumentNumber!.Contains(documentNumber, StringComparison.Ordinal)).Take(limit)]);
+
+        public Task<IReadOnlyList<Invoice>> ListConfirmedByTaxPointAsync(DateOnly firstDay, DateOnly lastDay, int limit, Guid? after, string documentType, CancellationToken cancellationToken)
+            => Task.FromResult<IReadOnlyList<Invoice>>([.. Confirmed(documentType).Where(r => r.TaxPointDate >= firstDay && r.TaxPointDate <= lastDay).OrderBy(static r => r.TaxPointDate).ThenBy(static r => r.Id).Take(limit)]);
+
+        private IEnumerable<Invoice> Filtered(InvoiceFilter filter) => Rows.Where(r => r.DocumentType == filter.DocumentType && (filter.CorrectsInvoiceId is null || r.CorrectsInvoiceId == filter.CorrectsInvoiceId));
+
+        public Task<InvoicePage> ListAsync(int limit, InvoicePosition? after, InvoiceFilter filter, CancellationToken cancellationToken) => Task.FromResult(new InvoicePage([.. Filtered(filter).Take(limit)], Filtered(filter).Count() > limit));
+
+        public Task<int> CountAsync(InvoiceFilter filter, CancellationToken cancellationToken) => Task.FromResult(Filtered(filter).Count());
 
         public Task<Guid?> FindByLegacyIdAsync(string legacyId, CancellationToken cancellationToken) => Task.FromResult(Rows.FirstOrDefault(r => r.LegacyId == legacyId)?.Id);
 
@@ -212,6 +224,7 @@ public sealed class ServiceTests
             Catalog = new CatalogService(CatalogStore, Unit, new Ids(), new Clock(), Companies);
             Invoicing = new InvoiceService(Invoices, SellerStore, RateStore, Companies, Sequences, Unit, new Ids(), new Clock(), Events, Catalog);
             SellerService = new SellerService(SellerStore, Companies, Unit, new Ids(), new Clock(), Events, Invoices);
+            CreditNotes = new CreditNoteService(Invoices, SellerStore, Sequences, Unit, new Ids(), new Clock(), Events);
             RateService = new TaxRateService(RateStore, Unit, new Ids(), new Clock());
             Seller = new Seller { Id = Guid.CreateVersion7(), CompanyId = SellerCompany, DefaultCurrency = "CZK", AccountingCurrency = "CZK", DefaultPaymentTermDays = 14, DefaultPrintLanguage = "cs" };
             Seller.Series.Add(new NumberSeries { Id = Guid.CreateVersion7(), SellerId = Seller.Id, Format = "{yyyy}{counter:0000}", FirstCounter = 1 });
@@ -250,6 +263,8 @@ public sealed class ServiceTests
         public SellerService SellerService { get; }
 
         public TaxRateService RateService { get; }
+
+        public CreditNoteService CreditNotes { get; }
 
         public Seller Seller { get; }
 
