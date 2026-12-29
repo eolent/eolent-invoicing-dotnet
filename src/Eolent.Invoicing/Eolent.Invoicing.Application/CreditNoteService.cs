@@ -127,6 +127,12 @@ public sealed class CreditNoteService : ICreditNoteLookup
         };
         var confirmed = await _store.ListConfirmedCreditNotesAsync(invoice.Id, cancellationToken).ConfigureAwait(false);
         var lines = request.Lines is { Count: > 0 } asked ? Build(invoice, confirmed, asked) : CreditNoteCalculator.Everything(invoice, confirmed);
+        if (lines.Count == 0)
+        {
+            // Everything was credited already: such a draft could never be confirmed.
+            throw new EolentValidationException([new ValidationItem("Invoicing.CreditNote.NothingCredited", "lines")]);
+        }
+
         WriteTotals(lines, Calculated(invoice, confirmed, lines));
         _store.Add(note);
         AddLines(note, lines, now);

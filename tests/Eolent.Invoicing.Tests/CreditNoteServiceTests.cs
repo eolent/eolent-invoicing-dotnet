@@ -207,10 +207,8 @@ public sealed class CreditNoteServiceTests
         Assert.Equal("Invoicing.CreditNote.RateExceeded", await RefusedAsync(() => f.CreditNotes.CreateAsync(invoice.Id, Request([ByRate(21m, 0.01m)]), None)));
         Assert.Equal(-132.2m, invoice.CreditedTotal);
 
-        // Nothing remains: a draft without lines has none, and is not confirmed.
-        var empty = await f.CreditNotes.CreateAsync(invoice.Id, Request(), None);
-        Assert.Empty(empty.Lines);
-        Assert.Equal("Invoicing.CreditNote.NoLines", await RefusedAsync(() => f.CreditNotes.ConfirmAsync(empty, None)));
+        // Nothing remains: a draft of the rest could never be confirmed, so it is not created.
+        Assert.Equal("Invoicing.CreditNote.NothingCredited", await RefusedAsync(() => f.CreditNotes.CreateAsync(invoice.Id, Request(), None)));
     }
 
     [Fact]
