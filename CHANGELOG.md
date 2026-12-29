@@ -6,7 +6,7 @@ Every released version of the `Eolent.Invoicing*` packages, newest first. While 
 
 ## 0.2.0-alpha.19
 
-**Upgrade from `0.2.0-alpha.18`:** this version needs the kernel and Parties `0.2.0-alpha.19` or later in the `0.2` minor. Raise the kernel (`EolentVersion` in an application made with `dotnet new eolent-saas`), `Eolent.Parties` and `Eolent.Invoicing` to `0.2.0-alpha.19` in `Directory.Packages.props`, then restore.
+**Upgrade from `0.2.0-alpha.18`:** this version needs the kernel and Parties `0.2.0-alpha.19` or later in the `0.2` minor. Raise the kernel (`EolentVersion` in an application made with `dotnet new eolent-saas`), `Eolent.Parties` and `Eolent.Invoicing` to `0.2.0-alpha.19` in `Directory.Packages.props`, then restore. Behaviour change: invoices printed in the ten held languages (`de`, `es`, `fr`, `it`, `pt-BR`, `pl`, `nl`, `sk`, `ja`, `zh-Hans`) now print in English until they are released; English and Czech invoices are unchanged.
 
 - Released with every kernel release at the kernel's version (hub ADR 0024): built on the kernel `0.2.0-alpha.19` and Parties `0.2.0-alpha.19`.
 
