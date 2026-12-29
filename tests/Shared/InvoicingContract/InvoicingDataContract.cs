@@ -511,4 +511,94 @@ public abstract class InvoicingDataContract
             Assert.Contains("Customer Ltd", info.Snapshot, StringComparison.Ordinal);
         }
     }
+
+    [Fact]
+    [Trait("requirement", "CN1")]
+    [Trait("requirement", "CN7")]
+    public async Task The_database_keeps_the_shape_of_a_credit_note_and_the_invoice_and_line_it_corrects()
+    {
+        using var host = Host(Guid.NewGuid().ToString());
+        using var tenant = AmbientTenantContext.Use(TenantA);
+        var (seller, rate) = await SetUpAsync(host);
+        var invoiceId = (await ConfirmOneAsync(host, seller, rate, new DateOnly(2026, 11, 24))).Id;
+
+        Invoice Note(Guid? corrects, Guid? line = null, string type = DocumentTypes.CreditNote) => new()
+        {
+            Id = Guid.CreateVersion7(),
+            DocumentType = type,
+            CorrectsInvoiceId = corrects,
+            SellerId = seller,
+            CustomerCompanyId = CustomerCompany,
+            Currency = "CZK",
+            IssueDate = new DateOnly(2026, 11, 25),
+            TaxPointDate = new DateOnly(2026, 11, 25),
+            DueDate = new DateOnly(2026, 11, 25),
+            Lines = { new InvoiceLine { Id = Guid.CreateVersion7(), Position = 1, Narration = "Back", Quantity = -1m, TaxRateId = rate, TaxRatePercent = 21m, LineTotal = -1m, CorrectsLineId = line, CreatedAt = DateTimeOffset.UtcNow } },
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow,
+        };
+
+        async Task RefusedAsync(Invoice document)
+        {
+            await using var scope = host.CreateAsyncScope();
+            var context = scope.ServiceProvider.GetRequiredService<Context>();
+            context.Add(document);
+            await Rejects.SaveAsync(() => context.SaveChangesAsync());
+        }
+
+        await RefusedAsync(Note(null));
+        await RefusedAsync(Note(invoiceId, type: DocumentTypes.Invoice));
+        await RefusedAsync(Note(invoiceId, type: "debitNote"));
+        await RefusedAsync(Note(Guid.CreateVersion7()));
+        await RefusedAsync(Note(invoiceId, line: Guid.CreateVersion7()));
+
+        Guid draftId;
+        await using (var scope = host.CreateAsyncScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<Context>();
+            var line = (await context.Set<InvoiceLine>().SingleAsync(l => l.InvoiceId == invoiceId)).Id;
+            var draft = Note(invoiceId, line);
+            context.Add(draft);
+            await context.SaveChangesAsync();
+            draftId = draft.Id;
+            var invoice = await context.Set<Invoice>().AsNoTracking().SingleAsync(i => i.Id == invoiceId);
+            Assert.Equal((0m, 0m), (invoice.CreditedTotal, invoice.CreditedTotalAccounting));
+        }
+
+        // A confirmed credit note has a reason and a total below zero.
+        foreach (var (reason, total) in new (string?, decimal)[] { (null, -1m), ("Returned", 0m), ("Returned", 1m) })
+        {
+            await using var scope = host.CreateAsyncScope();
+            var context = scope.ServiceProvider.GetRequiredService<Context>();
+            var draft = await context.Set<Invoice>().SingleAsync(i => i.Id == draftId);
+            (draft.Status, draft.DocumentNumber, draft.ConfirmedAt, draft.Snapshot, draft.Reason) = (InvoiceStatuses.Confirmed, "CN-1", DateTimeOffset.UtcNow, "{}", reason);
+            (draft.TotalLines, draft.GrandTotal, draft.TotalLinesAccounting, draft.GrandTotalAccounting) = (total, total, total, total);
+            await Rejects.SaveAsync(() => context.SaveChangesAsync());
+        }
+    }
+
+    [Fact]
+    [Trait("requirement", "N1")]
+    public async Task A_seller_has_one_active_series_of_each_document_type()
+    {
+        using var host = Host(Guid.NewGuid().ToString());
+        using var tenant = AmbientTenantContext.Use(TenantA);
+        var (seller, _) = await SetUpAsync(host);
+        await using (var scope = host.CreateAsyncScope())
+        {
+            var sellers = scope.ServiceProvider.GetRequiredService<SellerService>();
+            var mine = await sellers.GetRequiredAsync(seller, CancellationToken.None);
+            await sellers.AddSeriesAsync(mine, new CreateSeries("CN{counter:000}", 1, DocumentTypes.CreditNote), CancellationToken.None);
+            await sellers.AddSeriesAsync(mine, new CreateSeries("CR{counter:000}", 1, DocumentTypes.CreditNote), CancellationToken.None);
+        }
+
+        await using (var scope = host.CreateAsyncScope())
+        {
+            var mine = await scope.ServiceProvider.GetRequiredService<SellerService>().GetRequiredAsync(seller, CancellationToken.None);
+            Assert.Equal(("{yyyy}{counter:0000}", "CR{counter:000}"), (mine.ActiveInvoiceSeries!.Format, mine.ActiveCreditNoteSeries!.Format));
+            var context = scope.ServiceProvider.GetRequiredService<Context>();
+            context.Add(new NumberSeries { Id = Guid.CreateVersion7(), SellerId = seller, DocumentType = DocumentTypes.CreditNote, Format = "X{counter:00}", CreatedAt = DateTimeOffset.UtcNow });
+            await Rejects.SaveAsync(() => context.SaveChangesAsync());
+        }
+    }
 }

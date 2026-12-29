@@ -23,10 +23,11 @@ public sealed record CreateSeller(Guid? CompanyId, string? DefaultCurrency, stri
 /// <param name="IsDefault">Whether this becomes the default account; the first account is the default whatever is sent.</param>
 public sealed record CreateBankAccount(string? Name, string? Iban, string? Swift, string? AccountNumber, bool IsDefault = false);
 
-/// <summary>What a client sends to start a number series for a seller (PRD N1); it retires the series that is active.</summary>
+/// <summary>What a client sends to start a number series for a seller (PRD N1); it retires the series of the same document type that is active.</summary>
 /// <param name="Format">The format, for example <c>{yyyy}{counter:0000}</c>.</param>
 /// <param name="FirstCounter">The first counter of a sequence of the series.</param>
-public sealed record CreateSeries(string? Format, long? FirstCounter);
+/// <param name="DocumentType">What the series numbers: <c>invoice</c> (when null) or <c>creditNote</c>.</param>
+public sealed record CreateSeries(string? Format, long? FirstCounter, string? DocumentType = null);
 
 /// <summary>What a client sends to create a tax rate (PRD T1).</summary>
 /// <param name="Name">The name.</param>
@@ -112,6 +113,7 @@ public sealed class CreateSeriesValidator : AbstractValidator<CreateSeries>
     {
         RuleFor(static s => s.Format).Must(static f => NumberFormat.IsValid(f)).WithMessage("the format has one {counter:N} and may have {yyyy}");
         RuleFor(static s => s.FirstCounter).NotNull().GreaterThanOrEqualTo(1);
+        RuleFor(static s => s.DocumentType).Must(static t => t is null or DocumentTypes.Invoice or DocumentTypes.CreditNote).WithMessage("not a document type");
     }
 }
 

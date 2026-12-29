@@ -274,7 +274,7 @@ public static class InvoicingEndpoints
             .Produces<SellerResponse>(StatusCodes.Status200OK);
         endpoints.MapPost("/api/v1/sellers/{sellerId}/series", (Func<string, HttpContext, SellerService, Task<IResult>>)AddSeriesAsync)
             .RequirePermission("Invoicing.Sellers.Manage")
-            .EolentOperation(Module, "invoicingSellerSeriesCreate", Tenancy.TenantScoped, "Seller", "Start a number series for a seller's invoices and retire the active one. Answers with the seller.")
+            .EolentOperation(Module, "invoicingSellerSeriesCreate", Tenancy.TenantScoped, "Seller", "Start a number series for a seller's invoices or credit notes (documentType) and retire the active one of that type. Answers with the seller.")
             .Idempotent()
             .Accepts<CreateSeries>("application/json")
             .RequiresIfMatch()

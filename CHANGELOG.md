@@ -4,7 +4,13 @@ Every released version of the `Eolent.Invoicing*` packages, newest first. While 
 
 ## Unreleased
 
+**Upgrade for credit notes:** add an EF migration in your application. `invoicing_invoice` gets `Reason` (1000 characters, nullable), `CreditedTotal` and `CreditedTotalAccounting` (`numeric(14,2)`, default 0), a foreign key from `CorrectsInvoiceId` with its index, and two check constraints (the document type with the corrected invoice; a confirmed credit note has a reason and a total below zero). `invoicing_invoice_line` gets `CorrectsLineId` (nullable), a unique key over `TenantId` and `Id` and the foreign key of the corrected line. Existing invoices keep the document type `invoice`, which the column has held since its start: no data has to be filled.
+
 **Upgrade:** add an EF migration in your application: the invoice gets a nullable column `AccountingCurrency` (three characters) on `invoicing_invoice`. No data has to be filled: a confirmed invoice without it shows the seller's accounting currency, and keeps the old one when the seller's changes: the first such change after the upgrade writes the old currency to all of the seller's confirmed invoices without one, in one transaction, so do it at a quiet hour when there are very many. For a seller whose accounting currency was changed before the upgrade, the old one is not known any more and those invoices keep showing the current one. A **draft** in a foreign currency that was created before the upgrade has none either, so it cannot be confirmed until its `conversionRate` is sent again (`PATCH`, the same value is enough). Code that constructs `SellerService` or `CatalogService` itself, or implements `IInvoiceStore`, follows the new constructor arguments and the new member `ListConfirmedWithoutAccountingCurrencyAsync`.
+
+### Added
+
+- **A credit note series** (PRD N1): a seller has one active number series per document type. `POST /api/v1/sellers/{sellerId}/series` takes `documentType` (`invoice`, the default, or `creditNote`) and retires only the active series of that type. No format is used twice by a seller, whatever the types.
 
 ### Changed
 

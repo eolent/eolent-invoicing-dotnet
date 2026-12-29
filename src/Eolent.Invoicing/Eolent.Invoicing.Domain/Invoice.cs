@@ -9,7 +9,7 @@ using Eolent.Kernel.Tenants;
 namespace Eolent.Invoicing.Domain;
 
 /// <summary>
-/// A sales invoice (PRD I1 to I11). A draft can be changed; confirming it takes the document number, writes the totals, the VAT rows and the snapshot of the parties, and freezes it. Tenant-scoped, versioned, and numbered by the
+/// A sales invoice (PRD I1 to I11) or, with <see cref="DocumentType"/> <c>creditNote</c>, the credit note that corrects one (CN1 to CN12, ADR 0042): one stored document, whose amounts on a credit note are negative differences. A draft can be changed; confirming it takes the document number, writes the totals, the VAT rows and the snapshot of the parties, and freezes it. Tenant-scoped, versioned, and numbered by the
 /// platform's sequence service inside the transaction that saves it.
 /// </summary>
 public sealed class Invoice : ITenantScoped, IVersioned, IRequiresNumber
@@ -26,8 +26,21 @@ public sealed class Invoice : ITenantScoped, IVersioned, IRequiresNumber
     /// <summary>See <see cref="DocumentTypes"/>.</summary>
     public string DocumentType { get; set; } = DocumentTypes.Invoice;
 
-    /// <summary>The invoice a credit note corrects. Always null in v1.</summary>
+    /// <summary>The invoice a credit note corrects; not null exactly for a credit note (PRD CN1).</summary>
     public Guid? CorrectsInvoiceId { get; set; }
+
+    /// <summary>Why a credit note was issued; required to confirm it (PRD CN7). It may name a person, so the audit log holds no value of it.</summary>
+    [AuditIgnore]
+    public string? Reason { get; set; }
+
+    /// <summary>Of an invoice: the sum of the grand totals of its confirmed credit notes, zero or negative (PRD CN9).</summary>
+    public decimal CreditedTotal { get; set; }
+
+    /// <summary>The same in the accounting currency.</summary>
+    public decimal CreditedTotalAccounting { get; set; }
+
+    /// <summary>Of a credit note: the number of the invoice it corrects. Not stored; the use cases fill it where it is shown.</summary>
+    public string? CorrectedDocumentNumber { get; set; }
 
     /// <summary>The seller.</summary>
     public Guid SellerId { get; set; }
@@ -147,6 +160,9 @@ public sealed class Invoice : ITenantScoped, IVersioned, IRequiresNumber
     /// <summary>Whether the invoice can still be changed.</summary>
     public bool IsDraft => Status == InvoiceStatuses.Draft;
 
+    /// <summary>Whether this document is a credit note.</summary>
+    public bool IsCreditNote => DocumentType == DocumentTypes.CreditNote;
+
     /// <summary>Computes the totals of the lines as they are now (PRD I3, I7).</summary>
     public InvoiceTotals Calculate() => InvoiceCalculator.Calculate(Lines.Select(static l => (l.LineTotal, l.TaxRatePercent)), ConversionRate);
 
@@ -183,6 +199,9 @@ public sealed class InvoiceLine : ITenantScoped
 
     /// <summary>The place of the line, from 1; unique per invoice.</summary>
     public int Position { get; set; }
+
+    /// <summary>On a credit note, the line of the corrected invoice this line credits; null on an invoice and on a line credited by rate (PRD CN3).</summary>
+    public Guid? CorrectsLineId { get; set; }
 
     /// <summary>The product, or null.</summary>
     public Guid? ProductId { get; set; }

@@ -41,6 +41,7 @@ public sealed class InvoicingModel : IModuleModel
             seller.Property(static s => s.LegacyId).HasMaxLength(100);
             seller.Ignore(static s => s.IsActive);
             seller.Ignore(static s => s.ActiveInvoiceSeries);
+            seller.Ignore(static s => s.ActiveCreditNoteSeries);
             seller.HasAlternateKey(static s => new { s.TenantId, s.Id });
             seller.HasIndex(static s => new { s.TenantId, s.CompanyId }).IsUnique();
             seller.HasIndex(static s => new { s.TenantId, s.LegacyId }).IsUnique();
@@ -203,6 +204,11 @@ public sealed class InvoicingModel : IModuleModel
             invoice.Property(static i => i.SnapshotSource).HasMaxLength(20);
             invoice.Property(static i => i.LegacyId).HasMaxLength(100);
             invoice.Ignore(static i => i.IsDraft);
+            invoice.Ignore(static i => i.IsCreditNote);
+            invoice.Ignore(static i => i.CorrectedDocumentNumber);
+            invoice.Property(static i => i.Reason).HasMaxLength(1000);
+            invoice.Property(static i => i.CreditedTotal).HasPrecision(14, 2).HasDefaultValue(0m);
+            invoice.Property(static i => i.CreditedTotalAccounting).HasPrecision(14, 2).HasDefaultValue(0m);
             invoice.Ignore(static i => i.NumberSequenceKey);
             invoice.HasAlternateKey(static i => new { i.TenantId, i.Id });
             invoice.HasOne<Seller>().WithMany().HasForeignKey(static i => new { i.TenantId, i.SellerId }).HasPrincipalKey(static s => new { s.TenantId, s.Id }).OnDelete(DeleteBehavior.NoAction);
@@ -211,6 +217,8 @@ public sealed class InvoicingModel : IModuleModel
             invoice.HasOne<SellerBankAccount>().WithMany().HasForeignKey(static i => new { i.TenantId, i.SellerId, i.BankAccountId }).HasPrincipalKey(static a => new { a.TenantId, a.SellerId, a.Id }).OnDelete(DeleteBehavior.NoAction);
             invoice.HasMany(static i => i.Lines).WithOne().HasForeignKey(static l => new { l.TenantId, l.InvoiceId }).HasPrincipalKey(static i => new { i.TenantId, i.Id }).OnDelete(DeleteBehavior.Cascade);
             invoice.HasMany(static i => i.VatRows).WithOne().HasForeignKey(static r => new { r.TenantId, r.InvoiceId }).HasPrincipalKey(static i => new { i.TenantId, i.Id }).OnDelete(DeleteBehavior.Cascade);
+            invoice.HasOne<Invoice>().WithMany().HasForeignKey(static i => new { i.TenantId, i.CorrectsInvoiceId }).HasPrincipalKey(static i => new { i.TenantId, i.Id }).OnDelete(DeleteBehavior.NoAction);
+            invoice.HasIndex(static i => new { i.TenantId, i.CorrectsInvoiceId });
             invoice.HasIndex(static i => new { i.TenantId, i.SellerId, i.DocumentNumber }).IsUnique();
             invoice.HasIndex(static i => new { i.TenantId, i.SellerId, i.IssueDate });
             invoice.HasIndex(static i => new { i.TenantId, i.CustomerCompanyId });
@@ -220,6 +228,12 @@ public sealed class InvoicingModel : IModuleModel
             invoice.ToTable(static t =>
             {
                 t.HasCheckConstraint("ck_invoicing_invoice_rate", "\"ConversionRate\" > 0");
+                t.HasCheckConstraint(
+                    "ck_invoicing_invoice_document_type",
+                    "(\"DocumentType\" = 'invoice' AND \"CorrectsInvoiceId\" IS NULL) OR (\"DocumentType\" = 'creditNote' AND \"CorrectsInvoiceId\" IS NOT NULL)");
+                t.HasCheckConstraint(
+                    "ck_invoicing_invoice_credit_note",
+                    "\"DocumentType\" <> 'creditNote' OR \"Status\" <> 'confirmed' OR (\"Reason\" IS NOT NULL AND \"GrandTotal\" < 0)");
                 t.HasCheckConstraint(
                     "ck_invoicing_invoice_status",
                     "(\"Status\" = 'draft' AND \"DocumentNumber\" IS NULL AND \"ConfirmedAt\" IS NULL AND \"GrandTotal\" IS NULL AND \"Snapshot\" IS NULL) OR "
@@ -240,6 +254,8 @@ public sealed class InvoicingModel : IModuleModel
             line.HasOne<Product>().WithMany().HasForeignKey(static l => new { l.TenantId, l.ProductId }).HasPrincipalKey(static p => new { p.TenantId, p.Id }).OnDelete(DeleteBehavior.NoAction);
             line.HasOne<TaxRate>().WithMany().HasForeignKey(static l => new { l.TenantId, l.TaxRateId }).HasPrincipalKey(static r => new { r.TenantId, r.Id }).OnDelete(DeleteBehavior.NoAction);
             line.HasIndex(static l => new { l.TenantId, l.InvoiceId, l.Position }).IsUnique();
+            line.HasAlternateKey(static l => new { l.TenantId, l.Id });
+            line.HasOne<InvoiceLine>().WithMany().HasForeignKey(static l => new { l.TenantId, l.CorrectsLineId }).HasPrincipalKey(static l => new { l.TenantId, l.Id }).OnDelete(DeleteBehavior.NoAction);
         });
 
         modelBuilder.Entity<InvoiceVatRow>(row =>
