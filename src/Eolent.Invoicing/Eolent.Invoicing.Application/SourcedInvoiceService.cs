@@ -7,8 +7,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Eolent.Invoicing.Contracts;
 using Eolent.Invoicing.Domain;
-using Eolent.Kernel.Outbox;
 using Eolent.Kernel.Errors;
+using Eolent.Kernel.Outbox;
 
 namespace Eolent.Invoicing.Application;
 
