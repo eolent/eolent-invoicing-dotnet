@@ -105,6 +105,36 @@ public abstract class InvoicingDataContract
     }
 
     [Fact]
+    [Trait("requirement", "I1")]
+    public async Task A_change_of_the_accounting_currency_stamps_the_older_confirmed_invoices_with_the_old_one()
+    {
+        using var host = Host(Guid.NewGuid().ToString());
+        using var tenant = AmbientTenantContext.Use(TenantA);
+        var (seller, rate) = await SetUpAsync(host);
+        var id = (await ConfirmOneAsync(host, seller, rate, new DateOnly(2026, 11, 24))).Id;
+        await using (var scope = host.CreateAsyncScope())
+        {
+            // A row from before the column existed.
+            await scope.ServiceProvider.GetRequiredService<EolentDbContext>().Set<Invoice>().Where(i => i.Id == id)
+                .ExecuteUpdateAsync(static s => s.SetProperty(static i => i.AccountingCurrency, static _ => null));
+        }
+
+        await using (var scope = host.CreateAsyncScope())
+        {
+            var sellers = scope.ServiceProvider.GetRequiredService<SellerService>();
+            var patch = Patch.Read(System.Text.Json.JsonDocument.Parse("""{ "accountingCurrency": "EUR" }""").RootElement, ["accountingCurrency"]);
+            await sellers.UpdateAsync(await sellers.GetRequiredAsync(seller, CancellationToken.None), patch, CancellationToken.None);
+        }
+
+        await using (var scope = host.CreateAsyncScope())
+        {
+            var service = scope.ServiceProvider.GetRequiredService<InvoiceService>();
+            Assert.Equal("CZK", (await service.GetRequiredAsync(id, CancellationToken.None)).AccountingCurrency);
+            Assert.Equal("CZK", (await service.GetAsync(id, CancellationToken.None))!.AccountingCurrency);
+        }
+    }
+
+    [Fact]
     [Trait("requirement", "I12c")]
     public async Task Of_many_requests_for_one_print_link_at_once_exactly_one_consumes_it_and_none_needs_a_tenant()
     {

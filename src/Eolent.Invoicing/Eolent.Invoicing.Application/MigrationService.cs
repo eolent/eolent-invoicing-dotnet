@@ -108,6 +108,7 @@ public sealed class MigrationService : IInvoicingMigration
             PrintLanguage = invoice.PrintLanguage,
             IsReverseCharge = invoice.IsReverseCharge,
             ConversionRate = invoice.ConversionRate,
+            AccountingCurrency = seller.AccountingCurrency,
             Status = InvoiceStatuses.Confirmed,
             DocumentNumber = invoice.DocumentNumber,
             ConfirmedAt = now,

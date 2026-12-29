@@ -7,6 +7,7 @@ using Eolent.Invoicing.Domain;
 using Eolent.Kernel.Errors;
 using Eolent.Kernel.Identifiers;
 using Eolent.Kernel.Persistence;
+using Eolent.Parties.Contracts;
 
 namespace Eolent.Invoicing.Tests;
 
@@ -37,7 +38,9 @@ public sealed class CatalogTests
     private static (CatalogService Service, MemoryCatalog Store) Create()
     {
         var store = new MemoryCatalog();
-        return (new CatalogService(store, new Commit(), new Ids(), new Clock()), store);
+        var companies = new ServiceTests.Companies();
+        companies.Rows[Customer] = new CompanyInfo(Customer, "Customer Ltd", "legalEntity", null, null, "CZ", null, null, "active", false, null, []);
+        return (new CatalogService(store, new Commit(), new Ids(), new Clock(), companies), store);
     }
 
     private static Patch PatchOf(string json) => Patch.Read(JsonDocument.Parse(json).RootElement, ["name", "sku", "unitId", "customerGroupId", "validFrom", "validTo", "unitPrice", "currency"], null, ["unitPrice"]);

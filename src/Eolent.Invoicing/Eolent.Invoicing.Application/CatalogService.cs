@@ -6,6 +6,7 @@ using Eolent.Invoicing.Domain;
 using Eolent.Kernel.Errors;
 using Eolent.Kernel.Identifiers;
 using Eolent.Kernel.Persistence;
+using Eolent.Parties.Contracts;
 
 namespace Eolent.Invoicing.Application;
 
@@ -15,14 +16,17 @@ public sealed class CatalogService
     private readonly ICatalogStore _store;
     private readonly IUnitOfWork _unit;
     private readonly IIdGenerator _ids;
+    private readonly ICompanyLookup _companies;
     private readonly TimeProvider _time;
 
     /// <summary>Creates the service.</summary>
-    public CatalogService(ICatalogStore store, IUnitOfWork unit, IIdGenerator ids, TimeProvider time)
+    public CatalogService(ICatalogStore store, IUnitOfWork unit, IIdGenerator ids, TimeProvider time, ICompanyLookup companies)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(unit);
         ArgumentNullException.ThrowIfNull(ids);
+        ArgumentNullException.ThrowIfNull(companies);
+        _companies = companies;
         ArgumentNullException.ThrowIfNull(time);
         _store = store;
         _unit = unit;
@@ -224,9 +228,15 @@ public sealed class CatalogService
     /// <summary>The invoicing settings of a customer, or null when it has none yet.</summary>
     public Task<CustomerSetting?> GetSettingsAsync(Guid customerCompanyId, CancellationToken cancellationToken) => _store.GetSettingsAsync(customerCompanyId, cancellationToken);
 
-    /// <summary>Sets the group and the invoicing e-mail of a customer (PRD C1); a customer that has none gets them, one that has them is changed. The group must be active.</summary>
+    /// <summary>Sets the group and the invoicing e-mail of a customer (PRD C1); a customer that has none gets them, one that has them is changed. The company exists and is not erased; the group must be active.</summary>
     public async Task<CustomerSetting> SetSettingsAsync(Guid customerCompanyId, Guid? groupId, string? email, CancellationToken cancellationToken)
     {
+        var company = await _companies.GetAsync(customerCompanyId, cancellationToken).ConfigureAwait(false) ?? throw EolentException.NotFound();
+        if (company.IsErased)
+        {
+            throw new EolentValidationException([new ValidationItem("Invoicing.Invoice.CustomerNotActive", "customerCompanyId")]);
+        }
+
         var address = string.IsNullOrWhiteSpace(email) ? null : email.Trim();
         if (address is not null && (address.Length > 320 || !address.Contains('@', StringComparison.Ordinal)))
         {

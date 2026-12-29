@@ -4,6 +4,7 @@ using Eolent.Invoicing.Contracts;
 using Eolent.Invoicing.Infrastructure;
 using Eolent.Kernel.Data;
 using Eolent.Kernel.Modules;
+using Eolent.Kernel.Outbox;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -34,6 +35,7 @@ public sealed class InvoicingModule : EolentModule
         services.TryAddScoped<TaxRateService>();
         services.TryAddScoped<ICatalogStore, EfCatalogStore>();
         services.TryAddScoped<CatalogService>();
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<IEventSubscriber, ErasedCompanySubscriber>());
         services.TryAddScoped<IInvoicingMigrationGuard, CallerMigrationGuard>();
         services.TryAddScoped<MigrationService>();
 
