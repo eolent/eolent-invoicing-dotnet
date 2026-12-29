@@ -32,7 +32,7 @@ public sealed record LegacyVatRow(decimal RatePercent, decimal Base, decimal Vat
 /// <param name="TaxPointDate">The tax point date.</param>
 /// <param name="DueDate">The due date.</param>
 /// <param name="PaymentTermDays">The payment term.</param>
-/// <param name="ConversionRate">The rate to the accounting currency.</param>
+/// <param name="ConversionRate">The rate to the accounting currency the seller has when the invoice is loaded, which the invoice keeps. Invoices with rates to another one are loaded while the seller has that one.</param>
 /// <param name="IsReverseCharge">Whether the customer accounted for the VAT.</param>
 /// <param name="PrintLanguage">The print language.</param>
 /// <param name="TotalLines">The stored total of the lines.</param>
