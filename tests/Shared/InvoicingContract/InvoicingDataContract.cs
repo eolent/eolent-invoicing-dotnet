@@ -614,6 +614,16 @@ public abstract class InvoicingDataContract
             Assert.Equal((0m, 0m), (invoice.CreditedTotal, invoice.CreditedTotalAccounting));
         }
 
+        // What the credit notes took from an invoice is never above zero.
+        foreach (var (total, accounting) in new[] { (1m, 0m), (0m, 1m) })
+        {
+            await using var scope = host.CreateAsyncScope();
+            var context = scope.ServiceProvider.GetRequiredService<Context>();
+            var invoice = await context.Set<Invoice>().SingleAsync(i => i.Id == invoiceId);
+            (invoice.CreditedTotal, invoice.CreditedTotalAccounting) = (total, accounting);
+            await Rejects.SaveAsync(() => context.SaveChangesAsync());
+        }
+
         // A confirmed credit note has a reason and a total below zero.
         foreach (var (reason, total) in new (string?, decimal)[] { (null, -1m), ("Returned", 0m), ("Returned", 1m) })
         {

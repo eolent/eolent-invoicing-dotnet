@@ -228,6 +228,7 @@ public sealed class InvoicingModel : IModuleModel
             invoice.ToTable(static t =>
             {
                 t.HasCheckConstraint("ck_invoicing_invoice_rate", "\"ConversionRate\" > 0");
+                t.HasCheckConstraint("ck_invoicing_invoice_credited_total", "\"CreditedTotal\" <= 0 AND \"CreditedTotalAccounting\" <= 0");
                 t.HasCheckConstraint(
                     "ck_invoicing_invoice_document_type",
                     "(\"DocumentType\" = 'invoice' AND \"CorrectsInvoiceId\" IS NULL) OR (\"DocumentType\" = 'creditNote' AND \"CorrectsInvoiceId\" IS NOT NULL)");

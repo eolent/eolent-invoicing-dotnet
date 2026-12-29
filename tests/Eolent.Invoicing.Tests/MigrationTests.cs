@@ -258,6 +258,7 @@ public sealed class MigrationTests
         {
             (Note(f, reason: " "), "Eolent.Validation.Invalid"),
             (Note(f, amount: -1m), "Eolent.Validation.Invalid"),
+            (Note(f) with { GrandTotalAccounting = 1m }, "Eolent.Validation.Invalid"),
             (Note(f, number: "20260001"), "Invoicing.Legacy.NumberExists"),
             (Note(f, id: "erp:1"), "Invoicing.Legacy.IdUsed"),
             (Note(f) with { Lines = [new LegacyLine(1, "x", -1m, -1m, Guid.NewGuid(), 21m)] }, "Invoicing.Legacy.TaxRateNotLoaded"),
