@@ -605,7 +605,11 @@ public sealed class InvoiceService : IInvoiceLookup
                 i.TotalLinesAccounting ?? 0m,
                 i.GrandTotalAccounting ?? 0m,
                 [.. i.VatRows.OrderBy(static r => r.RatePercent).Select(static r => new InvoiceVatInfo(r.RatePercent, r.Base, r.Vat, r.Total, r.BaseAccounting, r.VatAccounting, r.TotalAccounting))],
-                i.Snapshot ?? string.Empty, i.PaymentMethod, i.PaidAtConfirmation)),
+                i.Snapshot ?? string.Empty, i.PaymentMethod, i.PaidAtConfirmation)
+            {
+                CreditedTotal = i.CreditedTotal,
+                CreditedTotalAccounting = i.CreditedTotalAccounting,
+            }),
         ];
     }
 

@@ -434,4 +434,51 @@ public sealed class CreditNoteServiceTests
             Assert.Equal((-invoice.GrandTotal, -invoice.GrandTotalAccounting), (invoice.CreditedTotal, invoice.CreditedTotalAccounting));
         }
     }
+
+    [Fact]
+    [Trait("requirement", "CN9")]
+    [Trait("requirement", "K1")]
+    public async Task The_invoice_lookup_says_what_was_credited_against_an_invoice()
+    {
+        var f = await ShopAsync();
+        var invoice = await SoldAsync(f, "EUR", 25m);
+        var before = (await f.Invoicing.GetAsync(invoice.Id, None))!;
+        Assert.Equal((0m, 0m), (before.CreditedTotal, before.CreditedTotalAccounting));
+        var draft = await f.CreditNotes.CreateAsync(invoice.Id, Request([ByRate(21m, 10m)]), None);
+        Assert.Equal(0m, (await f.Invoicing.GetAsync(invoice.Id, None))!.CreditedTotal);
+        await f.CreditNotes.ConfirmAsync(draft, None);
+        var after = (await f.Invoicing.GetAsync(invoice.Id, None))!;
+        Assert.Equal((-12.1m, -302.5m, before.GrandTotal), (after.CreditedTotal, after.CreditedTotalAccounting, after.GrandTotal));
+    }
+
+    [Fact]
+    [Trait("requirement", "K5")]
+    [Trait("requirement", "CN8")]
+    public async Task The_credit_note_lookup_returns_confirmed_credit_notes_with_their_signed_figures()
+    {
+        var f = await ShopAsync();
+        var lookup = f.CreditNotes;
+        var invoice = await SoldAsync(f, "EUR", 25m);
+        var note = await CreditAsync(f, invoice, ByRate(21m, 10m));
+        var draft = await f.CreditNotes.CreateAsync(invoice.Id, Request(), None);
+
+        var found = (await lookup.GetAsync(note.Id, None))!;
+        Assert.Equal((note.Id, "CN2026001", invoice.Id, invoice.DocumentNumber, "Goods returned", invoice.SellerId, invoice.CustomerCompanyId), (found.Id, found.DocumentNumber, found.CorrectedInvoiceId, found.CorrectedDocumentNumber, found.Reason, found.SellerId, found.CustomerCompanyId));
+        Assert.Equal(("EUR", "CZK", 25m, note.IssueDate, note.TaxPointDate, false), (found.Currency, found.AccountingCurrency, found.ConversionRate, found.IssueDate, found.TaxPointDate, found.IsReverseCharge));
+        Assert.Equal((-10m, -12.1m, -250m, -302.5m), (found.TotalLines, found.GrandTotal, found.TotalLinesAccounting, found.GrandTotalAccounting));
+        Assert.Equal(new InvoiceVatInfo(21m, -10m, -2.1m, -12.1m, -250m, -52.5m, -302.5m), Assert.Single(found.VatRows));
+        Assert.Equal(note.Snapshot, found.Snapshot);
+
+        Assert.Null(await lookup.GetAsync(draft.Id, None));
+        Assert.Null(await lookup.GetAsync(invoice.Id, None));
+        Assert.Equal([note.Id], (await lookup.GetManyAsync([note.Id, draft.Id, invoice.Id], None)).Select(static n => n.Id));
+        Assert.Equal([note.Id], (await lookup.SearchAsync("CN2026", 10, None)).Select(static n => n.Id));
+        Assert.Empty(await lookup.SearchAsync(invoice.DocumentNumber!, 10, None));
+        Assert.Equal([note.Id], (await lookup.ListByTaxPointAsync(Day, Day, 10, null, None)).Select(static n => n.Id));
+        Assert.Equal([note.Id], (await lookup.ListByInvoiceAsync(invoice.Id, None)).Select(static n => n.Id));
+        Assert.Empty(await lookup.ListByInvoiceAsync(note.Id, None));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => lookup.SearchAsync("x", 201, None));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => lookup.ListByTaxPointAsync(Day, Day.AddDays(-1), 10, null, None));
+    }
 }
+

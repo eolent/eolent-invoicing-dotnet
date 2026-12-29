@@ -29,7 +29,7 @@ public sealed record PrintLinkResponse(string Url, DateTimeOffset ExpiresAt);
 
 /// <summary>
 /// An invoice as the API shows it: <c>id</c>, <c>createdAt</c> and <c>updatedAt</c> are on every persisted resource (spec/api-conventions.md section 4); <c>version</c> is the concurrency token, also sent as the <c>ETag</c>.
-/// The totals and the VAT rows are null and empty for a draft; the legacy identifier is never shown (PRD G1).
+/// The totals and the VAT rows are null and empty for a draft; the legacy identifier is never shown (PRD G1). <c>creditedTotal</c> is what confirmed credit notes took off (zero or negative, PRD CN9), null for a draft.
 /// </summary>
 public sealed record InvoiceResponse(
     Guid Id,
@@ -62,7 +62,9 @@ public sealed record InvoiceResponse(
     string? PaymentState,
     decimal? PaidAmount,
     long? PaymentStateVersion,
-    DateTimeOffset? PaymentStateAsOf);
+    DateTimeOffset? PaymentStateAsOf,
+    decimal? CreditedTotal,
+    decimal? CreditedTotalAccounting);
 
 /// <summary>The envelope of a list of invoices (spec/api-conventions.md section 5); the items carry no lines.</summary>
 public sealed record InvoiceListResponse(IReadOnlyList<InvoiceResponse> Items, string? NextCursor, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? TotalCount = null);
@@ -350,7 +352,8 @@ public static class InvoicingEndpoints
         i.TotalLines, i.GrandTotal, i.TotalLinesAccounting, i.GrandTotalAccounting,
         withLines ? [.. i.Lines.OrderBy(static l => l.Position).Select(static l => new InvoiceLineResponse(l.Id, l.Position, l.ProductId, l.Narration, l.Quantity, l.UnitPrice, l.TaxRateId, l.TaxRatePercent, l.LineTotal))] : [],
         withLines ? [.. i.VatRows.OrderBy(static r => r.RatePercent).Select(Show)] : [],
-        i.Version, i.CreatedAt, i.UpdatedAt, i.ConfirmedAt, i.PaymentMethod, i.PaidAtConfirmation, i.PaymentState, i.PaidAmount, i.PaymentStateVersion, i.PaymentStateAsOf);
+        i.Version, i.CreatedAt, i.UpdatedAt, i.ConfirmedAt, i.PaymentMethod, i.PaidAtConfirmation, i.PaymentState, i.PaidAmount, i.PaymentStateVersion, i.PaymentStateAsOf,
+        i.IsDraft ? null : i.CreditedTotal, i.IsDraft ? null : i.CreditedTotalAccounting);
 
     private static SellerResponse Show(Seller s) => new(
         s.Id, s.CompanyId, s.DefaultCurrency, s.AccountingCurrency, s.DefaultPaymentTermDays, s.DefaultPrintLanguage, s.Status,

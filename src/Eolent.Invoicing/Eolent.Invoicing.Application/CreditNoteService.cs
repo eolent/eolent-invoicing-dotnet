@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Eolent.Invoicing.Contracts;
 using Eolent.Invoicing.Domain;
 using Eolent.Kernel.Errors;
 using Eolent.Kernel.Identifiers;
@@ -40,7 +41,7 @@ public sealed record CreditNoteConfirmedData(Guid CreditNoteId, Guid CorrectedIn
 /// The use cases of credit notes (PRD CN1 to CN11). A credit note repeats its invoice: it reads no company, price, tax rate or conversion rate of today, so that it can always be issued and always cancels exactly what was
 /// charged (CN2, CN4). It never publishes an event of an invoice (K5).
 /// </summary>
-public sealed class CreditNoteService
+public sealed class CreditNoteService : ICreditNoteLookup
 {
     /// <summary>The event type of a new draft.</summary>
     public const string Created = "invoicing.credit-note.created";
@@ -315,6 +316,75 @@ public sealed class CreditNoteService
     {
         ArgumentNullException.ThrowIfNull(filter);
         return _store.CountAsync(filter with { DocumentType = DocumentTypes.CreditNote }, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<CreditNoteInfo?> GetAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var found = await GetManyAsync([id], cancellationToken).ConfigureAwait(false);
+        return found.Count == 0 ? null : found[0];
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<CreditNoteInfo>> GetManyAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(ids.Count, ICreditNoteLookup.MaxItems);
+        return await InfosAsync(await _store.GetConfirmedAsync(ids, DocumentTypes.CreditNote, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<CreditNoteInfo>> SearchAsync(string documentNumber, int limit, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(documentNumber);
+        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(limit, ICreditNoteLookup.MaxItems);
+        return await InfosAsync(await _store.SearchConfirmedAsync(documentNumber, limit, DocumentTypes.CreditNote, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<CreditNoteInfo>> ListByTaxPointAsync(DateOnly firstDay, DateOnly lastDay, int limit, Guid? after, CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(limit, ICreditNoteLookup.MaxItems);
+        if (lastDay < firstDay)
+        {
+            throw new ArgumentOutOfRangeException(nameof(lastDay), "The range ends before it starts.");
+        }
+
+        return await InfosAsync(await _store.ListConfirmedByTaxPointAsync(firstDay, lastDay, limit, after, DocumentTypes.CreditNote, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<CreditNoteInfo>> ListByInvoiceAsync(Guid invoiceId, CancellationToken cancellationToken)
+        => await InfosAsync(await _store.ListConfirmedCreditNotesAsync(invoiceId, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
+
+    private async Task<IReadOnlyList<CreditNoteInfo>> InfosAsync(IReadOnlyList<Invoice> notes, CancellationToken cancellationToken)
+    {
+        await NameCorrectedAsync(notes, cancellationToken).ConfigureAwait(false);
+        return
+        [
+            .. notes.Select(static n => new CreditNoteInfo(
+                n.Id,
+                n.DocumentNumber!,
+                n.SellerId,
+                n.CustomerCompanyId,
+                n.Currency,
+                n.AccountingCurrency!,
+                n.IssueDate,
+                n.TaxPointDate,
+                n.IsReverseCharge,
+                n.ConversionRate,
+                n.TotalLines ?? 0m,
+                n.GrandTotal ?? 0m,
+                n.TotalLinesAccounting ?? 0m,
+                n.GrandTotalAccounting ?? 0m,
+                [.. n.VatRows.OrderBy(static r => r.RatePercent).Select(static r => new InvoiceVatInfo(r.RatePercent, r.Base, r.Vat, r.Total, r.BaseAccounting, r.VatAccounting, r.TotalAccounting))],
+                n.Snapshot ?? string.Empty,
+                n.CorrectsInvoiceId!.Value,
+                n.CorrectedDocumentNumber ?? string.Empty,
+                n.Reason ?? string.Empty)),
+        ];
     }
 
     // The number of the corrected invoice is shown with a credit note and stored only on the invoice.

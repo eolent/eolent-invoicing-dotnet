@@ -755,6 +755,17 @@ public abstract class InvoicingDataContract
         Assert.Equal(invoiceEvents, await context.Outbox.CountAsync(r => r.Type.StartsWith("invoicing.invoice.")));
         var stored = await read.ServiceProvider.GetRequiredService<CreditNoteService>().GetRequiredAsync(id, CancellationToken.None);
         Assert.Equal((-10m, -12.1m, 1), (Assert.Single(stored.Lines).LineTotal, stored.GrandTotal, stored.VatRows.Count));
+
+        var lookup = read.ServiceProvider.GetRequiredService<ICreditNoteLookup>();
+        var found = (await lookup.GetAsync(id, CancellationToken.None))!;
+        Assert.Equal((invoice, "20260001", -12.1m, 1), (found.CorrectedInvoiceId, found.CorrectedDocumentNumber, found.GrandTotal, found.VatRows.Count));
+        Assert.Equal([id], (await lookup.SearchAsync("CN0", 10, CancellationToken.None)).Select(static n => n.Id));
+        Assert.Equal([id], (await lookup.ListByTaxPointAsync(found.TaxPointDate, found.TaxPointDate, 10, null, CancellationToken.None)).Select(static n => n.Id));
+        Assert.Empty(await lookup.ListByTaxPointAsync(found.TaxPointDate, found.TaxPointDate, 10, id, CancellationToken.None));
+        Assert.Equal([id], (await lookup.ListByInvoiceAsync(invoice, CancellationToken.None)).Select(static n => n.Id));
+        Assert.Equal(-12.1m, (await read.ServiceProvider.GetRequiredService<IInvoiceLookup>().GetAsync(invoice, CancellationToken.None))!.CreditedTotal);
+        var list = await read.ServiceProvider.GetRequiredService<CreditNoteService>().ListAsync(10, null, new InvoiceFilter(null, null, null, null, null, "CN") { CorrectsInvoiceId = invoice, TaxPointFrom = found.TaxPointDate, TaxPointTo = found.TaxPointDate }, CancellationToken.None);
+        Assert.Equal("20260001", Assert.Single(list.Items).CorrectedDocumentNumber);
     }
 }
 

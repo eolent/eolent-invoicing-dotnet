@@ -44,6 +44,7 @@ public sealed class InvoicingModule : EolentModule
         services.TryAddScoped<IInvoiceLookup>(static provider => provider.GetRequiredService<InvoiceService>());
         services.TryAddSingleton(new PaymentStateGrant(AcceptsPaymentState));
         services.TryAddScoped<IInvoicePaymentState, InvoicePaymentStateWriter>();
+        services.TryAddScoped<ICreditNoteLookup>(static provider => provider.GetRequiredService<CreditNoteService>());
         services.TryAddScoped<ISellerLookup>(static provider => provider.GetRequiredService<SellerService>());
         services.TryAddScoped<IInvoicingMigration>(static provider => provider.GetRequiredService<MigrationService>());
     }

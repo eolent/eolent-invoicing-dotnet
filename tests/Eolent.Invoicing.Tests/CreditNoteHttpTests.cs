@@ -114,6 +114,13 @@ public sealed class CreditNoteHttpTests : IDisposable
         await SendAsync(client, HttpMethod.Delete, $"/api/v1/invoices/{id}", HttpStatusCode.NotFound, ifMatch: final);
         await SendAsync(client, HttpMethod.Get, $"/api/v1/credit-notes/{sold.Invoice}", HttpStatusCode.NotFound);
 
+        // The invoice and the list say what was credited against it; a draft invoice says nothing.
+        var read = (await ReadAsync(client, HttpMethod.Get, "/api/v1/invoices/" + sold.Invoice, HttpStatusCode.OK)).Body;
+        Assert.Equal((-60.5m, -60.5m, 121m), (read.GetProperty("creditedTotal").GetDecimal(), read.GetProperty("creditedTotalAccounting").GetDecimal(), read.GetProperty("grandTotal").GetDecimal()));
+        Assert.Equal(-60.5m, (await ReadAsync(client, HttpMethod.Get, "/api/v1/invoices", HttpStatusCode.OK)).Body.GetProperty("items")[0].GetProperty("creditedTotal").GetDecimal());
+        var (copy, _) = await ReadAsync(client, HttpMethod.Post, $"/api/v1/invoices/{sold.Invoice}/duplicate", HttpStatusCode.Created, key: "dup");
+        Assert.Equal(JsonValueKind.Null, copy.GetProperty("creditedTotal").ValueKind);
+
         // A draft is deleted with the version.
         var (other, otherTag) = await PostAsync(client, $"/api/v1/invoices/{sold.Invoice}/credit-notes", new { taxPointDate = "2026-11-25" });
         await SendAsync(client, HttpMethod.Delete, "/api/v1/credit-notes/" + other, HttpStatusCode.NoContent, ifMatch: otherTag);

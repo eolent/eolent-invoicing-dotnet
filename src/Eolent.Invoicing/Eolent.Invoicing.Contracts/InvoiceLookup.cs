@@ -56,7 +56,14 @@ public sealed record InvoiceInfo(
     IReadOnlyList<InvoiceVatInfo> VatRows,
     string Snapshot,
     string PaymentMethod,
-    bool PaidAtConfirmation);
+    bool PaidAtConfirmation)
+{
+    /// <summary>The sum of the grand totals of the invoice's confirmed credit notes: zero or negative (PRD CN9).</summary>
+    public decimal CreditedTotal { get; init; }
+
+    /// <summary>That sum in the accounting currency.</summary>
+    public decimal CreditedTotalAccounting { get; init; }
+}
 
 /// <summary>The lookups other modules use for issued invoices (ADR 0009, rule 2; PRD K1). A draft is never returned.</summary>
 public interface IInvoiceLookup
