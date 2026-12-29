@@ -206,7 +206,7 @@ public sealed class ServiceTests
         public Fixture()
         {
             Unit = new Unit(Invoices, Sequences, Events);
-            Catalog = new CatalogService(CatalogStore, Unit, new Ids(), new Clock());
+            Catalog = new CatalogService(CatalogStore, Unit, new Ids(), new Clock(), Companies);
             Invoicing = new InvoiceService(Invoices, SellerStore, RateStore, Companies, Sequences, Unit, new Ids(), new Clock(), Events, Catalog);
             SellerService = new SellerService(SellerStore, Companies, Unit, new Ids(), new Clock(), Events);
             RateService = new TaxRateService(RateStore, Unit, new Ids(), new Clock());
