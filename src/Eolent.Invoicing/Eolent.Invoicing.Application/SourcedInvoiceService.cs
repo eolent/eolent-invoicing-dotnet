@@ -143,7 +143,7 @@ public sealed class SourcedInvoiceService : ISourcedInvoices
 
         try
         {
-            var request = new CreateLine(given.TaxRateId, given.Narration, given.Quantity, given.UnitPrice, given.LineTotal, given.ProductId);
+            var request = new CreateLine(given.TaxRateId, given.Narration, given.Quantity, given.UnitPrice, given.LineTotal, given.ProductId, given.DiscountPercent);
             var line = await _invoices.BuildLineAsync(invoice, request, given.AgreedPrice, cancellationToken).ConfigureAwait(false);
 
             // Nothing the caller gave is silently replaced (PRD O4): the price of the price list, or the total it gives, or a refusal.

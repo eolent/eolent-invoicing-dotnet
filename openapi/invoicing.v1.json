@@ -3423,6 +3423,9 @@
                                 },
                                 "lineTotal": {
                                   "type": "number"
+                                },
+                                "discountPercent": {
+                                  "type": "number"
                                 }
                               },
                               "required": [
@@ -3435,7 +3438,8 @@
                                 "unitPrice",
                                 "taxRateId",
                                 "taxRatePercent",
-                                "lineTotal"
+                                "lineTotal",
+                                "discountPercent"
                               ]
                             }
                           },
@@ -3464,6 +3468,9 @@
                                 },
                                 "totalAccounting": {
                                   "type": "number"
+                                },
+                                "discount": {
+                                  "type": "number"
                                 }
                               },
                               "required": [
@@ -3473,7 +3480,8 @@
                                 "total",
                                 "baseAccounting",
                                 "vatAccounting",
-                                "totalAccounting"
+                                "totalAccounting",
+                                "discount"
                               ]
                             }
                           },
@@ -3494,6 +3502,9 @@
                               "null"
                             ],
                             "format": "date-time"
+                          },
+                          "discountPercent": {
+                            "type": "number"
                           }
                         },
                         "required": [
@@ -3522,7 +3533,8 @@
                           "version",
                           "createdAt",
                           "updatedAt",
-                          "confirmedAt"
+                          "confirmedAt",
+                          "discountPercent"
                         ]
                       }
                     },
@@ -3851,6 +3863,9 @@
                           },
                           "lineTotal": {
                             "type": "number"
+                          },
+                          "discountPercent": {
+                            "type": "number"
                           }
                         },
                         "required": [
@@ -3863,7 +3878,8 @@
                           "unitPrice",
                           "taxRateId",
                           "taxRatePercent",
-                          "lineTotal"
+                          "lineTotal",
+                          "discountPercent"
                         ]
                       }
                     },
@@ -3892,6 +3908,9 @@
                           },
                           "totalAccounting": {
                             "type": "number"
+                          },
+                          "discount": {
+                            "type": "number"
                           }
                         },
                         "required": [
@@ -3901,7 +3920,8 @@
                           "total",
                           "baseAccounting",
                           "vatAccounting",
-                          "totalAccounting"
+                          "totalAccounting",
+                          "discount"
                         ]
                       }
                     },
@@ -3922,6 +3942,9 @@
                         "null"
                       ],
                       "format": "date-time"
+                    },
+                    "discountPercent": {
+                      "type": "number"
                     }
                   },
                   "required": [
@@ -3950,7 +3973,8 @@
                     "version",
                     "createdAt",
                     "updatedAt",
-                    "confirmedAt"
+                    "confirmedAt",
+                    "discountPercent"
                   ]
                 }
               }
@@ -4351,6 +4375,9 @@
                           },
                           "lineTotal": {
                             "type": "number"
+                          },
+                          "discountPercent": {
+                            "type": "number"
                           }
                         },
                         "required": [
@@ -4363,7 +4390,8 @@
                           "unitPrice",
                           "taxRateId",
                           "taxRatePercent",
-                          "lineTotal"
+                          "lineTotal",
+                          "discountPercent"
                         ]
                       }
                     },
@@ -4392,6 +4420,9 @@
                           },
                           "totalAccounting": {
                             "type": "number"
+                          },
+                          "discount": {
+                            "type": "number"
                           }
                         },
                         "required": [
@@ -4401,7 +4432,8 @@
                           "total",
                           "baseAccounting",
                           "vatAccounting",
-                          "totalAccounting"
+                          "totalAccounting",
+                          "discount"
                         ]
                       }
                     },
@@ -4422,6 +4454,9 @@
                         "null"
                       ],
                       "format": "date-time"
+                    },
+                    "discountPercent": {
+                      "type": "number"
                     }
                   },
                   "required": [
@@ -4450,7 +4485,8 @@
                     "version",
                     "createdAt",
                     "updatedAt",
-                    "confirmedAt"
+                    "confirmedAt",
+                    "discountPercent"
                   ]
                 }
               }
@@ -4719,6 +4755,9 @@
                           },
                           "lineTotal": {
                             "type": "number"
+                          },
+                          "discountPercent": {
+                            "type": "number"
                           }
                         },
                         "required": [
@@ -4731,7 +4770,8 @@
                           "unitPrice",
                           "taxRateId",
                           "taxRatePercent",
-                          "lineTotal"
+                          "lineTotal",
+                          "discountPercent"
                         ]
                       }
                     },
@@ -4760,6 +4800,9 @@
                           },
                           "totalAccounting": {
                             "type": "number"
+                          },
+                          "discount": {
+                            "type": "number"
                           }
                         },
                         "required": [
@@ -4769,7 +4812,8 @@
                           "total",
                           "baseAccounting",
                           "vatAccounting",
-                          "totalAccounting"
+                          "totalAccounting",
+                          "discount"
                         ]
                       }
                     },
@@ -4790,6 +4834,9 @@
                         "null"
                       ],
                       "format": "date-time"
+                    },
+                    "discountPercent": {
+                      "type": "number"
                     }
                   },
                   "required": [
@@ -4818,7 +4865,8 @@
                     "version",
                     "createdAt",
                     "updatedAt",
-                    "confirmedAt"
+                    "confirmedAt",
+                    "discountPercent"
                   ]
                 }
               }
@@ -6409,6 +6457,12 @@
                                 },
                                 "agreedPrice": {
                                   "type": "boolean"
+                                },
+                                "discountPercent": {
+                                  "type": "number"
+                                },
+                                "discountAmount": {
+                                  "type": "number"
                                 }
                               },
                               "required": [
@@ -6421,7 +6475,9 @@
                                 "taxRateId",
                                 "taxRatePercent",
                                 "lineTotal",
-                                "agreedPrice"
+                                "agreedPrice",
+                                "discountPercent",
+                                "discountAmount"
                               ]
                             }
                           },
@@ -6450,6 +6506,9 @@
                                 },
                                 "totalAccounting": {
                                   "type": "number"
+                                },
+                                "discount": {
+                                  "type": "number"
                                 }
                               },
                               "required": [
@@ -6459,7 +6518,8 @@
                                 "total",
                                 "baseAccounting",
                                 "vatAccounting",
-                                "totalAccounting"
+                                "totalAccounting",
+                                "discount"
                               ]
                             }
                           },
@@ -6558,6 +6618,15 @@
                               "id",
                               "label"
                             ]
+                          },
+                          "discountPercent": {
+                            "type": "number"
+                          },
+                          "subtotal": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -6595,7 +6664,9 @@
                           "creditedTotal",
                           "creditedTotalAccounting",
                           "outstanding",
-                          "source"
+                          "source",
+                          "discountPercent",
+                          "subtotal"
                         ]
                       }
                     },
@@ -6780,6 +6851,13 @@
                   "paidAtConfirmation": {
                     "type": "boolean",
                     "default": false
+                  },
+                  "discountPercent": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "default": null
                   }
                 },
                 "required": [
@@ -6930,6 +7008,12 @@
                           },
                           "agreedPrice": {
                             "type": "boolean"
+                          },
+                          "discountPercent": {
+                            "type": "number"
+                          },
+                          "discountAmount": {
+                            "type": "number"
                           }
                         },
                         "required": [
@@ -6942,7 +7026,9 @@
                           "taxRateId",
                           "taxRatePercent",
                           "lineTotal",
-                          "agreedPrice"
+                          "agreedPrice",
+                          "discountPercent",
+                          "discountAmount"
                         ]
                       }
                     },
@@ -6971,6 +7057,9 @@
                           },
                           "totalAccounting": {
                             "type": "number"
+                          },
+                          "discount": {
+                            "type": "number"
                           }
                         },
                         "required": [
@@ -6980,7 +7069,8 @@
                           "total",
                           "baseAccounting",
                           "vatAccounting",
-                          "totalAccounting"
+                          "totalAccounting",
+                          "discount"
                         ]
                       }
                     },
@@ -7079,6 +7169,15 @@
                         "id",
                         "label"
                       ]
+                    },
+                    "discountPercent": {
+                      "type": "number"
+                    },
+                    "subtotal": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
@@ -7116,7 +7215,9 @@
                     "creditedTotal",
                     "creditedTotalAccounting",
                     "outstanding",
-                    "source"
+                    "source",
+                    "discountPercent",
+                    "subtotal"
                   ]
                 }
               }
@@ -7444,6 +7545,12 @@
                           },
                           "agreedPrice": {
                             "type": "boolean"
+                          },
+                          "discountPercent": {
+                            "type": "number"
+                          },
+                          "discountAmount": {
+                            "type": "number"
                           }
                         },
                         "required": [
@@ -7456,7 +7563,9 @@
                           "taxRateId",
                           "taxRatePercent",
                           "lineTotal",
-                          "agreedPrice"
+                          "agreedPrice",
+                          "discountPercent",
+                          "discountAmount"
                         ]
                       }
                     },
@@ -7485,6 +7594,9 @@
                           },
                           "totalAccounting": {
                             "type": "number"
+                          },
+                          "discount": {
+                            "type": "number"
                           }
                         },
                         "required": [
@@ -7494,7 +7606,8 @@
                           "total",
                           "baseAccounting",
                           "vatAccounting",
-                          "totalAccounting"
+                          "totalAccounting",
+                          "discount"
                         ]
                       }
                     },
@@ -7593,6 +7706,15 @@
                         "id",
                         "label"
                       ]
+                    },
+                    "discountPercent": {
+                      "type": "number"
+                    },
+                    "subtotal": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
@@ -7630,7 +7752,9 @@
                     "creditedTotal",
                     "creditedTotalAccounting",
                     "outstanding",
-                    "source"
+                    "source",
+                    "discountPercent",
+                    "subtotal"
                   ]
                 }
               }
@@ -7807,6 +7931,12 @@
                       "boolean",
                       "null"
                     ]
+                  },
+                  "discountPercent": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
                   }
                 }
               }
@@ -7895,6 +8025,12 @@
                   "paidAtConfirmation": {
                     "type": [
                       "boolean",
+                      "null"
+                    ]
+                  },
+                  "discountPercent": {
+                    "type": [
+                      "number",
                       "null"
                     ]
                   }
@@ -8042,6 +8178,12 @@
                           },
                           "agreedPrice": {
                             "type": "boolean"
+                          },
+                          "discountPercent": {
+                            "type": "number"
+                          },
+                          "discountAmount": {
+                            "type": "number"
                           }
                         },
                         "required": [
@@ -8054,7 +8196,9 @@
                           "taxRateId",
                           "taxRatePercent",
                           "lineTotal",
-                          "agreedPrice"
+                          "agreedPrice",
+                          "discountPercent",
+                          "discountAmount"
                         ]
                       }
                     },
@@ -8083,6 +8227,9 @@
                           },
                           "totalAccounting": {
                             "type": "number"
+                          },
+                          "discount": {
+                            "type": "number"
                           }
                         },
                         "required": [
@@ -8092,7 +8239,8 @@
                           "total",
                           "baseAccounting",
                           "vatAccounting",
-                          "totalAccounting"
+                          "totalAccounting",
+                          "discount"
                         ]
                       }
                     },
@@ -8191,6 +8339,15 @@
                         "id",
                         "label"
                       ]
+                    },
+                    "discountPercent": {
+                      "type": "number"
+                    },
+                    "subtotal": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
@@ -8228,7 +8385,9 @@
                     "creditedTotal",
                     "creditedTotalAccounting",
                     "outstanding",
-                    "source"
+                    "source",
+                    "discountPercent",
+                    "subtotal"
                   ]
                 }
               }
@@ -8488,6 +8647,12 @@
                           },
                           "agreedPrice": {
                             "type": "boolean"
+                          },
+                          "discountPercent": {
+                            "type": "number"
+                          },
+                          "discountAmount": {
+                            "type": "number"
                           }
                         },
                         "required": [
@@ -8500,7 +8665,9 @@
                           "taxRateId",
                           "taxRatePercent",
                           "lineTotal",
-                          "agreedPrice"
+                          "agreedPrice",
+                          "discountPercent",
+                          "discountAmount"
                         ]
                       }
                     },
@@ -8529,6 +8696,9 @@
                           },
                           "totalAccounting": {
                             "type": "number"
+                          },
+                          "discount": {
+                            "type": "number"
                           }
                         },
                         "required": [
@@ -8538,7 +8708,8 @@
                           "total",
                           "baseAccounting",
                           "vatAccounting",
-                          "totalAccounting"
+                          "totalAccounting",
+                          "discount"
                         ]
                       }
                     },
@@ -8637,6 +8808,15 @@
                         "id",
                         "label"
                       ]
+                    },
+                    "discountPercent": {
+                      "type": "number"
+                    },
+                    "subtotal": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
@@ -8674,7 +8854,9 @@
                     "creditedTotal",
                     "creditedTotalAccounting",
                     "outstanding",
-                    "source"
+                    "source",
+                    "discountPercent",
+                    "subtotal"
                   ]
                 }
               }
@@ -9046,6 +9228,9 @@
                           },
                           "lineTotal": {
                             "type": "number"
+                          },
+                          "discountPercent": {
+                            "type": "number"
                           }
                         },
                         "required": [
@@ -9058,7 +9243,8 @@
                           "unitPrice",
                           "taxRateId",
                           "taxRatePercent",
-                          "lineTotal"
+                          "lineTotal",
+                          "discountPercent"
                         ]
                       }
                     },
@@ -9087,6 +9273,9 @@
                           },
                           "totalAccounting": {
                             "type": "number"
+                          },
+                          "discount": {
+                            "type": "number"
                           }
                         },
                         "required": [
@@ -9096,7 +9285,8 @@
                           "total",
                           "baseAccounting",
                           "vatAccounting",
-                          "totalAccounting"
+                          "totalAccounting",
+                          "discount"
                         ]
                       }
                     },
@@ -9117,6 +9307,9 @@
                         "null"
                       ],
                       "format": "date-time"
+                    },
+                    "discountPercent": {
+                      "type": "number"
                     }
                   },
                   "required": [
@@ -9145,7 +9338,8 @@
                     "version",
                     "createdAt",
                     "updatedAt",
-                    "confirmedAt"
+                    "confirmedAt",
+                    "discountPercent"
                   ]
                 }
               }
@@ -9396,6 +9590,12 @@
                           },
                           "agreedPrice": {
                             "type": "boolean"
+                          },
+                          "discountPercent": {
+                            "type": "number"
+                          },
+                          "discountAmount": {
+                            "type": "number"
                           }
                         },
                         "required": [
@@ -9408,7 +9608,9 @@
                           "taxRateId",
                           "taxRatePercent",
                           "lineTotal",
-                          "agreedPrice"
+                          "agreedPrice",
+                          "discountPercent",
+                          "discountAmount"
                         ]
                       }
                     },
@@ -9437,6 +9639,9 @@
                           },
                           "totalAccounting": {
                             "type": "number"
+                          },
+                          "discount": {
+                            "type": "number"
                           }
                         },
                         "required": [
@@ -9446,7 +9651,8 @@
                           "total",
                           "baseAccounting",
                           "vatAccounting",
-                          "totalAccounting"
+                          "totalAccounting",
+                          "discount"
                         ]
                       }
                     },
@@ -9545,6 +9751,15 @@
                         "id",
                         "label"
                       ]
+                    },
+                    "discountPercent": {
+                      "type": "number"
+                    },
+                    "subtotal": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
@@ -9582,7 +9797,9 @@
                     "creditedTotal",
                     "creditedTotalAccounting",
                     "outstanding",
-                    "source"
+                    "source",
+                    "discountPercent",
+                    "subtotal"
                   ]
                 }
               }
@@ -9751,6 +9968,13 @@
                     ],
                     "format": "uuid",
                     "default": null
+                  },
+                  "discountPercent": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "default": null
                   }
                 },
                 "required": [
@@ -9900,6 +10124,12 @@
                           },
                           "agreedPrice": {
                             "type": "boolean"
+                          },
+                          "discountPercent": {
+                            "type": "number"
+                          },
+                          "discountAmount": {
+                            "type": "number"
                           }
                         },
                         "required": [
@@ -9912,7 +10142,9 @@
                           "taxRateId",
                           "taxRatePercent",
                           "lineTotal",
-                          "agreedPrice"
+                          "agreedPrice",
+                          "discountPercent",
+                          "discountAmount"
                         ]
                       }
                     },
@@ -9941,6 +10173,9 @@
                           },
                           "totalAccounting": {
                             "type": "number"
+                          },
+                          "discount": {
+                            "type": "number"
                           }
                         },
                         "required": [
@@ -9950,7 +10185,8 @@
                           "total",
                           "baseAccounting",
                           "vatAccounting",
-                          "totalAccounting"
+                          "totalAccounting",
+                          "discount"
                         ]
                       }
                     },
@@ -10049,6 +10285,15 @@
                         "id",
                         "label"
                       ]
+                    },
+                    "discountPercent": {
+                      "type": "number"
+                    },
+                    "subtotal": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
@@ -10086,7 +10331,9 @@
                     "creditedTotal",
                     "creditedTotalAccounting",
                     "outstanding",
-                    "source"
+                    "source",
+                    "discountPercent",
+                    "subtotal"
                   ]
                 }
               }
@@ -10363,6 +10610,12 @@
                           },
                           "agreedPrice": {
                             "type": "boolean"
+                          },
+                          "discountPercent": {
+                            "type": "number"
+                          },
+                          "discountAmount": {
+                            "type": "number"
                           }
                         },
                         "required": [
@@ -10375,7 +10628,9 @@
                           "taxRateId",
                           "taxRatePercent",
                           "lineTotal",
-                          "agreedPrice"
+                          "agreedPrice",
+                          "discountPercent",
+                          "discountAmount"
                         ]
                       }
                     },
@@ -10404,6 +10659,9 @@
                           },
                           "totalAccounting": {
                             "type": "number"
+                          },
+                          "discount": {
+                            "type": "number"
                           }
                         },
                         "required": [
@@ -10413,7 +10671,8 @@
                           "total",
                           "baseAccounting",
                           "vatAccounting",
-                          "totalAccounting"
+                          "totalAccounting",
+                          "discount"
                         ]
                       }
                     },
@@ -10512,6 +10771,15 @@
                         "id",
                         "label"
                       ]
+                    },
+                    "discountPercent": {
+                      "type": "number"
+                    },
+                    "subtotal": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
@@ -10549,7 +10817,9 @@
                     "creditedTotal",
                     "creditedTotalAccounting",
                     "outstanding",
-                    "source"
+                    "source",
+                    "discountPercent",
+                    "subtotal"
                   ]
                 }
               }
@@ -10709,6 +10979,12 @@
                       "null"
                     ],
                     "format": "uuid"
+                  },
+                  "discountPercent": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
                   }
                 }
               }
@@ -10754,6 +11030,12 @@
                       "null"
                     ],
                     "format": "uuid"
+                  },
+                  "discountPercent": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
                   }
                 }
               }
@@ -10899,6 +11181,12 @@
                           },
                           "agreedPrice": {
                             "type": "boolean"
+                          },
+                          "discountPercent": {
+                            "type": "number"
+                          },
+                          "discountAmount": {
+                            "type": "number"
                           }
                         },
                         "required": [
@@ -10911,7 +11199,9 @@
                           "taxRateId",
                           "taxRatePercent",
                           "lineTotal",
-                          "agreedPrice"
+                          "agreedPrice",
+                          "discountPercent",
+                          "discountAmount"
                         ]
                       }
                     },
@@ -10940,6 +11230,9 @@
                           },
                           "totalAccounting": {
                             "type": "number"
+                          },
+                          "discount": {
+                            "type": "number"
                           }
                         },
                         "required": [
@@ -10949,7 +11242,8 @@
                           "total",
                           "baseAccounting",
                           "vatAccounting",
-                          "totalAccounting"
+                          "totalAccounting",
+                          "discount"
                         ]
                       }
                     },
@@ -11048,6 +11342,15 @@
                         "id",
                         "label"
                       ]
+                    },
+                    "discountPercent": {
+                      "type": "number"
+                    },
+                    "subtotal": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
@@ -11085,7 +11388,9 @@
                     "creditedTotal",
                     "creditedTotalAccounting",
                     "outstanding",
-                    "source"
+                    "source",
+                    "discountPercent",
+                    "subtotal"
                   ]
                 }
               }
@@ -11231,6 +11536,9 @@
                           },
                           "totalAccounting": {
                             "type": "number"
+                          },
+                          "discount": {
+                            "type": "number"
                           }
                         },
                         "required": [
@@ -11240,9 +11548,13 @@
                           "total",
                           "baseAccounting",
                           "vatAccounting",
-                          "totalAccounting"
+                          "totalAccounting",
+                          "discount"
                         ]
                       }
+                    },
+                    "subtotal": {
+                      "type": "number"
                     }
                   },
                   "required": [
@@ -11250,7 +11562,8 @@
                     "grandTotal",
                     "totalLinesAccounting",
                     "grandTotalAccounting",
-                    "vatRows"
+                    "vatRows",
+                    "subtotal"
                   ]
                 }
               }

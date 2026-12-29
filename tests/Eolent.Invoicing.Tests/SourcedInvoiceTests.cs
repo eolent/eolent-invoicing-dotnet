@@ -61,4 +61,17 @@ public sealed class SourcedInvoiceTests
         Assert.Equal(field, Assert.Single(error.Items).BodyPath);
         Assert.Empty(f.Invoices.Rows);
     }
+
+    [Fact]
+    [Trait("requirement", "DC6")]
+    public async Task A_line_from_another_module_may_carry_a_line_discount()
+    {
+        var f = new ServiceTests.Fixture();
+        var request = Request(f, new InvoiceSource("Sales", "order", "1")) with { Lines = [new SourcedInvoiceLine("Goods", 3m, f.Standard.Id, 33.33m, DiscountPercent: 10m)] };
+
+        await Service(f, true).CreateDraftAsync(request, CancellationToken.None);
+
+        var line = Assert.Single(Assert.Single(f.Invoices.Rows).Lines);
+        Assert.Equal((10m, 89.99m), (line.DiscountPercent, line.LineTotal));
+    }
 }

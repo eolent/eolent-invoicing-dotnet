@@ -147,6 +147,7 @@ public sealed class InvoiceService : IInvoiceLookup
             PrintLanguage = request.PrintLanguage ?? seller.DefaultPrintLanguage,
             IsReverseCharge = request.IsReverseCharge,
             Note = PartyNote(request.Note),
+            DiscountPercent = request.DiscountPercent ?? 0m,
             PaymentMethod = request.PaymentMethod ?? seller.DefaultPaymentMethod,
             PaidAtConfirmation = request.PaidAtConfirmation,
             CreatedAt = now,
@@ -215,6 +216,12 @@ public sealed class InvoiceService : IInvoiceLookup
         var paidAtConfirmation = patch.Has("paidAtConfirmation") ? patch.Get("paidAtConfirmation") == "true" : invoice.PaidAtConfirmation;
         RequirePayableAtConfirmation(method!, paidAtConfirmation);
         var bank = patch.Has("bankAccountId") ? CheckBankAccount(seller, patch.Id("bankAccountId")) : invoice.BankAccountId;
+        var discount = patch.Has("discountPercent") ? patch.Number("discountPercent") ?? 0m : invoice.DiscountPercent;
+        if (!InvoicingRules.IsDiscount(discount))
+        {
+            throw new EolentValidationException([ValidationItem.Invalid("discountPercent")]);
+        }
+
         var rateIsSet = patch.Has("conversionRate") || currency != invoice.Currency;
         var rate = rateIsSet ? Rate(currency, seller, patch.Has("conversionRate") ? patch.Number("conversionRate") : null) : invoice.ConversionRate;
         if (patch.Has("taxPointDate") || patch.Has("issueDate"))
@@ -239,6 +246,7 @@ public sealed class InvoiceService : IInvoiceLookup
         invoice.PaymentMethod = method!;
         invoice.PaidAtConfirmation = paidAtConfirmation;
         invoice.Note = PartyNote(note);
+        invoice.DiscountPercent = discount;
         invoice.ConversionRate = rate;
         invoice.AccountingCurrency = rateIsSet ? seller.AccountingCurrency : invoice.AccountingCurrency;
         foreach (var (line, unitPrice) in prices)
@@ -300,9 +308,11 @@ public sealed class InvoiceService : IInvoiceLookup
             TaxRateId = rate.Id,
             TaxRatePercent = rate.RatePercent,
             AgreedPrice = agreed,
+            DiscountPercent = request.DiscountPercent ?? 0m,
             CreatedAt = _time.GetUtcNow(),
         };
-        line.LineTotal = line.UnitPrice is { } unitPrice ? InvoiceCalculator.LineTotal(line.Quantity, unitPrice) : request.LineTotal!.Value;
+        RequireDiscountable(line.UnitPrice, line.DiscountPercent);
+        line.LineTotal = line.UnitPrice is { } unitPrice ? InvoiceCalculator.LineTotal(line.Quantity, unitPrice, line.DiscountPercent) : request.LineTotal!.Value;
         return line;
     }
 
@@ -336,6 +346,24 @@ public sealed class InvoiceService : IInvoiceLookup
         }
 
 
+        var lineDiscount = patch.Has("discountPercent") ? patch.Number("discountPercent") ?? 0m : line.DiscountPercent;
+        if (!InvoicingRules.IsDiscount(lineDiscount))
+        {
+            throw new EolentValidationException([ValidationItem.Invalid("discountPercent")]);
+        }
+
+        // A line whose total is typed has no discount: a typed total takes an earlier one away, and a discount asked for with it is refused (PRD DC1).
+        var totalOnly = typedTotal is not null ? !patch.Has("unitPrice") || unitPrice is null : unitPrice is null;
+        if (totalOnly)
+        {
+            if (patch.Has("discountPercent"))
+            {
+                RequireDiscountable(null, lineDiscount);
+            }
+
+            lineDiscount = 0m;
+        }
+
         // Clearing the price needs a total to take its place (checked before anything is changed, so a refusal leaves the line as it was).
         if (patch.Has("unitPrice") && unitPrice is null && typedTotal is null && line.UnitPrice is not null)
         {
@@ -348,6 +376,7 @@ public sealed class InvoiceService : IInvoiceLookup
         var replacedByTotal = typedTotal is not null && (!patch.Has("unitPrice") || unitPrice is null);
         var agreed = line.AgreedPrice && !replacedByTotal && unitPrice == line.UnitPrice && product == previousProduct;
         line.AgreedPrice = agreed;
+        line.DiscountPercent = lineDiscount;
         line.Narration = narration.Trim();
         line.Quantity = quantity.Value;
         line.ProductId = product;
@@ -368,15 +397,14 @@ public sealed class InvoiceService : IInvoiceLookup
             line.UnitPrice = unitPrice;
             if (unitPrice is { } price)
             {
-                line.LineTotal = InvoiceCalculator.LineTotal(line.Quantity, price);
+                line.LineTotal = InvoiceCalculator.LineTotal(line.Quantity, price, line.DiscountPercent);
             }
         }
 
         // A price of a price list wins over what the client sent (PRD P4): the client cannot override it.
         if (!agreed && await PriceAsync(invoice, line.ProductId, patch.Has("productId") && product != previousProduct, cancellationToken).ConfigureAwait(false) is { } resolved)
         {
-            line.UnitPrice = resolved.UnitPrice;
-            line.LineTotal = InvoiceCalculator.LineTotal(line.Quantity, resolved.UnitPrice);
+            Price(line, resolved.UnitPrice);
         }
 
         await TouchAsync(invoice, cancellationToken).ConfigureAwait(false);
@@ -435,7 +463,8 @@ public sealed class InvoiceService : IInvoiceLookup
         var totals = invoice.Calculate();
 
         // No invoice charges less than nothing (PRD I3b): no rate may sum below zero, so the grand total cannot either. Something already invoiced is given back with a credit note.
-        if (totals.Rows.Any(static r => r.Base < 0m))
+        // The sum of the lines of a rate counts as well as its base: a discount of 100 percent would hide a negative one (DC3).
+        if (totals.Rows.Any(static r => r.Base < 0m || r.Base + r.Discount < 0m))
         {
             throw new EolentValidationException([new ValidationItem("Invoicing.Invoice.NegativeRate", "lines")]);
         }
@@ -453,6 +482,7 @@ public sealed class InvoiceService : IInvoiceLookup
                 Id = _ids.NewId(),
                 InvoiceId = invoice.Id,
                 RatePercent = row.RatePercent,
+                Discount = row.Discount,
                 Base = row.Base,
                 Vat = row.Vat,
                 Total = row.Total,
@@ -510,6 +540,7 @@ public sealed class InvoiceService : IInvoiceLookup
             IsReverseCharge = source.IsReverseCharge,
             BankAccountId = source.BankAccountId is { } bank && seller.BankAccounts.Any(a => a.Id == bank) ? bank : null,
             Note = source.Note,
+            DiscountPercent = source.DiscountPercent,
             PaymentMethod = source.PaymentMethod,
             PaidAtConfirmation = source.PaidAtConfirmation,
             ConversionRate = source.ConversionRate,
@@ -540,6 +571,7 @@ public sealed class InvoiceService : IInvoiceLookup
                 Narration = line.Narration,
                 Quantity = line.Quantity,
                 UnitPrice = line.UnitPrice,
+                DiscountPercent = line.DiscountPercent,
                 TaxRateId = line.TaxRateId,
                 TaxRatePercent = line.TaxRatePercent,
                 LineTotal = line.LineTotal,
@@ -694,7 +726,15 @@ public sealed class InvoiceService : IInvoiceLookup
     private static void Price(InvoiceLine line, decimal unitPrice)
     {
         line.UnitPrice = unitPrice;
-        line.LineTotal = InvoiceCalculator.LineTotal(line.Quantity, unitPrice);
+        line.LineTotal = InvoiceCalculator.LineTotal(line.Quantity, unitPrice, line.DiscountPercent);
+    }
+
+    private static void RequireDiscountable(decimal? unitPrice, decimal discountPercent)
+    {
+        if (unitPrice is null && discountPercent != 0m)
+        {
+            throw new EolentValidationException([ValidationItem.Invalid("discountPercent")]);
+        }
     }
 
     // Every tax rate is valid on the tax point date (PRD I3; a deactivated one was chosen while it was active), and every price is the one that applies now (P4).

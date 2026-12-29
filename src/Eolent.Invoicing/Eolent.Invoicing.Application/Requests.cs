@@ -52,7 +52,8 @@ public sealed record CreateTaxRate(string? Name, decimal? RatePercent, DateOnly?
 /// <param name="ConversionRate">The rate to the accounting currency; required unless the currency is the accounting currency.</param>
 /// <param name="PaymentMethod">How it is paid; the seller's default when null.</param>
 /// <param name="PaidAtConfirmation">Paid in full, in personal contact, when it is confirmed; only with cash, card or QR payment.</param>
-public sealed record CreateInvoice(Guid? SellerId, Guid? CustomerCompanyId, DateOnly? IssueDate, string? Currency = null, DateOnly? TaxPointDate = null, DateOnly? DueDate = null, int? PaymentTermDays = null, string? PrintLanguage = null, bool IsReverseCharge = false, Guid? BankAccountId = null, string? Note = null, decimal? ConversionRate = null, string? PaymentMethod = null, bool PaidAtConfirmation = false);
+/// <param name="DiscountPercent">The document discount, 0 to 100 with up to two decimals (PRD DC2).</param>
+public sealed record CreateInvoice(Guid? SellerId, Guid? CustomerCompanyId, DateOnly? IssueDate, string? Currency = null, DateOnly? TaxPointDate = null, DateOnly? DueDate = null, int? PaymentTermDays = null, string? PrintLanguage = null, bool IsReverseCharge = false, Guid? BankAccountId = null, string? Note = null, decimal? ConversionRate = null, string? PaymentMethod = null, bool PaidAtConfirmation = false, decimal? DiscountPercent = null);
 
 /// <summary>What a client sends to add a line to a draft (PRD I2): a unit price, or a typed total.</summary>
 /// <param name="TaxRateId">The tax rate.</param>
@@ -61,7 +62,8 @@ public sealed record CreateInvoice(Guid? SellerId, Guid? CustomerCompanyId, Date
 /// <param name="UnitPrice">The price of one unit.</param>
 /// <param name="LineTotal">A typed total, used only when there is no unit price.</param>
 /// <param name="ProductId">The product.</param>
-public sealed record CreateLine(Guid? TaxRateId, string? Narration, decimal? Quantity = null, decimal? UnitPrice = null, decimal? LineTotal = null, Guid? ProductId = null);
+/// <param name="DiscountPercent">The line discount, 0 to 100 with up to two decimals; only on a line with a unit price (PRD DC1).</param>
+public sealed record CreateLine(Guid? TaxRateId, string? Narration, decimal? Quantity = null, decimal? UnitPrice = null, decimal? LineTotal = null, Guid? ProductId = null, decimal? DiscountPercent = null);
 
 /// <summary>What a client sends to create a draft credit note for an invoice (PRD CN1). The totals and the number are not the client's.</summary>
 /// <param name="TaxPointDate">The day the reason for the correction arose; required, never defaulted.</param>
@@ -95,6 +97,9 @@ public static partial class InvoicingRules
 
     /// <summary>Whether the text is an ISO 4217 code in upper case.</summary>
     public static bool IsCurrency(string? code) => code is not null && CurrencyCode().IsMatch(code);
+
+    /// <summary>Whether a discount is absent, or 0 to 100 percent with at most two decimals (PRD DC1, DC2).</summary>
+    public static bool IsDiscount(decimal? percent) => percent is null || (percent >= 0m && percent <= 100m && decimal.Round(percent.Value, 2) == percent);
 
     /// <summary>The last day of the month before a date: the default tax point date (PRD I8).</summary>
     public static DateOnly LastDayOfPreviousMonth(DateOnly date) => new DateOnly(date.Year, date.Month, 1).AddDays(-1);
@@ -225,6 +230,7 @@ public sealed class CreateInvoiceValidator : AbstractValidator<CreateInvoice>
         RuleFor(static i => i.PaymentTermDays).InclusiveBetween(0, 3650).When(static i => i.PaymentTermDays is not null);
         RuleFor(static i => i.PrintLanguage).MaximumLength(10);
         RuleFor(static i => i.Note).MaximumLength(2000);
+        RuleFor(static i => i.DiscountPercent).Must(InvoicingRules.IsDiscount).WithMessage("a discount is 0 to 100 percent with at most two decimals");
         RuleFor(static i => i.PaymentMethod).Must(static m => m is null || PaymentMethods.IsValid(m)).WithMessage("not a payment method");
         RuleFor(static i => i.ConversionRate).Must(static r => r is null || (r > 0m && decimal.Round(r.Value, 6) == r.Value)).WithMessage("the rate is positive with up to six decimals");
     }
@@ -240,6 +246,7 @@ public sealed class CreateLineValidator : AbstractValidator<CreateLine>
         RuleFor(static l => l.Narration).NotEmpty().MaximumLength(1000);
         RuleFor(static l => l.Quantity).Must(static q => q is null || (decimal.Round(q.Value, 4) == q.Value && q.Value != 0m)).WithMessage("a quantity is not zero and has up to four decimals");
         RuleFor(static l => l.UnitPrice).Must(static p => p is null || decimal.Round(p.Value, 2) == p.Value).WithMessage("a price has at most two decimals");
+        RuleFor(static l => l.DiscountPercent).Must(InvoicingRules.IsDiscount).WithMessage("a discount is 0 to 100 percent with at most two decimals");
         RuleFor(static l => l.LineTotal).Must(static p => p is null || decimal.Round(p.Value, 2) == p.Value).WithMessage("a total has at most two decimals");
     }
 }

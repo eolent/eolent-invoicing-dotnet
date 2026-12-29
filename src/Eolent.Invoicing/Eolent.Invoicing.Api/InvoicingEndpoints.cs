@@ -17,10 +17,10 @@ using Microsoft.AspNetCore.Routing;
 namespace Eolent.Invoicing.Api;
 
 /// <summary>A line as the API shows it.</summary>
-public sealed record InvoiceLineResponse(Guid Id, int Position, Guid? ProductId, string Narration, decimal Quantity, decimal? UnitPrice, Guid TaxRateId, decimal TaxRatePercent, decimal LineTotal, bool AgreedPrice);
+public sealed record InvoiceLineResponse(Guid Id, int Position, Guid? ProductId, string Narration, decimal Quantity, decimal? UnitPrice, Guid TaxRateId, decimal TaxRatePercent, decimal LineTotal, bool AgreedPrice, decimal DiscountPercent, decimal DiscountAmount);
 
 /// <summary>A VAT row as the API shows it.</summary>
-public sealed record VatRowResponse(decimal RatePercent, decimal Base, decimal Vat, decimal Total, decimal BaseAccounting, decimal VatAccounting, decimal TotalAccounting);
+public sealed record VatRowResponse(decimal RatePercent, decimal Base, decimal Vat, decimal Total, decimal BaseAccounting, decimal VatAccounting, decimal TotalAccounting, decimal Discount);
 
 /// <summary>A print link: the URL to open and when it stops being valid (one minute after it was made).</summary>
 /// <param name="Url">The URL; the secret is in it and is never shown again.</param>
@@ -66,7 +66,9 @@ public sealed record InvoiceResponse(
     decimal? CreditedTotal,
     decimal? CreditedTotalAccounting,
     decimal? Outstanding,
-    InvoiceSourceResponse? Source);
+    InvoiceSourceResponse? Source,
+    decimal DiscountPercent,
+    decimal? Subtotal);
 
 /// <summary>Where an invoice came from (PRD O5).</summary>
 /// <param name="Module">The module.</param>
@@ -79,7 +81,7 @@ public sealed record InvoiceSourceResponse(string Module, string Type, string Id
 public sealed record InvoiceListResponse(IReadOnlyList<InvoiceResponse> Items, string? NextCursor, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? TotalCount = null);
 
 /// <summary>What a preview answers (PRD I7): the totals and the VAT rows, saved nowhere.</summary>
-public sealed record InvoicePreviewResponse(decimal TotalLines, decimal GrandTotal, decimal TotalLinesAccounting, decimal GrandTotalAccounting, IReadOnlyList<VatRowResponse> VatRows);
+public sealed record InvoicePreviewResponse(decimal TotalLines, decimal GrandTotal, decimal TotalLinesAccounting, decimal GrandTotalAccounting, IReadOnlyList<VatRowResponse> VatRows, decimal Subtotal);
 
 /// <summary>A bank account as the API shows it.</summary>
 public sealed record BankAccountResponse(Guid Id, string Name, string? Iban, string? Swift, string? AccountNumber, bool IsDefault);
@@ -339,10 +341,10 @@ public static class InvoicingEndpoints
     }
 
     /// <summary>The body of an invoice change, for the OpenAPI description: <c>null</c> clears the optional properties.</summary>
-    public sealed record InvoicePatchBody(Guid? CustomerCompanyId, string? Currency, DateOnly? IssueDate, DateOnly? TaxPointDate, DateOnly? DueDate, int? PaymentTermDays, string? PrintLanguage, bool? IsReverseCharge, Guid? BankAccountId, string? Note, decimal? ConversionRate, string? PaymentMethod, bool? PaidAtConfirmation);
+    public sealed record InvoicePatchBody(Guid? CustomerCompanyId, string? Currency, DateOnly? IssueDate, DateOnly? TaxPointDate, DateOnly? DueDate, int? PaymentTermDays, string? PrintLanguage, bool? IsReverseCharge, Guid? BankAccountId, string? Note, decimal? ConversionRate, string? PaymentMethod, bool? PaidAtConfirmation, decimal? DiscountPercent);
 
     /// <summary>The body of a line change, for the OpenAPI description.</summary>
-    public sealed record LinePatchBody(string? Narration, decimal? Quantity, decimal? UnitPrice, decimal? LineTotal, Guid? TaxRateId, Guid? ProductId);
+    public sealed record LinePatchBody(string? Narration, decimal? Quantity, decimal? UnitPrice, decimal? LineTotal, Guid? TaxRateId, Guid? ProductId, decimal? DiscountPercent);
 
     /// <summary>The body of a seller change, for the OpenAPI description.</summary>
     public sealed record SellerPatchBody(string? DefaultCurrency, string? AccountingCurrency, int? DefaultPaymentTermDays, string? DefaultPrintLanguage, string? DefaultPaymentMethod);
@@ -350,24 +352,24 @@ public static class InvoicingEndpoints
     /// <summary>The body of a tax rate change, for the OpenAPI description.</summary>
     public sealed record TaxRatePatchBody(string? Name, decimal? RatePercent, DateOnly? ValidFrom, DateOnly? ValidTo, bool? IsStandard);
 
-    private static readonly string[] InvoicePatchNames = ["customerCompanyId", "currency", "issueDate", "taxPointDate", "dueDate", "paymentTermDays", "printLanguage", "isReverseCharge", "bankAccountId", "note", "conversionRate", "paymentMethod", "paidAtConfirmation"];
-    private static readonly string[] InvoicePatchNumbers = ["paymentTermDays", "conversionRate"];
+    private static readonly string[] InvoicePatchNames = ["customerCompanyId", "currency", "issueDate", "taxPointDate", "dueDate", "paymentTermDays", "printLanguage", "isReverseCharge", "bankAccountId", "note", "conversionRate", "paymentMethod", "paidAtConfirmation", "discountPercent"];
+    private static readonly string[] InvoicePatchNumbers = ["paymentTermDays", "conversionRate", "discountPercent"];
     private static readonly string[] InvoicePatchBooleans = ["isReverseCharge", "paidAtConfirmation"];
-    private static readonly string[] LinePatchNames = ["narration", "quantity", "unitPrice", "lineTotal", "taxRateId", "productId"];
-    private static readonly string[] LinePatchNumbers = ["quantity", "unitPrice", "lineTotal"];
+    private static readonly string[] LinePatchNames = ["narration", "quantity", "unitPrice", "lineTotal", "taxRateId", "productId", "discountPercent"];
+    private static readonly string[] LinePatchNumbers = ["quantity", "unitPrice", "lineTotal", "discountPercent"];
     private static readonly string[] SellerPatchNames = ["defaultCurrency", "accountingCurrency", "defaultPaymentTermDays", "defaultPrintLanguage", "defaultPaymentMethod"];
     private static readonly string[] SellerPatchNumbers = ["defaultPaymentTermDays"];
     private static readonly string[] TaxRatePatchNumbers = ["ratePercent"];
 
-    private static VatRowResponse Show(InvoiceVatRow r) => new(r.RatePercent, r.Base, r.Vat, r.Total, r.BaseAccounting, r.VatAccounting, r.TotalAccounting);
+    private static VatRowResponse Show(InvoiceVatRow r) => new(r.RatePercent, r.Base, r.Vat, r.Total, r.BaseAccounting, r.VatAccounting, r.TotalAccounting, r.Discount);
 
     private static InvoiceResponse Show(Invoice i, bool withLines = true) => new(
         i.Id, i.Status, i.DocumentNumber, i.SellerId, i.CustomerCompanyId, i.Currency, i.IssueDate, i.TaxPointDate, i.DueDate, i.PaymentTermDays, i.PrintLanguage, i.IsReverseCharge, i.BankAccountId, i.Note, i.ConversionRate,
         i.TotalLines, i.GrandTotal, i.TotalLinesAccounting, i.GrandTotalAccounting,
-        withLines ? [.. i.Lines.OrderBy(static l => l.Position).Select(static l => new InvoiceLineResponse(l.Id, l.Position, l.ProductId, l.Narration, l.Quantity, l.UnitPrice, l.TaxRateId, l.TaxRatePercent, l.LineTotal, l.AgreedPrice))] : [],
+        withLines ? [.. i.Lines.OrderBy(static l => l.Position).Select(static l => new InvoiceLineResponse(l.Id, l.Position, l.ProductId, l.Narration, l.Quantity, l.UnitPrice, l.TaxRateId, l.TaxRatePercent, l.LineTotal, l.AgreedPrice, l.DiscountPercent, l.UnitPrice is { } unit ? InvoiceCalculator.LineTotal(l.Quantity, unit) - l.LineTotal : 0m))] : [],
         withLines ? [.. i.VatRows.OrderBy(static r => r.RatePercent).Select(Show)] : [],
         i.Version, i.CreatedAt, i.UpdatedAt, i.ConfirmedAt, i.PaymentMethod, i.PaidAtConfirmation, i.PaymentState, i.PaidAmount, i.PaymentStateVersion, i.PaymentStateAsOf,
-        i.IsDraft ? null : i.CreditedTotal, i.IsDraft ? null : i.CreditedTotalAccounting, i.Outstanding, i.SourceModule is null ? null : new InvoiceSourceResponse(i.SourceModule, i.SourceType!, i.SourceId!, i.SourceLabel));
+        i.IsDraft ? null : i.CreditedTotal, i.IsDraft ? null : i.CreditedTotalAccounting, i.Outstanding, i.SourceModule is null ? null : new InvoiceSourceResponse(i.SourceModule, i.SourceType!, i.SourceId!, i.SourceLabel), i.DiscountPercent, i.TotalLines is { } sum ? sum + i.VatRows.Sum(static r => r.Discount) : null);
 
     private static SellerResponse Show(Seller s) => new(
         s.Id, s.CompanyId, s.DefaultCurrency, s.AccountingCurrency, s.DefaultPaymentTermDays, s.DefaultPrintLanguage, s.Status,
@@ -433,7 +435,7 @@ public static class InvoicingEndpoints
         var invoice = await service.GetRequiredAsync(ParseId(invoiceId), context.RequestAborted).ConfigureAwait(false);
         var totals = InvoiceService.Preview(invoice);
         return Results.Ok(new InvoicePreviewResponse(totals.TotalLines, totals.GrandTotal, totals.TotalLinesAccounting, totals.GrandTotalAccounting,
-            [.. totals.Rows.Select(static r => new VatRowResponse(r.RatePercent, r.Base, r.Vat, r.Total, r.BaseAccounting, r.VatAccounting, r.TotalAccounting))]));
+            [.. totals.Rows.Select(static r => new VatRowResponse(r.RatePercent, r.Base, r.Vat, r.Total, r.BaseAccounting, r.VatAccounting, r.TotalAccounting, r.Discount))], totals.TotalLines + totals.Rows.Sum(static r => r.Discount)));
     }
 
     private static async Task<IResult> PrintAsync(string invoiceId, HttpContext context, InvoiceService service)

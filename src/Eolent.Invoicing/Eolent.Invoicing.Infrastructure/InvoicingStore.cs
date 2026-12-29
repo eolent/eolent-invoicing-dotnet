@@ -209,6 +209,7 @@ public sealed class InvoicingModel : IModuleModel
             invoice.Property(static i => i.SourceLabel).HasMaxLength(255);
             invoice.Property(static i => i.SourceKey).HasMaxLength(64).IsFixedLength();
             invoice.HasIndex(static i => new { i.TenantId, i.SourceKey }).IsUnique();
+            invoice.Property(static i => i.DiscountPercent).HasPrecision(5, 2).HasDefaultValue(0m);
             invoice.Ignore(static i => i.IsDraft);
             invoice.Ignore(static i => i.IsCreditNote);
             invoice.Ignore(static i => i.Outstanding);
@@ -254,6 +255,7 @@ public sealed class InvoicingModel : IModuleModel
         modelBuilder.Entity<InvoiceLine>(line =>
         {
             line.Property(static l => l.AgreedPrice).HasDefaultValue(false);
+            line.Property(static l => l.DiscountPercent).HasPrecision(5, 2).HasDefaultValue(0m);
             line.ToTable("invoicing_invoice_line");
             line.HasKey(static l => l.Id);
             line.Property(static l => l.Id).ValueGeneratedNever();
@@ -271,6 +273,7 @@ public sealed class InvoicingModel : IModuleModel
 
         modelBuilder.Entity<InvoiceVatRow>(row =>
         {
+            row.Property(static r => r.Discount).HasPrecision(14, 2).HasDefaultValue(0m);
             row.ToTable("invoicing_invoice_vat_row");
             row.HasKey(static r => r.Id);
             row.Property(static r => r.Id).ValueGeneratedNever();

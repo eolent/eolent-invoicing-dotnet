@@ -20,7 +20,8 @@ public sealed record InvoiceSource(string Module, string Type, string Id, string
 /// <param name="LineTotal">A typed total, used only when there is no unit price.</param>
 /// <param name="ProductId">The product.</param>
 /// <param name="AgreedPrice">The unit price is agreed in the source (PRD O4): it is required, the price lists do not replace it, and it is kept until a user changes it.</param>
-public sealed record SourcedInvoiceLine(string Narration, decimal Quantity, Guid TaxRateId, decimal? UnitPrice = null, decimal? LineTotal = null, Guid? ProductId = null, bool AgreedPrice = false);
+/// <param name="DiscountPercent">The line discount, 0 to 100 with up to two decimals; only on a line with a unit price (PRD DC1, DC6).</param>
+public sealed record SourcedInvoiceLine(string Narration, decimal Quantity, Guid TaxRateId, decimal? UnitPrice = null, decimal? LineTotal = null, Guid? ProductId = null, bool AgreedPrice = false, decimal? DiscountPercent = null);
 
 /// <summary>A draft invoice another module asks for (PRD O1). What is left out is defaulted as for a draft made in Invoicing.</summary>
 /// <param name="Source">Where it comes from.</param>

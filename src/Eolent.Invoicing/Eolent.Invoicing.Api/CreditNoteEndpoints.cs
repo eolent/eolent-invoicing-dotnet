@@ -17,7 +17,7 @@ using Microsoft.AspNetCore.Routing;
 namespace Eolent.Invoicing.Api;
 
 /// <summary>A line of a credit note as the API shows it: quantity and total are signed differences; <c>invoiceLineId</c> is set when it was credited by line.</summary>
-public sealed record CreditNoteLineResponse(Guid Id, int Position, Guid? InvoiceLineId, Guid? ProductId, string Narration, decimal Quantity, decimal? UnitPrice, Guid TaxRateId, decimal TaxRatePercent, decimal LineTotal);
+public sealed record CreditNoteLineResponse(Guid Id, int Position, Guid? InvoiceLineId, Guid? ProductId, string Narration, decimal Quantity, decimal? UnitPrice, Guid TaxRateId, decimal TaxRatePercent, decimal LineTotal, decimal DiscountPercent);
 
 /// <summary>
 /// A credit note as the API shows it. Every amount and quantity is a signed difference: what reduces the invoice is negative (PRD CN8). A draft shows the totals and VAT rows a confirmation now would store; the list
@@ -49,7 +49,8 @@ public sealed record CreditNoteResponse(
     string Version,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
-    DateTimeOffset? ConfirmedAt);
+    DateTimeOffset? ConfirmedAt,
+    decimal DiscountPercent);
 
 /// <summary>The envelope of a list of credit notes; the items carry no lines.</summary>
 public sealed record CreditNoteListResponse(IReadOnlyList<CreditNoteResponse> Items, string? NextCursor, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? TotalCount = null);
@@ -150,13 +151,13 @@ public static class CreditNoteEndpoints
     {
         var lines = withLines ? n.Lines.OrderBy(static l => l.Position).ToList() : [];
         IReadOnlyList<VatRowResponse> rows = !withLines ? []
-            : draft is null ? [.. n.VatRows.OrderBy(static r => r.RatePercent).Select(static r => new VatRowResponse(r.RatePercent, r.Base, r.Vat, r.Total, r.BaseAccounting, r.VatAccounting, r.TotalAccounting))]
-            : [.. draft.Totals.Rows.Select(static r => new VatRowResponse(r.RatePercent, r.Base, r.Vat, r.Total, r.BaseAccounting, r.VatAccounting, r.TotalAccounting))];
+            : draft is null ? [.. n.VatRows.OrderBy(static r => r.RatePercent).Select(static r => new VatRowResponse(r.RatePercent, r.Base, r.Vat, r.Total, r.BaseAccounting, r.VatAccounting, r.TotalAccounting, r.Discount))]
+            : [.. draft.Totals.Rows.Select(static r => new VatRowResponse(r.RatePercent, r.Base, r.Vat, r.Total, r.BaseAccounting, r.VatAccounting, r.TotalAccounting, r.Discount))];
         return new CreditNoteResponse(
             n.Id, n.Status, n.DocumentNumber, n.CorrectsInvoiceId!.Value, n.CorrectedDocumentNumber, n.SellerId, n.CustomerCompanyId, n.Currency, n.IssueDate, n.TaxPointDate, n.PrintLanguage, n.IsReverseCharge, n.PaymentMethod, n.Reason, n.Note, n.ConversionRate,
             draft?.Totals.TotalLines ?? n.TotalLines, draft?.Totals.GrandTotal ?? n.GrandTotal, draft?.Totals.TotalLinesAccounting ?? n.TotalLinesAccounting, draft?.Totals.GrandTotalAccounting ?? n.GrandTotalAccounting,
-            [.. lines.Select((l, i) => new CreditNoteLineResponse(l.Id, l.Position, l.CorrectsLineId, l.ProductId, l.Narration, l.Quantity, l.UnitPrice, l.TaxRateId, l.TaxRatePercent, draft?.LineTotals[i] ?? l.LineTotal))],
-            rows, n.Version, n.CreatedAt, n.UpdatedAt, n.ConfirmedAt);
+            [.. lines.Select((l, i) => new CreditNoteLineResponse(l.Id, l.Position, l.CorrectsLineId, l.ProductId, l.Narration, l.Quantity, l.UnitPrice, l.TaxRateId, l.TaxRatePercent, draft?.LineTotals[i] ?? l.LineTotal, l.DiscountPercent))],
+            rows, n.Version, n.CreatedAt, n.UpdatedAt, n.ConfirmedAt, n.DiscountPercent);
     }
 
     // A draft is shown with what a confirmation now would store (CN10).

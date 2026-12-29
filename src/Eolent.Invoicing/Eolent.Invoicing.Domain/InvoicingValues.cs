@@ -138,7 +138,11 @@ public static partial class NumberFormat
 /// <param name="BaseAccounting">The base in the accounting currency.</param>
 /// <param name="VatAccounting">The VAT in the accounting currency.</param>
 /// <param name="TotalAccounting">Base plus VAT in the accounting currency.</param>
-public sealed record VatSummaryRow(decimal RatePercent, decimal Base, decimal Vat, decimal Total, decimal BaseAccounting, decimal VatAccounting, decimal TotalAccounting);
+public sealed record VatSummaryRow(decimal RatePercent, decimal Base, decimal Vat, decimal Total, decimal BaseAccounting, decimal VatAccounting, decimal TotalAccounting)
+{
+    /// <summary>The document discount of the rate (PRD DC2): the base plus this is the sum of the line totals.</summary>
+    public decimal Discount { get; init; }
+}
 
 /// <summary>The totals of an invoice (PRD I3).</summary>
 /// <param name="TotalLines">The sum of the line totals.</param>

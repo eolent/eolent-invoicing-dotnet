@@ -117,6 +117,9 @@ public sealed class Invoice : ITenantScoped, IVersioned, IRequiresNumber
     /// <summary>A hash of module, type and id, unique in a tenant (PRD O2); exact whatever the collation of the database.</summary>
     public string? SourceKey { get; set; }
 
+    /// <summary>The document discount in percent (PRD DC2), 0 to 100.</summary>
+    public decimal DiscountPercent { get; set; }
+
     /// <summary>A free note.</summary>
     public string? Note { get; set; }
 
@@ -191,7 +194,7 @@ public sealed class Invoice : ITenantScoped, IVersioned, IRequiresNumber
     public bool IsCreditNote => DocumentType == DocumentTypes.CreditNote;
 
     /// <summary>Computes the totals of the lines as they are now (PRD I3, I7).</summary>
-    public InvoiceTotals Calculate() => InvoiceCalculator.Calculate(Lines.Select(static l => (l.LineTotal, l.TaxRatePercent)), ConversionRate);
+    public InvoiceTotals Calculate() => InvoiceCalculator.Calculate(Lines.Select(static l => (l.LineTotal, l.TaxRatePercent)), ConversionRate, DiscountPercent);
 
     /// <summary>
     /// Asks the sequence service for the next number of the seller's series; the data layer takes it inside the transaction of the save and calls <see cref="AssignNumber"/>.
@@ -248,6 +251,9 @@ public sealed class InvoiceLine : ITenantScoped
     /// <summary>The rate in percent at the time the line was written: a later change of the tax rate does not change the line.</summary>
     public decimal TaxRatePercent { get; set; }
 
+    /// <summary>The line discount in percent (PRD DC1), 0 to 100; 0 for a line without a unit price.</summary>
+    public decimal DiscountPercent { get; set; }
+
     /// <summary>Whether the unit price is agreed in the source of the invoice (PRD O4): price lists do not replace it, until a user changes it.</summary>
     public bool AgreedPrice { get; set; }
 
@@ -272,6 +278,9 @@ public sealed class InvoiceVatRow : ITenantScoped
 
     /// <summary>The rate in percent.</summary>
     public decimal RatePercent { get; set; }
+
+    /// <summary>The document discount of the rate (PRD DC2): <see cref="Base"/> plus this is the sum of the line totals. Negative on a credit note.</summary>
+    public decimal Discount { get; set; }
 
     /// <summary>The base.</summary>
     public decimal Base { get; set; }

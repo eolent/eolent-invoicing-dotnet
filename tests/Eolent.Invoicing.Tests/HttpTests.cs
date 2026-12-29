@@ -532,4 +532,67 @@ public sealed class HttpTests : IDisposable
             await ExpectAsync(await client.GetAsync("/api/v1/invoices?" + wrong), HttpStatusCode.BadRequest);
         }
     }
+
+    [Fact]
+    [Trait("requirement", "DC1")]
+    [Trait("requirement", "DC2")]
+    [Trait("requirement", "DC3")]
+    [Trait("requirement", "DC4")]
+    [Trait("requirement", "DC5")]
+    [Trait("requirement", "DC6")]
+    public async Task Discounts_are_set_shown_printed_duplicated_and_credited()
+    {
+        var client = _host.Client(InvoicingHost.Admin);
+        var world = await SetUpAsync(client);
+        var (id, tag) = await DraftAsync(client, world);
+        var url = $"/api/v1/invoices/{id}";
+        async Task<string> SendAsync(HttpMethod method, string path, object body, HttpStatusCode status = HttpStatusCode.OK)
+        {
+            var type = method == HttpMethod.Patch ? "application/merge-patch+json" : "application/json";
+            var response = await ExpectAsync(await client.SendAsync(Request(method, path, body, tag, Guid.NewGuid().ToString(), type)), status);
+            return status is HttpStatusCode.OK or HttpStatusCode.Created ? tag = response.Headers.ETag!.Tag : await response.Content.ReadAsStringAsync();
+        }
+
+        await SendAsync(HttpMethod.Post, url + "/lines", new { taxRateId = world.Standard, narration = "Chairs", quantity = 3, unitPrice = 33.33m, discountPercent = 10 }, HttpStatusCode.Created);
+        await SendAsync(HttpMethod.Post, url + "/lines", new { taxRateId = world.Reduced, narration = "Delivery", lineTotal = 50 }, HttpStatusCode.Created);
+        Assert.Contains("discountPercent", await SendAsync(HttpMethod.Post, url + "/lines", new { taxRateId = world.Reduced, narration = "Typed", lineTotal = 5, discountPercent = 1 }, HttpStatusCode.BadRequest), StringComparison.Ordinal);
+        foreach (var wrong in new[] { -1m, 100.01m, 1.005m })
+        {
+            await SendAsync(HttpMethod.Patch, url, new { discountPercent = wrong }, HttpStatusCode.BadRequest);
+        }
+
+        await SendAsync(HttpMethod.Patch, url, new { discountPercent = 5 });
+
+        var preview = await InvoicingHost.ReadAsync(await client.GetAsync(url + "/preview"));
+        // 3 x 33.33 less 10 % = 89.99; less 5 % = 85.49; 50 less 5 % = 47.50.
+        Assert.Equal((139.99m, 132.99m), (preview.GetProperty("subtotal").GetDecimal(), preview.GetProperty("totalLines").GetDecimal()));
+        Assert.Equal([2.50m, 4.50m], preview.GetProperty("vatRows").EnumerateArray().Select(static r => r.GetProperty("discount").GetDecimal()));
+
+        await SendAsync(HttpMethod.Post, url + "/confirm", new { });
+        var invoice = await InvoicingHost.ReadAsync(await client.GetAsync(url));
+        Assert.Equal((5m, 139.99m, 132.99m), (invoice.GetProperty("discountPercent").GetDecimal(), invoice.GetProperty("subtotal").GetDecimal(), invoice.GetProperty("totalLines").GetDecimal()));
+        var line = invoice.GetProperty("lines")[0];
+        Assert.Equal((33.33m, 10m, 10.00m, 89.99m), (line.GetProperty("unitPrice").GetDecimal(), line.GetProperty("discountPercent").GetDecimal(), line.GetProperty("discountAmount").GetDecimal(), line.GetProperty("lineTotal").GetDecimal()));
+
+        var printed = await (await client.GetAsync(url + "/print")).Content.ReadAsStringAsync();
+        foreach (var text in new[] { "Sleva %", "Mezisoučet: 139.99", "Sleva na fakturu: 5 %", "-4.50", "85.49" })
+        {
+            Assert.Contains(text, printed, StringComparison.Ordinal);
+        }
+
+        var copy = await InvoicingHost.ReadAsync(await ExpectAsync(await client.SendAsync(Request(HttpMethod.Post, url + "/duplicate", key: "d")), HttpStatusCode.Created));
+        Assert.Equal((5m, 10m, 89.99m), (copy.GetProperty("discountPercent").GetDecimal(), copy.GetProperty("lines")[0].GetProperty("discountPercent").GetDecimal(), copy.GetProperty("lines")[0].GetProperty("lineTotal").GetDecimal()));
+
+        var note = await InvoicingHost.ReadAsync(await ExpectAsync(await client.SendAsync(Request(HttpMethod.Post, url + "/credit-notes", new { taxPointDate = "2026-11-24", reason = "Returned" }, key: "cn")), HttpStatusCode.Created));
+        Assert.Equal((5m, 10m, -132.99m), (note.GetProperty("discountPercent").GetDecimal(), note.GetProperty("lines")[0].GetProperty("discountPercent").GetDecimal(), note.GetProperty("totalLines").GetDecimal()));
+        Assert.Equal(-invoice.GetProperty("grandTotal").GetDecimal(), note.GetProperty("grandTotal").GetDecimal());
+        Assert.Equal([-2.50m, -4.50m], note.GetProperty("vatRows").EnumerateArray().Select(static r => r.GetProperty("discount").GetDecimal()));
+
+        // A typed total takes the discount of the line away.
+        (id, tag) = (copy.GetProperty("id").GetString()!, "\"" + copy.GetProperty("version").GetString() + "\"");
+        var lineId = copy.GetProperty("lines")[0].GetProperty("id").GetString();
+        await SendAsync(HttpMethod.Patch, $"/api/v1/invoices/{id}/lines/{lineId}", new { lineTotal = 70 });
+        var changed = (await InvoicingHost.ReadAsync(await client.GetAsync($"/api/v1/invoices/{id}"))).GetProperty("lines")[0];
+        Assert.Equal((0m, 70m, 0m), (changed.GetProperty("discountPercent").GetDecimal(), changed.GetProperty("lineTotal").GetDecimal(), changed.GetProperty("discountAmount").GetDecimal()));
+    }
 }
