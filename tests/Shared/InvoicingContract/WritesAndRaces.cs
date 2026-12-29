@@ -86,6 +86,23 @@ public abstract partial class InvoicingDataContract
 
     [Fact]
     [Trait("requirement", "S3")]
+    public async Task A_dropped_connection_in_a_whole_write_asks_the_client_to_try_again()
+    {
+        var database = Guid.NewGuid().ToString();
+        var commands = new Commands();
+        using var host = Host(database, commands);
+        using var tenant = AmbientTenantContext.Use(TenantA);
+        var (seller, _) = await SetUpAsync(host);
+
+        // The providers take a time-out for a failure that may pass and would run the work again, which it cannot be.
+        commands.Before("INSERT INTO invoicing_number_series", static () => throw new TimeoutException("The connection was lost."));
+        var refused = await Assert.ThrowsAsync<EolentUnavailableException>(() => WithSellerAsync(host, seller, static (s, x) => s.AddSeriesAsync(x, new CreateSeries("B{counter:000}", 1), CancellationToken.None)));
+        Assert.NotNull(refused.InnerException);
+        Assert.True(Assert.Single((await ReadSellerAsync(host, seller)).Series).IsActive);
+    }
+
+    [Fact]
+    [Trait("requirement", "S3")]
     public async Task The_default_bank_account_is_added_chosen_and_removed_whole_or_not_at_all()
     {
         var database = Guid.NewGuid().ToString();

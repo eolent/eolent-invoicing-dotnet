@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Eolent.Invoicing.Application;
 using Eolent.Invoicing.Domain;
 using Eolent.Kernel.Data;
+using Eolent.Kernel.Errors;
 using Microsoft.EntityFrameworkCore;
 
 namespace Eolent.Invoicing.Infrastructure;
@@ -675,19 +676,26 @@ public sealed class EfSellerStore : ISellerStore
             return;
         }
 
-        var ran = false;
+        Exception? first = null;
         await _context.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
         {
-            // The work changes tracked entities and cannot be run a second time: a provider set up to retry must not repeat it.
-            if (ran)
+            // The work changes tracked entities and cannot be run a second time. A transient failure, which the strategy would repeat, is answered as one: nothing was saved, and the client may ask again.
+            if (first is not null)
             {
-                throw new InvalidOperationException("The write failed and cannot be repeated within the same request.");
+                throw new EolentUnavailableException("The write failed and cannot be repeated within the same request.", first);
             }
 
-            ran = true;
-            await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
-            await work().ConfigureAwait(false);
-            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+                await work().ConfigureAwait(false);
+                await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception exception)
+            {
+                first = exception;
+                throw;
+            }
         }).ConfigureAwait(false);
     }
 }
