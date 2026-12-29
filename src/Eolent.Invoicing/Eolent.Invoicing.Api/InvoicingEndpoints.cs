@@ -192,7 +192,7 @@ public static class InvoicingEndpoints
             .EolentOperation(Module, "invoicingInvoicesPrintLinkCreate", Tenancy.TenantScoped, "Invoice", "A print link: a URL on this API that opens the printable page of a confirmed invoice once, within one minute, without any other credential. A draft is not printed: 409.")
             .Produces<PrintLinkResponse>(StatusCodes.Status201Created);
         endpoints.MapGet("/api/v1/print/{token}", (Func<string, HttpContext, PrintLinkService, Task<IResult>>)OpenPrintLinkAsync)
-            .EolentOperation(Module, "invoicingPrintLinksOpen", Tenancy.None, null, "The printable invoice of a print link, as an HTML page with a strict Content-Security-Policy. The link is the only credential; it is consumed by the first request, and a repeat, an expired or an unknown link is 410.")
+            .EolentOperation(Module, "invoicingPrintLinksOpen", Tenancy.None, null, "The printable invoice or credit note of a print link, as an HTML page with a strict Content-Security-Policy. The link is the only credential; it is consumed by the first request, and a repeat, an expired or an unknown link is 410.")
             .Produces(StatusCodes.Status200OK, contentType: "text/html")
             .ProducesProblem(StatusCodes.Status410Gone);
         endpoints.MapPost("/api/v1/invoices/{invoiceId}/duplicate", (Func<string, HttpContext, InvoiceService, Task<IResult>>)DuplicateAsync)
@@ -431,7 +431,12 @@ public static class InvoicingEndpoints
     private static async Task<IResult> CreatePrintLinkAsync(string invoiceId, HttpContext context, InvoiceService invoices, PrintLinkService links)
     {
         var invoice = await invoices.GetRequiredAsync(ParseId(invoiceId), context.RequestAborted).ConfigureAwait(false);
-        var link = await links.CreateAsync(invoice, context.RequestAborted).ConfigureAwait(false);
+        return await PrintLinkAsync(invoice, context, links).ConfigureAwait(false);
+    }
+
+    internal static async Task<IResult> PrintLinkAsync(Invoice document, HttpContext context, PrintLinkService links)
+    {
+        var link = await links.CreateAsync(document, context.RequestAborted).ConfigureAwait(false);
         // The public address of the API: configured (Invoicing:PublicBaseUrl) behind a proxy that does not forward the host reliably, otherwise the address the request came to.
         var configured = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetService<Microsoft.Extensions.Configuration.IConfiguration>(context.RequestServices)?["Invoicing:PublicBaseUrl"];
         var origin = string.IsNullOrWhiteSpace(configured) ? $"{context.Request.Scheme}://{context.Request.Host}{context.Request.PathBase}" : configured.TrimEnd('/');

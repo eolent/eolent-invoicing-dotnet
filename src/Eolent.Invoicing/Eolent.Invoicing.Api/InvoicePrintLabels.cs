@@ -81,6 +81,12 @@ public static class InvoicePrintLabels
             ["method.virtualAsset"] = "Virtual asset",
             ["method.offset"] = "Offset",
             ["method.other"] = "Other",
+            ["creditNote.title"] = "Credit note",
+            ["creditNote.corrects"] = "Corrects invoice",
+            ["creditNote.reason"] = "Reason for the correction",
+            ["creditNote.date"] = "Date of correction",
+            ["creditNote.total"] = "Total difference",
+            ["creditNote.rate"] = "Conversion rate",
         },
         ["cs"] = new Dictionary<string, string>(StringComparer.Ordinal)
         {
@@ -117,6 +123,12 @@ public static class InvoicePrintLabels
             ["method.virtualAsset"] = "Virtuální aktivum",
             ["method.offset"] = "Zápočet",
             ["method.other"] = "Jiný",
+            ["creditNote.title"] = "Opravný daňový doklad",
+            ["creditNote.corrects"] = "Opravovaná faktura",
+            ["creditNote.reason"] = "Důvod opravy",
+            ["creditNote.date"] = "Datum opravy",
+            ["creditNote.total"] = "Celkový rozdíl",
+            ["creditNote.rate"] = "Směnný kurz",
         },
         ["de"] = new Dictionary<string, string>(StringComparer.Ordinal)
         {
@@ -153,6 +165,12 @@ public static class InvoicePrintLabels
             ["method.virtualAsset"] = "Virtueller Vermögenswert",
             ["method.offset"] = "Verrechnung",
             ["method.other"] = "Sonstige",
+            ["creditNote.title"] = "Rechnungskorrektur",
+            ["creditNote.corrects"] = "Korrigierte Rechnung",
+            ["creditNote.reason"] = "Grund der Korrektur",
+            ["creditNote.date"] = "Datum der Korrektur",
+            ["creditNote.total"] = "Differenz insgesamt",
+            ["creditNote.rate"] = "Umrechnungskurs",
         },
         ["es"] = new Dictionary<string, string>(StringComparer.Ordinal)
         {
@@ -189,6 +207,12 @@ public static class InvoicePrintLabels
             ["method.virtualAsset"] = "Activo virtual",
             ["method.offset"] = "Compensación",
             ["method.other"] = "Otro",
+            ["creditNote.title"] = "Factura rectificativa",
+            ["creditNote.corrects"] = "Factura rectificada",
+            ["creditNote.reason"] = "Motivo de la rectificación",
+            ["creditNote.date"] = "Fecha de la rectificación",
+            ["creditNote.total"] = "Diferencia total",
+            ["creditNote.rate"] = "Tipo de cambio",
         },
         ["fr"] = new Dictionary<string, string>(StringComparer.Ordinal)
         {
@@ -225,6 +249,12 @@ public static class InvoicePrintLabels
             ["method.virtualAsset"] = "Actif virtuel",
             ["method.offset"] = "Compensation",
             ["method.other"] = "Autre",
+            ["creditNote.title"] = "Avoir",
+            ["creditNote.corrects"] = "Facture rectifiée",
+            ["creditNote.reason"] = "Motif de la correction",
+            ["creditNote.date"] = "Date de la correction",
+            ["creditNote.total"] = "Différence totale",
+            ["creditNote.rate"] = "Taux de change",
         },
         ["it"] = new Dictionary<string, string>(StringComparer.Ordinal)
         {
@@ -261,6 +291,12 @@ public static class InvoicePrintLabels
             ["method.virtualAsset"] = "Attività virtuale",
             ["method.offset"] = "Compensazione",
             ["method.other"] = "Altro",
+            ["creditNote.title"] = "Nota di credito",
+            ["creditNote.corrects"] = "Fattura rettificata",
+            ["creditNote.reason"] = "Motivo della rettifica",
+            ["creditNote.date"] = "Data della rettifica",
+            ["creditNote.total"] = "Differenza totale",
+            ["creditNote.rate"] = "Tasso di cambio",
         },
         ["pt-BR"] = new Dictionary<string, string>(StringComparer.Ordinal)
         {
@@ -297,6 +333,12 @@ public static class InvoicePrintLabels
             ["method.virtualAsset"] = "Ativo virtual",
             ["method.offset"] = "Compensação",
             ["method.other"] = "Outro",
+            ["creditNote.title"] = "Nota de crédito",
+            ["creditNote.corrects"] = "Fatura corrigida",
+            ["creditNote.reason"] = "Motivo da correção",
+            ["creditNote.date"] = "Data da correção",
+            ["creditNote.total"] = "Diferença total",
+            ["creditNote.rate"] = "Taxa de câmbio",
         },
         ["pl"] = new Dictionary<string, string>(StringComparer.Ordinal)
         {
@@ -333,6 +375,12 @@ public static class InvoicePrintLabels
             ["method.virtualAsset"] = "Aktywo wirtualne",
             ["method.offset"] = "Potrącenie",
             ["method.other"] = "Inny",
+            ["creditNote.title"] = "Faktura korygująca",
+            ["creditNote.corrects"] = "Korygowana faktura",
+            ["creditNote.reason"] = "Przyczyna korekty",
+            ["creditNote.date"] = "Data korekty",
+            ["creditNote.total"] = "Łączna różnica",
+            ["creditNote.rate"] = "Kurs przeliczeniowy",
         },
         ["nl"] = new Dictionary<string, string>(StringComparer.Ordinal)
         {
@@ -369,6 +417,12 @@ public static class InvoicePrintLabels
             ["method.virtualAsset"] = "Virtueel actief",
             ["method.offset"] = "Verrekening",
             ["method.other"] = "Overig",
+            ["creditNote.title"] = "Creditnota",
+            ["creditNote.corrects"] = "Gecorrigeerde factuur",
+            ["creditNote.reason"] = "Reden van de correctie",
+            ["creditNote.date"] = "Datum van de correctie",
+            ["creditNote.total"] = "Totaal verschil",
+            ["creditNote.rate"] = "Wisselkoers",
         },
         ["sk"] = new Dictionary<string, string>(StringComparer.Ordinal)
         {
@@ -405,6 +459,12 @@ public static class InvoicePrintLabels
             ["method.virtualAsset"] = "Virtuálne aktívum",
             ["method.offset"] = "Zápočet",
             ["method.other"] = "Iný",
+            ["creditNote.title"] = "Opravná faktúra",
+            ["creditNote.corrects"] = "Opravovaná faktúra",
+            ["creditNote.reason"] = "Dôvod opravy",
+            ["creditNote.date"] = "Dátum opravy",
+            ["creditNote.total"] = "Celkový rozdiel",
+            ["creditNote.rate"] = "Výmenný kurz",
         },
         ["ja"] = new Dictionary<string, string>(StringComparer.Ordinal)
         {
@@ -441,6 +501,12 @@ public static class InvoicePrintLabels
             ["method.virtualAsset"] = "暗号資産",
             ["method.offset"] = "相殺",
             ["method.other"] = "その他",
+            ["creditNote.title"] = "クレジットノート",
+            ["creditNote.corrects"] = "訂正対象の請求書",
+            ["creditNote.reason"] = "訂正の理由",
+            ["creditNote.date"] = "訂正日",
+            ["creditNote.total"] = "差額合計",
+            ["creditNote.rate"] = "換算レート",
         },
         ["zh-Hans"] = new Dictionary<string, string>(StringComparer.Ordinal)
         {
@@ -477,6 +543,12 @@ public static class InvoicePrintLabels
             ["method.virtualAsset"] = "虚拟资产",
             ["method.offset"] = "抵销",
             ["method.other"] = "其他",
+            ["creditNote.title"] = "贷项通知单",
+            ["creditNote.corrects"] = "被更正的发票",
+            ["creditNote.reason"] = "更正原因",
+            ["creditNote.date"] = "更正日期",
+            ["creditNote.total"] = "差额合计",
+            ["creditNote.rate"] = "汇率",
         },
     });
 

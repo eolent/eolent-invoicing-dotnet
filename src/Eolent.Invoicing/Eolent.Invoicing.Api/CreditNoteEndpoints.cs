@@ -122,6 +122,26 @@ public static class CreditNoteEndpoints
             .RequiresIfMatch()
             .EmitsETag()
             .Produces<CreditNoteResponse>(StatusCodes.Status200OK);
+        endpoints.MapGet("/api/v1/credit-notes/{creditNoteId}/print", (Func<string, HttpContext, CreditNoteService, Task<IResult>>)PrintAsync)
+            .RequirePermission("Invoicing.CreditNotes.Read")
+            .EolentOperation(InvoicingEndpoints.Module, "invoicingCreditNotesPrint", Tenancy.TenantScoped, "Invoice", "The printable credit note as an HTML page. A draft is not printed: 409.")
+            .Produces(StatusCodes.Status200OK, contentType: "text/html");
+        endpoints.MapPost("/api/v1/credit-notes/{creditNoteId}/print-link", (Func<string, HttpContext, CreditNoteService, PrintLinkService, Task<IResult>>)CreatePrintLinkAsync)
+            .RequirePermission("Invoicing.CreditNotes.Read")
+            .EolentOperation(InvoicingEndpoints.Module, "invoicingCreditNotesPrintLinkCreate", Tenancy.TenantScoped, "Invoice", "A print link of a confirmed credit note: a URL on this API that opens the printable page once, within one minute, without any other credential. A draft is not printed: 409.")
+            .Produces<PrintLinkResponse>(StatusCodes.Status201Created);
+    }
+
+    private static async Task<IResult> PrintAsync(string creditNoteId, HttpContext context, CreditNoteService service)
+    {
+        var note = await service.GetRequiredAsync(ParseId(creditNoteId), context.RequestAborted).ConfigureAwait(false);
+        return note.IsDraft ? throw EolentException.Of("Invoicing.CreditNote.NotConfirmed", 409) : Results.Content(InvoicePrint.Render(note), "text/html; charset=utf-8");
+    }
+
+    private static async Task<IResult> CreatePrintLinkAsync(string creditNoteId, HttpContext context, CreditNoteService service, PrintLinkService links)
+    {
+        var note = await service.GetRequiredAsync(ParseId(creditNoteId), context.RequestAborted).ConfigureAwait(false);
+        return await InvoicingEndpoints.PrintLinkAsync(note, context, links).ConfigureAwait(false);
     }
 
     private static Guid ParseId(string text) => Guid.TryParse(text, out var id) ? id : throw EolentException.NotFound();

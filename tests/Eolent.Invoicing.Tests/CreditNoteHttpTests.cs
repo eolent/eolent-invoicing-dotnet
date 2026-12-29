@@ -114,12 +114,27 @@ public sealed class CreditNoteHttpTests : IDisposable
         await SendAsync(client, HttpMethod.Delete, $"/api/v1/invoices/{id}", HttpStatusCode.NotFound, ifMatch: final);
         await SendAsync(client, HttpMethod.Get, $"/api/v1/credit-notes/{sold.Invoice}", HttpStatusCode.NotFound);
 
+        // A confirmed credit note is printed and has print links.
+        var printed = await SendAsync(client, HttpMethod.Get, url + "/print", HttpStatusCode.OK);
+        Assert.Contains(sold.Number, await printed.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        var link = (await ReadAsync(client, HttpMethod.Post, url + "/print-link", HttpStatusCode.Created)).Body.GetProperty("url").GetString()!;
+        var page = await SendAsync(_host.Anonymous(), HttpMethod.Get, new Uri(link).PathAndQuery, HttpStatusCode.OK);
+        var html = await page.Content.ReadAsStringAsync();
+        Assert.Contains("CN2026001", html, StringComparison.Ordinal);
+        Assert.Contains("<strong>" + sold.Number, html, StringComparison.Ordinal);
+        await SendAsync(_host.Anonymous(), HttpMethod.Get, new Uri(link).PathAndQuery, HttpStatusCode.Gone);
+
         // The invoice and the list say what was credited against it; a draft invoice says nothing.
         var read = (await ReadAsync(client, HttpMethod.Get, "/api/v1/invoices/" + sold.Invoice, HttpStatusCode.OK)).Body;
         Assert.Equal((-60.5m, -60.5m, 121m), (read.GetProperty("creditedTotal").GetDecimal(), read.GetProperty("creditedTotalAccounting").GetDecimal(), read.GetProperty("grandTotal").GetDecimal()));
         Assert.Equal(-60.5m, (await ReadAsync(client, HttpMethod.Get, "/api/v1/invoices", HttpStatusCode.OK)).Body.GetProperty("items")[0].GetProperty("creditedTotal").GetDecimal());
         var (copy, _) = await ReadAsync(client, HttpMethod.Post, $"/api/v1/invoices/{sold.Invoice}/duplicate", HttpStatusCode.Created, key: "dup");
         Assert.Equal(JsonValueKind.Null, copy.GetProperty("creditedTotal").ValueKind);
+
+        // A draft is not printed.
+        var (unprinted, _) = await PostAsync(client, $"/api/v1/invoices/{sold.Invoice}/credit-notes", new { taxPointDate = "2026-11-25" });
+        await SendAsync(client, HttpMethod.Get, $"/api/v1/credit-notes/{unprinted}/print", HttpStatusCode.Conflict);
+        await SendAsync(client, HttpMethod.Post, $"/api/v1/credit-notes/{unprinted}/print-link", HttpStatusCode.Conflict);
 
         // A draft is deleted with the version.
         var (other, otherTag) = await PostAsync(client, $"/api/v1/invoices/{sold.Invoice}/credit-notes", new { taxPointDate = "2026-11-25" });
@@ -164,6 +179,8 @@ public sealed class CreditNoteHttpTests : IDisposable
         await SendAsync(invoicing, HttpMethod.Patch, url, HttpStatusCode.Forbidden, new { note = "x" }, tag);
         await SendAsync(invoicing, HttpMethod.Delete, url, HttpStatusCode.Forbidden, ifMatch: tag);
         await SendAsync(invoicing, HttpMethod.Post, url + "/confirm", HttpStatusCode.Forbidden, ifMatch: tag, key: "b");
+        await SendAsync(invoicing, HttpMethod.Get, url + "/print", HttpStatusCode.Forbidden);
+        await SendAsync(invoicing, HttpMethod.Post, url + "/print-link", HttpStatusCode.Forbidden);
 
         // Writing drafts does not confirm them, and confirming invoices does not confirm credit notes.
         var writer = _host.Client(InvoicingHost.CreditWriter);
@@ -177,6 +194,8 @@ public sealed class CreditNoteHttpTests : IDisposable
         await SendAsync(foreign, HttpMethod.Patch, url, HttpStatusCode.NotFound, new { note = "x" }, tag);
         await SendAsync(foreign, HttpMethod.Delete, url, HttpStatusCode.NotFound, ifMatch: tag);
         await SendAsync(foreign, HttpMethod.Post, url + "/confirm", HttpStatusCode.NotFound, ifMatch: tag, key: "f");
+        await SendAsync(foreign, HttpMethod.Get, url + "/print", HttpStatusCode.NotFound);
+        await SendAsync(foreign, HttpMethod.Post, url + "/print-link", HttpStatusCode.NotFound);
         Assert.Equal(0, (await ReadAsync(foreign, HttpMethod.Get, "/api/v1/credit-notes", HttpStatusCode.OK)).Body.GetProperty("items").GetArrayLength());
 
         await SendAsync(admin, HttpMethod.Post, url + "/confirm", HttpStatusCode.OK, ifMatch: tag, key: "g");

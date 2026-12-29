@@ -766,6 +766,16 @@ public abstract class InvoicingDataContract
         Assert.Equal(-12.1m, (await read.ServiceProvider.GetRequiredService<IInvoiceLookup>().GetAsync(invoice, CancellationToken.None))!.CreditedTotal);
         var list = await read.ServiceProvider.GetRequiredService<CreditNoteService>().ListAsync(10, null, new InvoiceFilter(null, null, null, null, null, "CN") { CorrectsInvoiceId = invoice, TaxPointFrom = found.TaxPointDate, TaxPointTo = found.TaxPointDate }, CancellationToken.None);
         Assert.Equal("20260001", Assert.Single(list.Items).CorrectedDocumentNumber);
+
+        // A print link of a credit note is opened like that of an invoice, without any tenant of the request.
+        var links = read.ServiceProvider.GetRequiredService<PrintLinkService>();
+        var link = await links.CreateAsync(await read.ServiceProvider.GetRequiredService<CreditNoteService>().GetRequiredAsync(id, CancellationToken.None), CancellationToken.None);
+        using (AmbientTenantContext.Use(null))
+        {
+            await using var anonymous = host.CreateAsyncScope();
+            var opened = await anonymous.ServiceProvider.GetRequiredService<PrintLinkService>().OpenAsync(link.Token, CancellationToken.None);
+            Assert.Equal((id, "20260001"), (opened!.Id, opened.CorrectedDocumentNumber));
+        }
     }
 }
 
