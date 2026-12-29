@@ -27,6 +27,13 @@ public sealed class ServiceTests
 
         public Task<Invoice?> FindBySourceAsync(string sourceKey, CancellationToken cancellationToken) => Task.FromResult(Rows.SingleOrDefault(r => r.SourceKey == sourceKey));
 
+        public Task<CreditFigures> GetCreditFiguresAsync(Guid customerCompanyId, string currency, CancellationToken cancellationToken)
+        {
+            var confirmed = Confirmed(DocumentTypes.Invoice).Where(r => r.CustomerCompanyId == customerCompanyId).ToList();
+            var own = confirmed.Where(r => r.Currency == currency).ToList();
+            return Task.FromResult(new CreditFigures(own.Where(static r => r.IsUnpaid).Sum(static r => r.Outstanding!.Value), own.Where(static r => r.PaymentState is null).Sum(static r => r.GrandTotal!.Value + r.CreditedTotal), confirmed.Count != own.Count));
+        }
+
         public Task<Invoice?> GetCreditNoteAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(Rows.SingleOrDefault(r => r.Id == id && r.IsCreditNote));
 
         private IEnumerable<Invoice> Confirmed(string documentType) => Rows.Where(r => !r.IsDraft && r.DocumentType == documentType);

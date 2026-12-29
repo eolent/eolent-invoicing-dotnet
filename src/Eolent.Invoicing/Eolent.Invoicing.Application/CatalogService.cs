@@ -229,8 +229,17 @@ public sealed class CatalogService
     public Task<CustomerSetting?> GetSettingsAsync(Guid customerCompanyId, CancellationToken cancellationToken) => _store.GetSettingsAsync(customerCompanyId, cancellationToken);
 
     /// <summary>Sets the group and the invoicing e-mail of a customer (PRD C1); a customer that has none gets them, one that has them is changed. The company exists and is not erased; the group must be active.</summary>
-    public async Task<CustomerSetting> SetSettingsAsync(Guid customerCompanyId, Guid? groupId, string? email, CancellationToken cancellationToken)
+    public Task<CustomerSetting> SetSettingsAsync(Guid customerCompanyId, Guid? groupId, string? email, CancellationToken cancellationToken)
+        => SetSettingsAsync(customerCompanyId, groupId, email, null, cancellationToken);
+
+    /// <summary>The same, with the customer's payment term and credit limit (PRD CL1, CL2); with <paramref name="terms"/> null they stay as they are.</summary>
+    public async Task<CustomerSetting> SetSettingsAsync(Guid customerCompanyId, Guid? groupId, string? email, CustomerTerms? terms, CancellationToken cancellationToken)
     {
+        if (terms is not null)
+        {
+            Check(terms);
+        }
+
         var company = await _companies.GetAsync(customerCompanyId, cancellationToken).ConfigureAwait(false) ?? throw EolentException.NotFound();
         if (company.IsErased)
         {
@@ -256,8 +265,36 @@ public sealed class CatalogService
         }
 
         (settings.CustomerGroupId, settings.InvoicingEmail, settings.UpdatedAt) = (groupId, address, Now);
+        if (terms is not null)
+        {
+            (settings.PaymentTermDays, settings.CreditLimit, settings.CreditCurrency) = (terms.PaymentTermDays, terms.CreditLimit, terms.CreditCurrency);
+        }
         await _unit.CommitCheckedAsync(cancellationToken).ConfigureAwait(false);
         return settings;
+    }
+
+    private static void Check(CustomerTerms terms)
+    {
+        if (terms.PaymentTermDays is < 0 or > 3650)
+        {
+            throw new EolentValidationException([ValidationItem.Invalid("paymentTermDays")]);
+        }
+
+        if (terms.CreditLimit is { } limit && (limit < 0m || limit > 999_999_999_999.99m || decimal.Round(limit, 2) != limit))
+        {
+            throw new EolentValidationException([ValidationItem.Invalid("creditLimit")]);
+        }
+
+        if (terms.CreditCurrency is not null && !InvoicingRules.IsCurrency(terms.CreditCurrency))
+        {
+            throw new EolentValidationException([ValidationItem.Invalid("creditCurrency")]);
+        }
+
+        // A limit is an amount in a currency: both or neither.
+        if (terms.CreditLimit is null != terms.CreditCurrency is null)
+        {
+            throw new EolentValidationException([ValidationItem.Required(terms.CreditLimit is null ? "creditLimit" : "creditCurrency")]);
+        }
     }
 
     // --- price lists and prices --------------------------------------------------------------------------------------------------------------------------

@@ -595,4 +595,46 @@ public sealed class HttpTests : IDisposable
         var changed = (await InvoicingHost.ReadAsync(await client.GetAsync($"/api/v1/invoices/{id}"))).GetProperty("lines")[0];
         Assert.Equal((0m, 70m, 0m), (changed.GetProperty("discountPercent").GetDecimal(), changed.GetProperty("lineTotal").GetDecimal(), changed.GetProperty("discountAmount").GetDecimal()));
     }
+
+    [Fact]
+    [Trait("requirement", "CL1")]
+    [Trait("requirement", "CL2")]
+    [Trait("requirement", "CL3")]
+    public async Task A_customers_term_and_limit_are_set_and_kept_and_the_credit_position_is_asked_for()
+    {
+        var client = _host.Client(InvoicingHost.Admin);
+        var world = await SetUpAsync(client);
+        var url = $"/api/v1/customers/{world.Customer}/invoicing-settings";
+        var position = $"/api/v1/customers/{world.Customer}/credit-position";
+        string? tag = null;
+        async Task<JsonElement> PutAsync(object body)
+        {
+            var response = await ExpectAsync(await client.SendAsync(Request(HttpMethod.Put, url, body, tag)), HttpStatusCode.OK);
+            tag = response.Headers.ETag!.Tag;
+            return await InvoicingHost.ReadAsync(response);
+        }
+
+        await PutAsync(new { paymentTermDays = 30, creditLimit = 1000.50m, creditCurrency = "CZK" });
+        // A client that does not know the term and the limit changes neither.
+        var kept = await PutAsync(new { invoicingEmail = "billing@example.test" });
+        Assert.Equal((30, 1000.50m, "CZK"), (kept.GetProperty("paymentTermDays").GetInt32(), kept.GetProperty("creditLimit").GetDecimal(), kept.GetProperty("creditCurrency").GetString()));
+        foreach (var wrong in new object[] { new { paymentTermDays = -1 }, new { paymentTermDays = 3651 }, new { creditLimit = -0.01m }, new { creditLimit = 1.005m }, new { creditCurrency = "czk" }, new { creditLimit = (decimal?)null }, new { creditCurrency = (string?)null } })
+        {
+            await ExpectAsync(await client.SendAsync(Request(HttpMethod.Put, url, wrong, tag)), HttpStatusCode.BadRequest);
+        }
+
+        var (draft, _) = await DraftAsync(client, world);
+        Assert.Equal("2026-12-24", (await InvoicingHost.ReadAsync(await client.GetAsync($"/api/v1/invoices/{draft}"))).GetProperty("dueDate").GetString());
+        var answer = await InvoicingHost.ReadAsync(await ExpectAsync(await client.GetAsync(position + "?draftId=" + draft), HttpStatusCode.OK));
+        Assert.Equal((1000.50m, "CZK", 0m, 0m, false, false), (answer.GetProperty("creditLimit").GetDecimal(), answer.GetProperty("currency").GetString(), answer.GetProperty("openAmount").GetDecimal(), answer.GetProperty("unknownAmount").GetDecimal(), answer.GetProperty("otherCurrencies").GetBoolean(), answer.GetProperty("exceeded").GetBoolean()));
+
+        await ExpectAsync(await client.GetAsync(position + "?draftId=" + Guid.NewGuid()), HttpStatusCode.NotFound);
+        await ExpectAsync(await client.GetAsync(position + "?draftId=x"), HttpStatusCode.BadRequest);
+        await ExpectAsync(await client.GetAsync($"/api/v1/customers/{Guid.NewGuid()}/credit-position"), HttpStatusCode.NotFound);
+        await ExpectAsync(await _host.Client(InvoicingHost.CreditWriter).GetAsync(position), HttpStatusCode.Forbidden);
+
+        var cleared = await PutAsync(new { creditLimit = (decimal?)null, creditCurrency = (string?)null, paymentTermDays = (int?)null });
+        Assert.Equal(JsonValueKind.Null, cleared.GetProperty("creditLimit").ValueKind);
+        Assert.Equal(JsonValueKind.Null, (await InvoicingHost.ReadAsync(await client.GetAsync(position))).GetProperty("openAmount").ValueKind);
+    }
 }

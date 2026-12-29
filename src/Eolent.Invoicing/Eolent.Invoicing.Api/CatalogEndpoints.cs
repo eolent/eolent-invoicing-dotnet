@@ -28,7 +28,7 @@ public sealed record PriceListResponse(Guid Id, string Name, Guid CustomerGroupI
 public sealed record PriceResponse(Guid Id, Guid PriceListId, Guid ProductId, string? Currency, decimal UnitPrice, string Version, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
 
 /// <summary>The invoicing settings of a customer.</summary>
-public sealed record CustomerSettingsResponse(Guid CustomerCompanyId, Guid? CustomerGroupId, string? InvoicingEmail, string Version, DateTimeOffset UpdatedAt);
+public sealed record CustomerSettingsResponse(Guid CustomerCompanyId, Guid? CustomerGroupId, string? InvoicingEmail, string Version, DateTimeOffset UpdatedAt, int? PaymentTermDays, decimal? CreditLimit, string? CreditCurrency);
 
 /// <summary>A list of a small master record: a tenant has a handful, so it is one page.</summary>
 /// <typeparam name="T">The record.</typeparam>
@@ -41,6 +41,8 @@ public sealed record PriceQueryResponse(bool Found, decimal? UnitPrice, Guid? Pr
 /// <summary>The operations of the catalog (PRD C1, C2, U1, P1 to P5).</summary>
 internal static class CatalogEndpoints
 {
+    private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
+
     private static readonly string[] NamePatch = ["name"];
     private static readonly string[] ProductPatch = ["name", "sku", "unitId"];
     private static readonly string[] PriceListPatch = ["name", "customerGroupId", "validFrom", "validTo"];
@@ -124,11 +126,11 @@ internal static class CatalogEndpoints
 
         endpoints.MapGet("/api/v1/customers/{customerCompanyId}/invoicing-settings", (Func<string, HttpContext, CatalogService, Task<IResult>>)GetSettingsAsync)
             .RequirePermission("Invoicing.Catalog.Read")
-            .EolentOperation(InvoicingEndpoints.Module, "invoicingCustomerSettingsGet", Tenancy.TenantScoped, "CustomerSetting", "The invoicing settings of a customer: the group and the invoicing e-mail.")
+            .EolentOperation(InvoicingEndpoints.Module, "invoicingCustomerSettingsGet", Tenancy.TenantScoped, "CustomerSetting", "The invoicing settings of a customer: the group, the invoicing e-mail, the payment term and the credit limit.")
             .EmitsETag().Produces<CustomerSettingsResponse>(StatusCodes.Status200OK);
         endpoints.MapPut("/api/v1/customers/{customerCompanyId}/invoicing-settings", (Func<string, HttpContext, CatalogService, Task<IResult>>)PutSettingsAsync)
             .RequirePermission("Invoicing.Catalog.Manage")
-            .EolentOperation(InvoicingEndpoints.Module, "invoicingCustomerSettingsPut", Tenancy.TenantScoped, "CustomerSetting", "Set the group and the invoicing e-mail of a customer; a customer without settings gets them. A change of existing settings needs If-Match.")
+            .EolentOperation(InvoicingEndpoints.Module, "invoicingCustomerSettingsPut", Tenancy.TenantScoped, "CustomerSetting", "Set the group, the invoicing e-mail, the payment term and the credit limit (with its currency) of a customer; a customer without settings gets them. The group and the e-mail are replaced; the term and the limit only when the body names them, null clearing them. A change of existing settings needs If-Match.")
             .Accepts<SettingsBody>("application/json").EmitsETag().Produces<CustomerSettingsResponse>(StatusCodes.Status200OK);
         endpoints.MapGet("/api/v1/invoices/{invoiceId}/price", (Func<string, HttpContext, InvoiceService, CatalogService, Task<IResult>>)PriceQueryAsync)
             .RequirePermission("Invoicing.Invoices.Read")
@@ -185,7 +187,7 @@ internal static class CatalogEndpoints
     public sealed record PricePatchBody(decimal? UnitPrice, string? Currency);
 
     /// <summary>The body of the customer settings.</summary>
-    public sealed record SettingsBody(Guid? CustomerGroupId, string? InvoicingEmail);
+    public sealed record SettingsBody(Guid? CustomerGroupId, string? InvoicingEmail, int? PaymentTermDays, decimal? CreditLimit, string? CreditCurrency);
 
     private static Guid ParseId(string text) => Guid.TryParse(text, out var id) ? id : throw EolentException.NotFound();
 
@@ -408,21 +410,43 @@ internal static class CatalogEndpoints
     {
         var settings = await service.GetSettingsAsync(ParseId(key), context.RequestAborted).ConfigureAwait(false) ?? throw EolentException.NotFound();
         context.Response.SetETag(settings);
-        return Results.Ok(new CustomerSettingsResponse(settings.CustomerCompanyId, settings.CustomerGroupId, settings.InvoicingEmail, settings.Version, settings.UpdatedAt));
+        return Results.Ok(new CustomerSettingsResponse(settings.CustomerCompanyId, settings.CustomerGroupId, settings.InvoicingEmail, settings.Version, settings.UpdatedAt, settings.PaymentTermDays, settings.CreditLimit, settings.CreditCurrency));
     }
 
     private static async Task<IResult> PutSettingsAsync([FromRoute(Name = "customerCompanyId")] string key, HttpContext context, CatalogService service)
     {
         var id = ParseId(key);
-        if (await service.GetSettingsAsync(id, context.RequestAborted).ConfigureAwait(false) is { } existing)
+        var existing = await service.GetSettingsAsync(id, context.RequestAborted).ConfigureAwait(false);
+        if (existing is not null)
         {
             context.Request.CheckIfMatch(existing);
         }
 
-        var body = await ReadAsync<SettingsBody>(context).ConfigureAwait(false);
-        var settings = await service.SetSettingsAsync(id, body.CustomerGroupId, body.InvoicingEmail, context.RequestAborted).ConfigureAwait(false);
+        // The term and the limit are changed only when the request names them, so that a client from before them does not clear what another one set.
+        var json = await ReadAsync<JsonElement>(context).ConfigureAwait(false);
+        if (json.ValueKind != JsonValueKind.Object)
+        {
+            throw new EolentValidationException([new ValidationItem("Eolent.Validation.Malformed")]);
+        }
+
+        SettingsBody body;
+        try
+        {
+            body = json.Deserialize<SettingsBody>(Web)!;
+        }
+        catch (JsonException)
+        {
+            throw new EolentValidationException([new ValidationItem("Eolent.Validation.Malformed")]);
+        }
+
+        bool Named(string name) => json.EnumerateObject().Any(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase));
+        var terms = new CustomerTerms(
+            Named("paymentTermDays") ? body.PaymentTermDays : existing?.PaymentTermDays,
+            Named("creditLimit") ? body.CreditLimit : existing?.CreditLimit,
+            Named("creditCurrency") ? body.CreditCurrency : existing?.CreditCurrency);
+        var settings = await service.SetSettingsAsync(id, body.CustomerGroupId, body.InvoicingEmail, terms, context.RequestAborted).ConfigureAwait(false);
         context.Response.SetETag(settings);
-        return Results.Ok(new CustomerSettingsResponse(settings.CustomerCompanyId, settings.CustomerGroupId, settings.InvoicingEmail, settings.Version, settings.UpdatedAt));
+        return Results.Ok(new CustomerSettingsResponse(settings.CustomerCompanyId, settings.CustomerGroupId, settings.InvoicingEmail, settings.Version, settings.UpdatedAt, settings.PaymentTermDays, settings.CreditLimit, settings.CreditCurrency));
     }
 
     private static async Task<IResult> PriceQueryAsync([FromRoute(Name = "invoiceId")] string key, HttpContext context, InvoiceService invoices, CatalogService service)

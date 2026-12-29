@@ -143,6 +143,8 @@ public sealed class InvoicingModel : IModuleModel
             settings.HasKey(static s => s.Id);
             settings.Property(static s => s.Id).ValueGeneratedNever();
             settings.Property(static s => s.InvoicingEmail).HasMaxLength(320);
+            settings.Property(static s => s.CreditLimit).HasPrecision(14, 2);
+            settings.Property(static s => s.CreditCurrency).HasMaxLength(3).IsFixedLength();
             settings.HasOne<CustomerGroup>().WithMany().HasForeignKey(static s => new { s.TenantId, s.CustomerGroupId }).HasPrincipalKey(static g => new { g.TenantId, g.Id }).OnDelete(DeleteBehavior.NoAction);
             settings.HasIndex(static s => new { s.TenantId, s.CustomerCompanyId }).IsUnique();
         });
@@ -318,6 +320,21 @@ public sealed class EfInvoiceStore : IInvoiceStore
 
         var found = await _context.Set<Invoice>().AsNoTracking().SingleOrDefaultAsync(i => i.SourceKey == sourceKey, cancellationToken).ConfigureAwait(false);
         return found is null || _context.ChangeTracker.Entries<Invoice>().Any(e => e.Entity.Id == found.Id && e.State == EntityState.Deleted) ? null : found;
+    }
+
+    /// <inheritdoc />
+    public async Task<CreditFigures> GetCreditFiguresAsync(Guid customerCompanyId, string currency, CancellationToken cancellationToken)
+    {
+        var confirmed = _context.Set<Invoice>().Where(i => i.CustomerCompanyId == customerCompanyId && i.DocumentType == DocumentTypes.Invoice && i.Status == InvoiceStatuses.Confirmed);
+        var inCurrency = confirmed.Where(i => i.Currency == currency);
+
+        // The definitions of Invoice.IsUnpaid and Invoice.Outstanding, as the database can read them (PRD L2, CL3).
+        var open = await inCurrency
+            .Where(static i => (i.PaymentState == PaymentStates.Unpaid || i.PaymentState == PaymentStates.PartlyPaid) && i.GrandTotal + i.CreditedTotal - (i.PaidAmount ?? 0m) > 0m)
+            .SumAsync(static i => i.GrandTotal + i.CreditedTotal - (i.PaidAmount ?? 0m), cancellationToken).ConfigureAwait(false);
+        var unknown = await inCurrency.Where(static i => i.PaymentState == null).SumAsync(static i => i.GrandTotal + i.CreditedTotal, cancellationToken).ConfigureAwait(false);
+        var other = await confirmed.AnyAsync(i => i.Currency != currency, cancellationToken).ConfigureAwait(false);
+        return new CreditFigures(open ?? 0m, unknown ?? 0m, other);
     }
 
     /// <inheritdoc />

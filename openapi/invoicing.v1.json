@@ -5968,13 +5968,145 @@
         }
       }
     },
+    "/api/v1/customers/{customerCompanyId}/credit-position": {
+      "get": {
+        "operationId": "invoicingCustomerCreditPosition",
+        "tags": [
+          "invoicing"
+        ],
+        "summary": "What a customer owes against the credit limit: the limit, the open amount of unpaid and partly paid invoices in its currency, the amount of invoices without a payment state, and whether the open amount plus the draft of draftId is above the limit. A warning only: nothing is refused because of it.",
+        "x-eolent-permission": "Invoicing.Invoices.Read",
+        "x-eolent-tenancy": "tenantScoped",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "customerCompanyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "draftId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "A draft of this customer whose total is counted too."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What a customer owes against the credit limit: the limit, the open amount of unpaid and partly paid invoices in its currency, the amount of invoices without a payment state, and whether the open amount plus the draft of draftId is above the limit. A warning only: nothing is refused because of it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "customerCompanyId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "creditLimit": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "currency": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "openAmount": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "unknownAmount": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "otherCurrencies": {
+                      "type": "boolean"
+                    },
+                    "exceeded": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "customerCompanyId",
+                    "creditLimit",
+                    "currency",
+                    "openAmount",
+                    "unknownAmount",
+                    "otherCurrencies",
+                    "exceeded"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is malformed or fails validation, or a tenant is required.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller lacks the permission, the feature is off, or the tenant is suspended or does not match.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist or is not visible to the caller.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/customers/{customerCompanyId}/invoicing-settings": {
       "get": {
         "operationId": "invoicingCustomerSettingsGet",
         "tags": [
           "invoicing"
         ],
-        "summary": "The invoicing settings of a customer: the group and the invoicing e-mail.",
+        "summary": "The invoicing settings of a customer: the group, the invoicing e-mail, the payment term and the credit limit.",
         "x-eolent-permission": "Invoicing.Catalog.Read",
         "x-eolent-tenancy": "tenantScoped",
         "security": [
@@ -5994,7 +6126,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The invoicing settings of a customer: the group and the invoicing e-mail.",
+            "description": "The invoicing settings of a customer: the group, the invoicing e-mail, the payment term and the credit limit.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6023,6 +6155,24 @@
                     "updatedAt": {
                       "type": "string",
                       "format": "date-time"
+                    },
+                    "paymentTermDays": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "creditLimit": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "creditCurrency": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
@@ -6030,7 +6180,10 @@
                     "customerGroupId",
                     "invoicingEmail",
                     "version",
-                    "updatedAt"
+                    "updatedAt",
+                    "paymentTermDays",
+                    "creditLimit",
+                    "creditCurrency"
                   ]
                 }
               }
@@ -6091,7 +6244,7 @@
         "tags": [
           "invoicing"
         ],
-        "summary": "Set the group and the invoicing e-mail of a customer; a customer without settings gets them. A change of existing settings needs If-Match.",
+        "summary": "Set the group, the invoicing e-mail, the payment term and the credit limit (with its currency) of a customer; a customer without settings gets them. The group and the e-mail are replaced; the term and the limit only when the body names them, null clearing them. A change of existing settings needs If-Match.",
         "x-eolent-permission": "Invoicing.Catalog.Manage",
         "x-eolent-tenancy": "tenantScoped",
         "security": [
@@ -6128,11 +6281,32 @@
                       "string",
                       "null"
                     ]
+                  },
+                  "paymentTermDays": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "creditLimit": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "creditCurrency": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   }
                 },
                 "required": [
                   "customerGroupId",
-                  "invoicingEmail"
+                  "invoicingEmail",
+                  "paymentTermDays",
+                  "creditLimit",
+                  "creditCurrency"
                 ]
               }
             }
@@ -6140,7 +6314,7 @@
         },
         "responses": {
           "200": {
-            "description": "Set the group and the invoicing e-mail of a customer; a customer without settings gets them. A change of existing settings needs If-Match.",
+            "description": "Set the group, the invoicing e-mail, the payment term and the credit limit (with its currency) of a customer; a customer without settings gets them. The group and the e-mail are replaced; the term and the limit only when the body names them, null clearing them. A change of existing settings needs If-Match.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6169,6 +6343,24 @@
                     "updatedAt": {
                       "type": "string",
                       "format": "date-time"
+                    },
+                    "paymentTermDays": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "creditLimit": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "creditCurrency": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
@@ -6176,7 +6368,10 @@
                     "customerGroupId",
                     "invoicingEmail",
                     "version",
-                    "updatedAt"
+                    "updatedAt",
+                    "paymentTermDays",
+                    "creditLimit",
+                    "creditCurrency"
                   ]
                 }
               }

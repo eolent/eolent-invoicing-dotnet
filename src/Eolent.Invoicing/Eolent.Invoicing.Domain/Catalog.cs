@@ -134,6 +134,15 @@ public sealed class CustomerSetting : ITenantScoped, IVersioned
     [AuditIgnore]
     public string? InvoicingEmail { get; set; }
 
+    /// <summary>The customer's own payment term in days, 0 to 3650 (PRD CL1); null for the seller's.</summary>
+    public int? PaymentTermDays { get; set; }
+
+    /// <summary>The credit limit (PRD CL2), not negative; set together with its currency. A warning only.</summary>
+    public decimal? CreditLimit { get; set; }
+
+    /// <summary>The currency of the credit limit, ISO 4217.</summary>
+    public string? CreditCurrency { get; set; }
+
     /// <summary>When the row was created.</summary>
     public DateTimeOffset CreatedAt { get; set; }
 

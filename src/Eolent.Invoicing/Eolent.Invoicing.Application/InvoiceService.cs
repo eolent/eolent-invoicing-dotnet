@@ -59,6 +59,16 @@ public sealed record BankSnapshot(string Name, string? Iban, string? Swift, stri
 /// <param name="Bank">The bank account, or null.</param>
 public sealed record InvoiceSnapshot(PartySnapshot Seller, PartySnapshot Customer, BankSnapshot? Bank);
 
+/// <summary>A customer's credit position (PRD CL3).</summary>
+/// <param name="CustomerCompanyId">The customer.</param>
+/// <param name="CreditLimit">The limit; null when the customer has none, and then the amounts are null too.</param>
+/// <param name="Currency">The currency of the limit and of the amounts.</param>
+/// <param name="OpenAmount">What is outstanding on unpaid and partly paid invoices of all sellers.</param>
+/// <param name="UnknownAmount">The confirmed invoices with no payment state, grand total plus credited total.</param>
+/// <param name="OtherCurrencies">Whether there are invoices in other currencies, which are not counted.</param>
+/// <param name="Exceeded">Whether the open amount, plus the draft asked about, is above the limit.</param>
+public sealed record CreditPosition(Guid CustomerCompanyId, decimal? CreditLimit, string? Currency, decimal? OpenAmount, decimal? UnknownAmount, bool OtherCurrencies, bool Exceeded);
+
 /// <summary>The use cases of invoices (PRD I1 to I10) and the lookup other modules use (K1).</summary>
 public sealed class InvoiceService : IInvoiceLookup
 {
@@ -132,7 +142,8 @@ public sealed class InvoiceService : IInvoiceLookup
         var (seller, _) = await RequireSellerAsync(request.SellerId!.Value, cancellationToken).ConfigureAwait(false);
         await RequireCustomerAsync(request.CustomerCompanyId!.Value, cancellationToken).ConfigureAwait(false);
         var issue = request.IssueDate!.Value;
-        var term = request.PaymentTermDays ?? seller.DefaultPaymentTermDays;
+        // The customer's own term comes before the seller's (PRD CL1).
+        var term = request.PaymentTermDays ?? (await _catalog.GetSettingsAsync(request.CustomerCompanyId.Value, cancellationToken).ConfigureAwait(false))?.PaymentTermDays ?? seller.DefaultPaymentTermDays;
         var now = _time.GetUtcNow();
         var invoice = new Invoice
         {
@@ -589,6 +600,38 @@ public sealed class InvoiceService : IInvoiceLookup
         Publish(Created, copy);
         await _unit.CommitCheckedAsync(cancellationToken).ConfigureAwait(false);
         return copy;
+    }
+
+    /// <summary>
+    /// A customer's credit position (PRD CL3): a warning, never a refusal (CL2). <paramref name="draftId"/> names a draft of the customer whose total is added when it is in the currency of the limit. An unknown
+    /// company, and an invoice that is not the customer's, are not found.
+    /// </summary>
+    public async Task<CreditPosition> GetCreditPositionAsync(Guid customerCompanyId, Guid? draftId, CancellationToken cancellationToken)
+    {
+        if (await _companies.GetAsync(customerCompanyId, cancellationToken).ConfigureAwait(false) is null)
+        {
+            throw EolentException.NotFound();
+        }
+
+        Invoice? draft = null;
+        if (draftId is { } id)
+        {
+            draft = await _store.GetAsync(id, cancellationToken).ConfigureAwait(false);
+            if (draft?.CustomerCompanyId != customerCompanyId)
+            {
+                throw EolentException.NotFound();
+            }
+        }
+
+        var settings = await _catalog.GetSettingsAsync(customerCompanyId, cancellationToken).ConfigureAwait(false);
+        if (settings is not { CreditLimit: { } limit, CreditCurrency: { } currency })
+        {
+            return new CreditPosition(customerCompanyId, null, null, null, null, false, false);
+        }
+
+        var figures = await _store.GetCreditFiguresAsync(customerCompanyId, currency, cancellationToken).ConfigureAwait(false);
+        var adds = draft is { IsDraft: true } && draft.Currency == currency ? draft.Calculate().GrandTotal : 0m;
+        return new CreditPosition(customerCompanyId, limit, currency, figures.Open, figures.Unknown, figures.OtherCurrencies, figures.Open + adds > limit);
     }
 
     /// <summary>A page of invoices (PRD I10).</summary>

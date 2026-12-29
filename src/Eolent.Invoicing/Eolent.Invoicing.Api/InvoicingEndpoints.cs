@@ -199,6 +199,11 @@ public static class InvoicingEndpoints
             .RequirePermission("Invoicing.Invoices.Read")
             .EolentOperation(Module, "invoicingInvoicesPreview", Tenancy.TenantScoped, "Invoice", "The totals and VAT rows of the invoice as its lines are now, saved nowhere, with no number taken.")
             .Produces<InvoicePreviewResponse>(StatusCodes.Status200OK);
+        endpoints.MapGet("/api/v1/customers/{customerCompanyId}/credit-position", (Func<string, HttpContext, InvoiceService, Task<IResult>>)CreditPositionAsync)
+            .RequirePermission("Invoicing.Invoices.Read")
+            .EolentOperation(Module, "invoicingCustomerCreditPosition", Tenancy.TenantScoped, "Invoice", "What a customer owes against the credit limit: the limit, the open amount of unpaid and partly paid invoices in its currency, the amount of invoices without a payment state, and whether the open amount plus the draft of draftId is above the limit. A warning only: nothing is refused because of it.")
+            .WithQueryParameter("draftId", "string", "A draft of this customer whose total is counted too.", format: "uuid")
+            .Produces<CreditPosition>(StatusCodes.Status200OK);
         endpoints.MapGet("/api/v1/invoices/{invoiceId}/print", (Func<string, HttpContext, InvoiceService, Task<IResult>>)PrintAsync)
             .RequirePermission("Invoicing.Invoices.Read")
             .EolentOperation(Module, "invoicingInvoicesPrint", Tenancy.TenantScoped, "Invoice", "The printable invoice as an HTML page (print it to PDF from the browser), from the snapshot of the parties taken at confirmation. A draft is not printed: 409.")
@@ -436,6 +441,14 @@ public static class InvoicingEndpoints
         var totals = InvoiceService.Preview(invoice);
         return Results.Ok(new InvoicePreviewResponse(totals.TotalLines, totals.GrandTotal, totals.TotalLinesAccounting, totals.GrandTotalAccounting,
             [.. totals.Rows.Select(static r => new VatRowResponse(r.RatePercent, r.Base, r.Vat, r.Total, r.BaseAccounting, r.VatAccounting, r.TotalAccounting, r.Discount))], totals.TotalLines + totals.Rows.Sum(static r => r.Discount)));
+    }
+
+    private static async Task<IResult> CreditPositionAsync(string customerCompanyId, HttpContext context, InvoiceService service)
+    {
+        var id = ParseId(customerCompanyId);
+        var text = context.Request.Query["draftId"];
+        Guid? draft = text.Count == 0 ? null : text.Count == 1 && Guid.TryParse(text[0], out var parsed) ? parsed : throw new EolentValidationException([ValidationItem.InvalidParameter("draftId")]);
+        return Results.Ok(await service.GetCreditPositionAsync(id, draft, context.RequestAborted).ConfigureAwait(false));
     }
 
     private static async Task<IResult> PrintAsync(string invoiceId, HttpContext context, InvoiceService service)

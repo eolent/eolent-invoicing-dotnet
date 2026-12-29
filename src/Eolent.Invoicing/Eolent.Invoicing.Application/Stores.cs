@@ -15,6 +15,12 @@ public sealed record InvoicePosition(DateTimeOffset CreatedAt, Guid Id)
     public DateOnly DueDate { get; init; }
 }
 
+/// <summary>What a customer's confirmed invoices add up to (PRD CL3).</summary>
+/// <param name="Open">What is outstanding on unpaid and partly paid invoices in the currency.</param>
+/// <param name="Unknown">Grand total plus credited total of invoices in the currency with no payment state.</param>
+/// <param name="OtherCurrencies">Whether there are confirmed invoices in other currencies.</param>
+public sealed record CreditFigures(decimal Open, decimal Unknown, bool OtherCurrencies);
+
 /// <summary>The order of an invoice list.</summary>
 public enum InvoiceOrder
 {
@@ -81,6 +87,9 @@ public interface IInvoiceStore
 
     /// <summary>The invoice of a source key, also one added in this unit of work and not saved yet; null when there is none.</summary>
     Task<Invoice?> FindBySourceAsync(string sourceKey, CancellationToken cancellationToken);
+
+    /// <summary>What a customer's confirmed invoices add up to in a currency (PRD CL3).</summary>
+    Task<CreditFigures> GetCreditFiguresAsync(Guid customerCompanyId, string currency, CancellationToken cancellationToken);
 
     /// <summary>One tracked credit note with its lines and VAT rows, or null. An invoice is not found by it.</summary>
     Task<Invoice?> GetCreditNoteAsync(Guid id, CancellationToken cancellationToken);

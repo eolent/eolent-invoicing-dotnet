@@ -89,6 +89,12 @@ public sealed record CreditNoteLineRequest(Guid? InvoiceLineId = null, decimal? 
 /// <param name="Lines">The lines that replace all lines; null leaves them.</param>
 public sealed record CreditNotePatch(Patch Header, IReadOnlyList<CreditNoteLineRequest>? Lines);
 
+/// <summary>What invoicing keeps about paying of a customer (PRD CL1, CL2); null for none.</summary>
+/// <param name="PaymentTermDays">The customer's payment term in days.</param>
+/// <param name="CreditLimit">The credit limit.</param>
+/// <param name="CreditCurrency">The currency of the limit; set together with it.</param>
+public sealed record CustomerTerms(int? PaymentTermDays = null, decimal? CreditLimit = null, string? CreditCurrency = null);
+
 /// <summary>Currency codes and the other small rules shared by the validators.</summary>
 public static partial class InvoicingRules
 {

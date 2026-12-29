@@ -26,6 +26,7 @@ public abstract partial class InvoicingDataContract
         ("invoicing_invoice", ["SourceModule", "SourceType", "SourceId", "SourceLabel", "SourceKey", "DiscountPercent"], ["SourceKey"]),
         ("invoicing_invoice_line", ["AgreedPrice", "DiscountPercent"], []),
         ("invoicing_invoice_vat_row", ["Discount"], []),
+        ("invoicing_customer_settings", ["PaymentTermDays", "CreditLimit", "CreditCurrency"], []),
     ];
 
     private static async Task RunAsync(DbContext context, IReadOnlyList<MigrationOperation> operations)
