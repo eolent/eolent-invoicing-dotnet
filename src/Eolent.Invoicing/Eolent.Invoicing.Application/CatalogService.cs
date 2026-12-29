@@ -45,7 +45,7 @@ public sealed class CatalogService
         await RefuseAsync(await _store.FindUnitByNameAsync(text, cancellationToken).ConfigureAwait(false), null, "Invoicing.Unit.NameExists").ConfigureAwait(false);
         var unit = new Unit { Id = _ids.NewId(), Name = text, CreatedAt = Now, UpdatedAt = Now };
         _store.Add(unit);
-        await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+        await _unit.CommitCheckedAsync(cancellationToken).ConfigureAwait(false);
         return unit;
     }
 
@@ -65,7 +65,7 @@ public sealed class CatalogService
         await RefuseAsync(await _store.FindUnitByNameAsync(text, cancellationToken).ConfigureAwait(false), unit.Id, "Invoicing.Unit.NameExists").ConfigureAwait(false);
         unit.Name = text;
         unit.UpdatedAt = Now;
-        await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+        await _unit.CommitCheckedAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Deactivates a unit that no active product uses.</summary>
@@ -84,7 +84,7 @@ public sealed class CatalogService
 
         unit.Status = MasterStatuses.Deactivated;
         unit.UpdatedAt = Now;
-        await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+        await _unit.CommitCheckedAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Reactivates a unit.</summary>
@@ -95,7 +95,7 @@ public sealed class CatalogService
         {
             unit.Status = MasterStatuses.Active;
             unit.UpdatedAt = Now;
-            await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+            await _unit.CommitCheckedAsync(cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -114,7 +114,7 @@ public sealed class CatalogService
 
         var product = new Product { Id = _ids.NewId(), Name = text, Sku = skuText, UnitId = unitId!.Value, CreatedAt = Now, UpdatedAt = Now };
         _store.Add(product);
-        await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+        await _unit.CommitCheckedAsync(cancellationToken).ConfigureAwait(false);
         return product;
     }
 
@@ -147,7 +147,7 @@ public sealed class CatalogService
         }
 
         (product.Name, product.Sku, product.UnitId, product.UpdatedAt) = (name, sku, unitId!.Value, Now);
-        await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+        await _unit.CommitCheckedAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Deactivates a product: no new line uses it.</summary>
@@ -158,7 +158,7 @@ public sealed class CatalogService
         {
             product.Status = active ? MasterStatuses.Active : MasterStatuses.Deactivated;
             product.UpdatedAt = Now;
-            await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+            await _unit.CommitCheckedAsync(cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -171,7 +171,7 @@ public sealed class CatalogService
         await RefuseAsync(await _store.FindGroupByNameAsync(text, cancellationToken).ConfigureAwait(false), null, "Invoicing.CustomerGroup.NameExists").ConfigureAwait(false);
         var group = new CustomerGroup { Id = _ids.NewId(), Name = text, CreatedAt = Now, UpdatedAt = Now };
         _store.Add(group);
-        await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+        await _unit.CommitCheckedAsync(cancellationToken).ConfigureAwait(false);
         return group;
     }
 
@@ -191,7 +191,7 @@ public sealed class CatalogService
         await RefuseAsync(await _store.FindGroupByNameAsync(text, cancellationToken).ConfigureAwait(false), group.Id, "Invoicing.CustomerGroup.NameExists").ConfigureAwait(false);
         group.Name = text;
         group.UpdatedAt = Now;
-        await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+        await _unit.CommitCheckedAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Deactivates a group that no customer and no price list uses.</summary>
@@ -210,7 +210,7 @@ public sealed class CatalogService
 
         group.Status = MasterStatuses.Deactivated;
         group.UpdatedAt = Now;
-        await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+        await _unit.CommitCheckedAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Reactivates a group.</summary>
@@ -221,7 +221,7 @@ public sealed class CatalogService
         {
             group.Status = MasterStatuses.Active;
             group.UpdatedAt = Now;
-            await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+            await _unit.CommitCheckedAsync(cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -256,7 +256,7 @@ public sealed class CatalogService
         }
 
         (settings.CustomerGroupId, settings.InvoicingEmail, settings.UpdatedAt) = (groupId, address, Now);
-        await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+        await _unit.CommitCheckedAsync(cancellationToken).ConfigureAwait(false);
         return settings;
     }
 
@@ -270,7 +270,7 @@ public sealed class CatalogService
         CheckPeriod(validFrom, validTo);
         var list = new PriceList { Id = _ids.NewId(), Name = text, CustomerGroupId = groupId!.Value, ValidFrom = validFrom, ValidTo = validTo, CreatedAt = Now, UpdatedAt = Now };
         _store.Add(list);
-        await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+        await _unit.CommitCheckedAsync(cancellationToken).ConfigureAwait(false);
         return list;
     }
 
@@ -297,7 +297,7 @@ public sealed class CatalogService
 
         CheckPeriod(from, to);
         (list.Name, list.CustomerGroupId, list.ValidFrom, list.ValidTo, list.UpdatedAt) = (name, group!.Value, from, to, Now);
-        await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+        await _unit.CommitCheckedAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Deactivates or reactivates a price list.</summary>
@@ -308,7 +308,7 @@ public sealed class CatalogService
         {
             list.Status = active ? MasterStatuses.Active : MasterStatuses.Deactivated;
             list.UpdatedAt = Now;
-            await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+            await _unit.CommitCheckedAsync(cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -322,7 +322,7 @@ public sealed class CatalogService
         }
 
         _store.Remove(list);
-        await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+        await _unit.CommitCheckedAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>The prices of a price list.</summary>
@@ -342,7 +342,7 @@ public sealed class CatalogService
         var price = new ProductPrice { Id = _ids.NewId(), PriceListId = priceListId, ProductId = productId.Value, UnitPrice = unitPrice!.Value, CreatedAt = Now, UpdatedAt = Now };
         price.SetCurrency(code);
         _store.Add(price);
-        await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+        await _unit.CommitCheckedAsync(cancellationToken).ConfigureAwait(false);
         return price;
     }
 
@@ -365,7 +365,7 @@ public sealed class CatalogService
         price.UnitPrice = amount!.Value;
         price.SetCurrency(currency);
         price.UpdatedAt = Now;
-        await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+        await _unit.CommitCheckedAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Deletes a price.</summary>
@@ -373,7 +373,7 @@ public sealed class CatalogService
     {
         ArgumentNullException.ThrowIfNull(price);
         _store.Remove(price);
-        await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+        await _unit.CommitCheckedAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>

@@ -53,5 +53,6 @@
   "Invoicing.CreditNote.TotalExceeded.Detail": "Se rectificaría más de lo que la factura cobró en total.",
   "Invoicing.CreditNote.NotConfirmed.Detail": "Un borrador de factura rectificativa no se imprime.",
   "Invoicing.Legacy.InvoiceNotLoaded.Detail": "La factura rectificada no se ha cargado.",
-  "Invoicing.Legacy.IdUsed.Detail": "El identificador antiguo pertenece a un documento de otro tipo."
+  "Invoicing.Legacy.IdUsed.Detail": "El identificador antiguo pertenece a un documento de otro tipo.",
+  "Invoicing.Request.Conflict.Detail": "Otra solicitud cambió los mismos datos en el mismo momento. No se guardó nada: vuelva a cargarlos y repita."
 }

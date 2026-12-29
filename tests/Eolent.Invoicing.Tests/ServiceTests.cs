@@ -108,6 +108,8 @@ public sealed class ServiceTests
         public void AddSeries(NumberSeries series)
         {
         }
+
+        public Task WholeAsync(Func<Task> work, CancellationToken cancellationToken) => work();
     }
 
     internal sealed class Rates : ITaxRateStore

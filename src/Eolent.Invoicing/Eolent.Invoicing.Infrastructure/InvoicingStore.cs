@@ -548,6 +548,34 @@ public sealed class EfSellerStore : ISellerStore
         ArgumentNullException.ThrowIfNull(series);
         _context.Set<NumberSeries>().Add(series);
     }
+
+    /// <inheritdoc />
+    public async Task WholeAsync(Func<Task> work, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(work);
+
+        // Inside a transaction of the caller there is nothing to add, and the in-memory provider (tests) has none.
+        if (_context.Database.CurrentTransaction is not null || _context.Database.ProviderName?.Contains("InMemory", StringComparison.Ordinal) == true)
+        {
+            await work().ConfigureAwait(false);
+            return;
+        }
+
+        var ran = false;
+        await _context.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+        {
+            // The work changes tracked entities and cannot be run a second time: a provider set up to retry must not repeat it.
+            if (ran)
+            {
+                throw new InvalidOperationException("The write failed and cannot be repeated within the same request.");
+            }
+
+            ran = true;
+            await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+            await work().ConfigureAwait(false);
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        }).ConfigureAwait(false);
+    }
 }
 
 /// <summary>Reads and adds tax rates through the application's context.</summary>

@@ -85,7 +85,7 @@ public sealed class SellerService : ISellerLookup
             UpdatedAt = now,
         };
         _store.Add(seller);
-        await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+        await _unit.CommitCheckedAsync(cancellationToken).ConfigureAwait(false);
         return seller;
     }
 
@@ -141,7 +141,7 @@ public sealed class SellerService : ISellerLookup
         seller.DefaultPaymentMethod = method!;
         (seller.DefaultCurrency, seller.AccountingCurrency, seller.DefaultPaymentTermDays, seller.DefaultPrintLanguage) = (currency!, accounting!, term.Value, string.IsNullOrWhiteSpace(language) ? null : language);
         seller.UpdatedAt = _time.GetUtcNow();
-        await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+        await _unit.CommitCheckedAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Deactivates a seller: it cannot be chosen for a new invoice; its invoices stay.</summary>
@@ -153,7 +153,7 @@ public sealed class SellerService : ISellerLookup
             seller.Status = MasterStatuses.Deactivated;
             seller.UpdatedAt = _time.GetUtcNow();
             Publish(Deactivated, seller);
-            await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+            await _unit.CommitCheckedAsync(cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -166,7 +166,7 @@ public sealed class SellerService : ISellerLookup
             seller.Status = MasterStatuses.Active;
             seller.UpdatedAt = _time.GetUtcNow();
             Publish(Reactivated, seller);
-            await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+            await _unit.CommitCheckedAsync(cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -188,11 +188,16 @@ public sealed class SellerService : ISellerLookup
             CreatedAt = now,
         };
         var makeDefault = seller.BankAccounts.Count == 0 || request.IsDefault;
-        await ClearDefaultAsync(seller, makeDefault, cancellationToken).ConfigureAwait(false);
-        account.SetDefault(makeDefault);
-        seller.BankAccounts.Add(account);
-        _store.AddBankAccount(account);
-        await Touch(seller, cancellationToken).ConfigureAwait(false);
+        await _store.WholeAsync(
+            async () =>
+            {
+                await ClearDefaultAsync(seller, makeDefault, cancellationToken).ConfigureAwait(false);
+                account.SetDefault(makeDefault);
+                seller.BankAccounts.Add(account);
+                _store.AddBankAccount(account);
+                await Touch(seller, cancellationToken).ConfigureAwait(false);
+            },
+            cancellationToken).ConfigureAwait(false);
         return account;
     }
 
@@ -206,9 +211,14 @@ public sealed class SellerService : ISellerLookup
             return;
         }
 
-        await ClearDefaultAsync(seller, true, cancellationToken).ConfigureAwait(false);
-        account.SetDefault(true);
-        await Touch(seller, cancellationToken).ConfigureAwait(false);
+        await _store.WholeAsync(
+            async () =>
+            {
+                await ClearDefaultAsync(seller, true, cancellationToken).ConfigureAwait(false);
+                account.SetDefault(true);
+                await Touch(seller, cancellationToken).ConfigureAwait(false);
+            },
+            cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -225,21 +235,25 @@ public sealed class SellerService : ISellerLookup
         }
 
         var wasDefault = account.IsDefault;
-        seller.BankAccounts.Remove(account);
-        _store.RemoveBankAccount(account);
-        if (wasDefault && seller.BankAccounts.Count > 0)
-        {
-            // The removal is saved first: the promoted account takes the flag only when the old row is gone.
-            await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
-            seller.BankAccounts.OrderBy(static a => a.CreatedAt).ThenBy(static a => a.Id).First().SetDefault(true);
-        }
+        await _store.WholeAsync(
+            async () =>
+            {
+                seller.BankAccounts.Remove(account);
+                _store.RemoveBankAccount(account);
+                if (wasDefault && seller.BankAccounts.Count > 0)
+                {
+                    // The removal is saved first: the promoted account takes the flag only when the old row is gone.
+                    await _unit.CommitCheckedAsync(cancellationToken).ConfigureAwait(false);
+                    seller.BankAccounts.OrderBy(static a => a.CreatedAt).ThenBy(static a => a.Id).First().SetDefault(true);
+                }
 
-        await Touch(seller, cancellationToken).ConfigureAwait(false);
+                await Touch(seller, cancellationToken).ConfigureAwait(false);
+            },
+            cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
-    /// Starts a number series for a seller (N1) and retires the one that is active. The old series keeps its counters and the numbers it gave out. The retirement is saved before the new series, because the unique index
-    /// that gives one active series per seller is checked per statement.
+    /// Starts a number series for a seller (N1) and retires the one that is active, both or neither (S3). The old series keeps its counters and the numbers it gave out.
     /// </summary>
     public async Task<NumberSeries> AddSeriesAsync(Seller seller, CreateSeries request, CancellationToken cancellationToken)
     {
@@ -255,32 +269,39 @@ public sealed class SellerService : ISellerLookup
             throw new EolentValidationException([new ValidationItem("Invoicing.Series.FormatUsed", "format")]);
         }
 
-        if (seller.ActiveSeries(type) is { } current)
-        {
-            current.Retire();
-            await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
-        }
-
         var series = new NumberSeries { Id = _ids.NewId(), SellerId = seller.Id, DocumentType = type, Format = request.Format!, FirstCounter = request.FirstCounter!.Value, CreatedAt = _time.GetUtcNow() };
-        seller.Series.Add(series);
-        _store.AddSeries(series);
-        await Touch(seller, cancellationToken).ConfigureAwait(false);
+        await _store.WholeAsync(
+            async () =>
+            {
+                // The retirement is saved first, which frees the unique index of the active series.
+                if (seller.ActiveSeries(type) is { } current)
+                {
+                    current.Retire();
+                    await _unit.CommitCheckedAsync(cancellationToken).ConfigureAwait(false);
+                }
+
+                seller.Series.Add(series);
+                _store.AddSeries(series);
+                await Touch(seller, cancellationToken).ConfigureAwait(false);
+            },
+            cancellationToken).ConfigureAwait(false);
         return series;
     }
 
+    // Saved on its own, so that the old default has let go of the unique index before another account takes it; the caller holds the transaction.
     private async Task ClearDefaultAsync(Seller seller, bool needed, CancellationToken cancellationToken)
     {
         if (needed && seller.BankAccounts.FirstOrDefault(static a => a.IsDefault) is { } current)
         {
             current.SetDefault(false);
-            await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+            await _unit.CommitCheckedAsync(cancellationToken).ConfigureAwait(false);
         }
     }
 
     private async Task Touch(Seller seller, CancellationToken cancellationToken)
     {
         seller.UpdatedAt = _time.GetUtcNow();
-        await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+        await _unit.CommitCheckedAsync(cancellationToken).ConfigureAwait(false);
     }
 
     private void Publish(string type, Seller seller) => _outbox.Publish(type, new SellerEventData(seller.Id, seller.CompanyId), seller.Id.ToString());

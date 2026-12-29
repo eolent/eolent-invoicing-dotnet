@@ -53,5 +53,6 @@
   "Invoicing.CreditNote.TotalExceeded.Detail": "Skorygowano by więcej, niż wynosi łączna kwota faktury.",
   "Invoicing.CreditNote.NotConfirmed.Detail": "Wersji roboczej faktury korygującej nie drukuje się.",
   "Invoicing.Legacy.InvoiceNotLoaded.Detail": "Korygowana faktura nie została wczytana.",
-  "Invoicing.Legacy.IdUsed.Detail": "Dawny identyfikator należy do dokumentu innego rodzaju."
+  "Invoicing.Legacy.IdUsed.Detail": "Dawny identyfikator należy do dokumentu innego rodzaju.",
+  "Invoicing.Request.Conflict.Detail": "Inne żądanie zmieniło w tej samej chwili te same dane. Nic nie zapisano: wczytaj je ponownie i powtórz."
 }

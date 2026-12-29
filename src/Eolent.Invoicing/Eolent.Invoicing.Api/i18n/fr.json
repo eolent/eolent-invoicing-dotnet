@@ -53,5 +53,6 @@
   "Invoicing.CreditNote.TotalExceeded.Detail": "Le montant crédité dépasserait le total de la facture.",
   "Invoicing.CreditNote.NotConfirmed.Detail": "Un brouillon d'avoir ne s'imprime pas.",
   "Invoicing.Legacy.InvoiceNotLoaded.Detail": "La facture corrigée n'a pas été chargée.",
-  "Invoicing.Legacy.IdUsed.Detail": "L'ancien identifiant appartient à un document d'un autre type."
+  "Invoicing.Legacy.IdUsed.Detail": "L'ancien identifiant appartient à un document d'un autre type.",
+  "Invoicing.Request.Conflict.Detail": "Une autre requête a modifié les mêmes données au même moment. Rien n'a été enregistré : rechargez-les et recommencez."
 }

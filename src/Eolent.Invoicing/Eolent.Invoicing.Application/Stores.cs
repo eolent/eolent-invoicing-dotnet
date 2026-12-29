@@ -125,6 +125,11 @@ public interface ISellerStore
 
     /// <summary>Starts tracking a new series.</summary>
     void AddSeries(NumberSeries series);
+
+    /// <summary>
+    /// Runs work that commits more than once in one database transaction, so that it is saved whole or not at all (PRD S3). For writes where the first must be in the database before the second, because a unique index is checked at each statement.
+    /// </summary>
+    Task WholeAsync(Func<Task> work, CancellationToken cancellationToken);
 }
 
 /// <summary>The persistence the tax rate use cases need.</summary>

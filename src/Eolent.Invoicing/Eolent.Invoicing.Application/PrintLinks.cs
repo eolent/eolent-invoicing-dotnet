@@ -84,7 +84,7 @@ public sealed class PrintLinkService
             ExpiresAt = now + PrintLink.Lifetime,
         };
         _links.Add(link);
-        await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+        await _unit.CommitCheckedAsync(cancellationToken).ConfigureAwait(false);
         return new CreatedPrintLink(token, link.ExpiresAt);
     }
 

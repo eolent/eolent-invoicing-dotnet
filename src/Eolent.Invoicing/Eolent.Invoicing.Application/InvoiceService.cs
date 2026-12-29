@@ -148,7 +148,7 @@ public sealed class InvoiceService : IInvoiceLookup
         invoice.BankAccountId = CheckBankAccount(seller, request.BankAccountId);
         _store.Add(invoice);
         Publish(Created, invoice);
-        await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+        await _unit.CommitCheckedAsync(cancellationToken).ConfigureAwait(false);
         return invoice;
     }
 
@@ -249,7 +249,7 @@ public sealed class InvoiceService : IInvoiceLookup
         RequireDraft(invoice);
         _store.Remove(invoice);
         Publish(Deleted, invoice);
-        await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+        await _unit.CommitCheckedAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Adds a line to a draft (PRD I2).</summary>
@@ -461,7 +461,7 @@ public sealed class InvoiceService : IInvoiceLookup
         // The event carries the document number (PRD K2), which exists only once the data layer has taken it inside the save: the event is built then and saved in the same transaction as the invoice, so
         // there is no moment in which the invoice is confirmed and the event lost.
         _outbox.PublishAfterNumbering(Confirmed, () => new InvoiceConfirmedData(invoice.Id, invoice.SellerId, invoice.CustomerCompanyId, invoice.DocumentNumber!, invoice.GrandTotal.Value, invoice.Currency, invoice.ConfirmedAt.Value.ToUniversalTime(), invoice.AccountingCurrency, invoice.ConversionRate, invoice.GrandTotalAccounting.Value, invoice.PaymentMethod, invoice.PaidAtConfirmation), invoice.Id.ToString());
-        await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+        await _unit.CommitCheckedAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Copies an invoice, confirmed or not, into a new draft (PRD I6): the header with today's dates and the lines, no number.</summary>
@@ -531,7 +531,7 @@ public sealed class InvoiceService : IInvoiceLookup
         }
 
         Publish(Created, copy);
-        await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+        await _unit.CommitCheckedAsync(cancellationToken).ConfigureAwait(false);
         return copy;
     }
 
@@ -795,7 +795,7 @@ public sealed class InvoiceService : IInvoiceLookup
     {
         invoice.UpdatedAt = _time.GetUtcNow();
         Publish(Updated, invoice);
-        await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+        await _unit.CommitCheckedAsync(cancellationToken).ConfigureAwait(false);
     }
 
     private void Publish(string type, Invoice invoice) => _outbox.Publish(type, new InvoiceEventData(invoice.Id, invoice.SellerId), invoice.Id.ToString());

@@ -53,5 +53,6 @@
   "Invoicing.CreditNote.TotalExceeded.Detail": "Es würde mehr gutgeschrieben, als die Rechnung insgesamt berechnet hat.",
   "Invoicing.CreditNote.NotConfirmed.Detail": "Ein Entwurf einer Gutschrift wird nicht gedruckt.",
   "Invoicing.Legacy.InvoiceNotLoaded.Detail": "Die korrigierte Rechnung wurde nicht geladen.",
-  "Invoicing.Legacy.IdUsed.Detail": "Die Altsystem-Kennung gehört zu einem Beleg anderer Art."
+  "Invoicing.Legacy.IdUsed.Detail": "Die Altsystem-Kennung gehört zu einem Beleg anderer Art.",
+  "Invoicing.Request.Conflict.Detail": "Eine andere Anfrage hat im selben Moment dieselben Daten geändert. Nichts wurde gespeichert: Laden Sie die Daten neu und wiederholen Sie den Vorgang."
 }
