@@ -63,6 +63,9 @@ public sealed record InvoiceInfo(
 
     /// <summary>That sum in the accounting currency.</summary>
     public decimal CreditedTotalAccounting { get; init; }
+
+    /// <summary>Where the invoice came from (PRD O5); null for one made in Invoicing.</summary>
+    public InvoiceSource? Source { get; init; }
 }
 
 /// <summary>The lookups other modules use for issued invoices (ADR 0009, rule 2; PRD K1). A draft is never returned.</summary>

@@ -203,6 +203,12 @@ public sealed class InvoicingModel : IModuleModel
             invoice.Property(static i => i.GrandTotalAccounting).HasPrecision(14, 2);
             invoice.Property(static i => i.SnapshotSource).HasMaxLength(20);
             invoice.Property(static i => i.LegacyId).HasMaxLength(100);
+            invoice.Property(static i => i.SourceModule).HasMaxLength(100);
+            invoice.Property(static i => i.SourceType).HasMaxLength(100);
+            invoice.Property(static i => i.SourceId).HasMaxLength(100);
+            invoice.Property(static i => i.SourceLabel).HasMaxLength(255);
+            invoice.Property(static i => i.SourceKey).HasMaxLength(64).IsFixedLength();
+            invoice.HasIndex(static i => new { i.TenantId, i.SourceKey }).IsUnique();
             invoice.Ignore(static i => i.IsDraft);
             invoice.Ignore(static i => i.IsCreditNote);
             invoice.Ignore(static i => i.Outstanding);
@@ -247,6 +253,7 @@ public sealed class InvoicingModel : IModuleModel
 
         modelBuilder.Entity<InvoiceLine>(line =>
         {
+            line.Property(static l => l.AgreedPrice).HasDefaultValue(false);
             line.ToTable("invoicing_invoice_line");
             line.HasKey(static l => l.Id);
             line.Property(static l => l.Id).ValueGeneratedNever();
@@ -295,6 +302,20 @@ public sealed class EfInvoiceStore : IInvoiceStore
 
     /// <inheritdoc />
     public Task<Invoice?> GetAsync(Guid id, CancellationToken cancellationToken) => Full.SingleOrDefaultAsync(i => i.Id == id && i.DocumentType == DocumentTypes.Invoice, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<Invoice?> FindBySourceAsync(string sourceKey, CancellationToken cancellationToken)
+    {
+        // One added in this unit of work and not saved yet is in no query; one removed in it frees its source.
+        var tracked = _context.ChangeTracker.Entries<Invoice>().FirstOrDefault(e => e.Entity.SourceKey == sourceKey && e.State != EntityState.Deleted);
+        if (tracked is not null)
+        {
+            return tracked.Entity;
+        }
+
+        var found = await _context.Set<Invoice>().AsNoTracking().SingleOrDefaultAsync(i => i.SourceKey == sourceKey, cancellationToken).ConfigureAwait(false);
+        return found is null || _context.ChangeTracker.Entries<Invoice>().Any(e => e.Entity.Id == found.Id && e.State == EntityState.Deleted) ? null : found;
+    }
 
     /// <inheritdoc />
     public Task<Invoice?> GetCreditNoteAsync(Guid id, CancellationToken cancellationToken) => Full.SingleOrDefaultAsync(i => i.Id == id && i.DocumentType == DocumentTypes.CreditNote, cancellationToken);

@@ -106,7 +106,8 @@
       "auditing": true,
       "sensitiveProperties": [
         "snapshot",
-        "reason"
+        "reason",
+        "sourceLabel"
       ]
     },
     {

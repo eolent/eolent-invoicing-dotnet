@@ -118,6 +118,16 @@ public sealed class InvoiceService : IInvoiceLookup
     public async Task<Invoice> CreateAsync(CreateInvoice request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        var invoice = await BuildDraftAsync(request, cancellationToken).ConfigureAwait(false);
+        _store.Add(invoice);
+        Publish(Created, invoice);
+        await _unit.CommitCheckedAsync(cancellationToken).ConfigureAwait(false);
+        return invoice;
+    }
+
+    // A new draft by the rules of a creation, not yet tracked by the store.
+    internal async Task<Invoice> BuildDraftAsync(CreateInvoice request, CancellationToken cancellationToken)
+    {
         new CreateInvoiceValidator().Validate(request).ThrowIfInvalid();
         var (seller, _) = await RequireSellerAsync(request.SellerId!.Value, cancellationToken).ConfigureAwait(false);
         await RequireCustomerAsync(request.CustomerCompanyId!.Value, cancellationToken).ConfigureAwait(false);
@@ -146,9 +156,6 @@ public sealed class InvoiceService : IInvoiceLookup
         invoice.ConversionRate = Rate(invoice.Currency, seller, request.ConversionRate);
         invoice.AccountingCurrency = seller.AccountingCurrency;
         invoice.BankAccountId = CheckBankAccount(seller, request.BankAccountId);
-        _store.Add(invoice);
-        Publish(Created, invoice);
-        await _unit.CommitCheckedAsync(cancellationToken).ConfigureAwait(false);
         return invoice;
     }
 
@@ -258,10 +265,25 @@ public sealed class InvoiceService : IInvoiceLookup
         ArgumentNullException.ThrowIfNull(invoice);
         ArgumentNullException.ThrowIfNull(request);
         RequireDraft(invoice);
+        var line = await BuildLineAsync(invoice, request, false, cancellationToken).ConfigureAwait(false);
+        invoice.Lines.Add(line);
+        _store.AddLine(line);
+        await TouchAsync(invoice, cancellationToken).ConfigureAwait(false);
+        return line;
+    }
+
+    // A new line of a draft by the rules of an added line. With agreed, the unit price is the caller's and no price list is asked for it.
+    internal async Task<InvoiceLine> BuildLineAsync(Invoice invoice, CreateLine request, bool agreed, CancellationToken cancellationToken)
+    {
         new CreateLineValidator().Validate(request).ThrowIfInvalid();
         var rate = await RequireRateAsync(request.TaxRateId!.Value, invoice.TaxPointDate, cancellationToken).ConfigureAwait(false);
         var price = await PriceAsync(invoice, request.ProductId, true, cancellationToken).ConfigureAwait(false);
-        if (price is null && request.UnitPrice is null && request.LineTotal is null)
+        if (agreed)
+        {
+            price = null;
+        }
+
+        if (price is null && request.UnitPrice is null && (agreed || request.LineTotal is null))
         {
             throw new EolentValidationException([new ValidationItem("Invoicing.Line.PriceRequired", "unitPrice")]);
         }
@@ -277,12 +299,10 @@ public sealed class InvoiceService : IInvoiceLookup
             UnitPrice = price?.UnitPrice ?? request.UnitPrice,
             TaxRateId = rate.Id,
             TaxRatePercent = rate.RatePercent,
+            AgreedPrice = agreed,
             CreatedAt = _time.GetUtcNow(),
         };
         line.LineTotal = line.UnitPrice is { } unitPrice ? InvoiceCalculator.LineTotal(line.Quantity, unitPrice) : request.LineTotal!.Value;
-        invoice.Lines.Add(line);
-        _store.AddLine(line);
-        await TouchAsync(invoice, cancellationToken).ConfigureAwait(false);
         return line;
     }
 
@@ -324,6 +344,10 @@ public sealed class InvoiceService : IInvoiceLookup
 
         var rate = rateId == line.TaxRateId && !patch.Has("taxRateId") ? null : await RequireRateAsync(rateId, invoice.TaxPointDate, cancellationToken).ConfigureAwait(false);
         var previousProduct = line.ProductId;
+        // A user who changes the price of a line with an agreed price gives up the agreement (PRD O4); another quantity keeps it.
+        var replacedByTotal = typedTotal is not null && (!patch.Has("unitPrice") || unitPrice is null);
+        var agreed = line.AgreedPrice && !replacedByTotal && unitPrice == line.UnitPrice && product == previousProduct;
+        line.AgreedPrice = agreed;
         line.Narration = narration.Trim();
         line.Quantity = quantity.Value;
         line.ProductId = product;
@@ -334,10 +358,10 @@ public sealed class InvoiceService : IInvoiceLookup
         }
 
         // A typed total replaces the price when the patch gives no price or clears it: the line has no unit price any more.
-        if (typedTotal is not null && (!patch.Has("unitPrice") || unitPrice is null))
+        if (replacedByTotal)
         {
             line.UnitPrice = null;
-            line.LineTotal = typedTotal.Value;
+            line.LineTotal = typedTotal!.Value;
         }
         else
         {
@@ -349,7 +373,7 @@ public sealed class InvoiceService : IInvoiceLookup
         }
 
         // A price of a price list wins over what the client sent (PRD P4): the client cannot override it.
-        if (await PriceAsync(invoice, line.ProductId, patch.Has("productId") && product != previousProduct, cancellationToken).ConfigureAwait(false) is { } resolved)
+        if (!agreed && await PriceAsync(invoice, line.ProductId, patch.Has("productId") && product != previousProduct, cancellationToken).ConfigureAwait(false) is { } resolved)
         {
             line.UnitPrice = resolved.UnitPrice;
             line.LineTotal = InvoiceCalculator.LineTotal(line.Quantity, resolved.UnitPrice);
@@ -609,13 +633,14 @@ public sealed class InvoiceService : IInvoiceLookup
             {
                 CreditedTotal = i.CreditedTotal,
                 CreditedTotalAccounting = i.CreditedTotalAccounting,
+                Source = i.SourceModule is null ? null : new InvoiceSource(i.SourceModule, i.SourceType!, i.SourceId!, i.SourceLabel),
             }),
         ];
     }
 
     // The price list price of an active product for the invoice's customer on its tax point date (PRD P4); null when the line has no product or no price applies.
     // A product that is deactivated or missing cannot be chosen for a line (<paramref name="chosen"/>); a line that already has one keeps working: it is re-priced only while the product is active.
-    private async Task<ResolvedPrice?> PriceAsync(Invoice invoice, Guid? productId, bool chosen, CancellationToken cancellationToken)
+    internal async Task<ResolvedPrice?> PriceAsync(Invoice invoice, Guid? productId, bool chosen, CancellationToken cancellationToken)
     {
         if (productId is not { } id)
         {
@@ -642,8 +667,14 @@ public sealed class InvoiceService : IInvoiceLookup
     // The new unit price of every line a price applies to under the new header (PRD P4). A line without one keeps its price, but a change of the currency is refused when the price came from a price list.
     private async Task<List<(InvoiceLine Line, decimal UnitPrice)>> RepriceAsync(Invoice invoice, Guid customer, DateOnly day, string currency, CancellationToken cancellationToken)
     {
+        // An agreed price is in the currency it was agreed in.
+        if (currency != invoice.Currency && invoice.Lines.Any(static l => l.AgreedPrice))
+        {
+            throw new EolentValidationException([new ValidationItem("Invoicing.Line.PriceRequired", "currency")]);
+        }
+
         var prices = new List<(InvoiceLine Line, decimal UnitPrice)>();
-        foreach (var line in invoice.Lines)
+        foreach (var line in invoice.Lines.Where(static l => !l.AgreedPrice))
         {
             if (await ActivePriceAsync(customer, line.ProductId, day, currency, cancellationToken).ConfigureAwait(false) is { } price)
             {
@@ -677,7 +708,7 @@ public sealed class InvoiceService : IInvoiceLookup
             }
         }
 
-        foreach (var line in invoice.Lines)
+        foreach (var line in invoice.Lines.Where(static l => !l.AgreedPrice))
         {
             if (await ActivePriceAsync(invoice.CustomerCompanyId, line.ProductId, invoice.TaxPointDate, invoice.Currency, cancellationToken).ConfigureAwait(false) is { } price && price.UnitPrice != line.UnitPrice)
             {

@@ -54,5 +54,6 @@
   "Invoicing.CreditNote.NotConfirmed.Detail": "Koncept dobropisu se netiskne.",
   "Invoicing.Legacy.InvoiceNotLoaded.Detail": "Opravovaná faktura nebyla načtena.",
   "Invoicing.Legacy.IdUsed.Detail": "Původní identifikátor patří dokladu jiného druhu.",
-  "Invoicing.Request.Conflict.Detail": "Stejná data v tutéž chvíli změnil jiný požadavek. Nic se neuložilo: načtěte je znovu a akci zopakujte."
+  "Invoicing.Request.Conflict.Detail": "Stejná data v tutéž chvíli změnil jiný požadavek. Nic se neuložilo: načtěte je znovu a akci zopakujte.",
+  "Invoicing.Line.PriceDiffers.Detail": "Cena se liší od ceny v ceníku. Použijte cenu z ceníku, nebo cenu označte jako sjednanou."
 }

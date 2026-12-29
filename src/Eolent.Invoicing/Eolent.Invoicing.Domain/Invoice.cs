@@ -101,6 +101,22 @@ public sealed class Invoice : ITenantScoped, IVersioned, IRequiresNumber
     /// <summary>Whether the invoice is overdue on <paramref name="day"/> (PRD L3): unpaid, and its due date is before that day. On the due date it is not yet overdue.</summary>
     public bool IsOverdue(DateOnly day) => IsUnpaid && DueDate < day;
 
+    /// <summary>The module an invoice was created for (PRD O5); null for one made in Invoicing. Set together with the type and the id.</summary>
+    public string? SourceModule { get; set; }
+
+    /// <summary>The kind of the source record.</summary>
+    public string? SourceType { get; set; }
+
+    /// <summary>The identifier of the source record.</summary>
+    public string? SourceId { get; set; }
+
+    /// <summary>What a user reads of the source. It must not name a person; the audit log holds no value of it.</summary>
+    [AuditIgnore]
+    public string? SourceLabel { get; set; }
+
+    /// <summary>A hash of module, type and id, unique in a tenant (PRD O2); exact whatever the collation of the database.</summary>
+    public string? SourceKey { get; set; }
+
     /// <summary>A free note.</summary>
     public string? Note { get; set; }
 
@@ -231,6 +247,9 @@ public sealed class InvoiceLine : ITenantScoped
 
     /// <summary>The rate in percent at the time the line was written: a later change of the tax rate does not change the line.</summary>
     public decimal TaxRatePercent { get; set; }
+
+    /// <summary>Whether the unit price is agreed in the source of the invoice (PRD O4): price lists do not replace it, until a user changes it.</summary>
+    public bool AgreedPrice { get; set; }
 
     /// <summary>The line total in the invoice currency.</summary>
     public decimal LineTotal { get; set; }

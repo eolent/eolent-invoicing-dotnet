@@ -19,6 +19,9 @@ public sealed class InvoicingModule : EolentModule
     /// <summary>Whether another module may set the payment state of invoices (PRD K3). Off unless the host turns it on, for the payments module.</summary>
     public bool AcceptsPaymentState { get; init; }
 
+    /// <summary>Whether another module may create draft invoices for its own records (PRD O1). Off unless the host turns it on.</summary>
+    public bool AcceptsSourcedInvoices { get; init; }
+
     /// <inheritdoc />
     public override void ConfigureServices(IServiceCollection services)
     {
@@ -44,6 +47,8 @@ public sealed class InvoicingModule : EolentModule
         services.TryAddScoped<IInvoiceLookup>(static provider => provider.GetRequiredService<InvoiceService>());
         services.TryAddSingleton(new PaymentStateGrant(AcceptsPaymentState));
         services.TryAddScoped<IInvoicePaymentState, InvoicePaymentStateWriter>();
+        services.TryAddSingleton(new SourcedInvoiceGrant(AcceptsSourcedInvoices));
+        services.TryAddScoped<ISourcedInvoices, SourcedInvoiceService>();
         services.TryAddScoped<ICreditNoteLookup>(static provider => provider.GetRequiredService<CreditNoteService>());
         services.TryAddScoped<ISellerLookup>(static provider => provider.GetRequiredService<SellerService>());
         services.TryAddScoped<IInvoicingMigration>(static provider => provider.GetRequiredService<MigrationService>());

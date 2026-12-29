@@ -54,5 +54,6 @@
   "Invoicing.CreditNote.NotConfirmed.Detail": "Un borrador de factura rectificativa no se imprime.",
   "Invoicing.Legacy.InvoiceNotLoaded.Detail": "La factura rectificada no se ha cargado.",
   "Invoicing.Legacy.IdUsed.Detail": "El identificador antiguo pertenece a un documento de otro tipo.",
-  "Invoicing.Request.Conflict.Detail": "Otra solicitud cambió los mismos datos en el mismo momento. No se guardó nada: vuelva a cargarlos y repita."
+  "Invoicing.Request.Conflict.Detail": "Otra solicitud cambió los mismos datos en el mismo momento. No se guardó nada: vuelva a cargarlos y repita.",
+  "Invoicing.Line.PriceDiffers.Detail": "El precio difiere del de la lista de precios. Use el precio de lista o marque el precio como acordado."
 }

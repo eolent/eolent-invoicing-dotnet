@@ -69,7 +69,7 @@ public abstract partial class InvoicingDataContract
         services.AddSingleton<IInvoicingMigrationGuard, OpenGuard>();
         services.AddSingleton<ICompanyLookup, Companies>();
         services.AddSingleton<ITenantDirectory, ActiveTenants>();
-        services.AddEolent(modules => modules.AddModule(new PartiesModule()).AddModule(new InvoicingModule { AcceptsPaymentState = true }));
+        services.AddEolent(modules => modules.AddModule(new PartiesModule()).AddModule(new InvoicingModule { AcceptsPaymentState = true, AcceptsSourcedInvoices = true }));
         services.AddEolentTenancy();
         services.AddEolentData<Context>((_, options) =>
         {

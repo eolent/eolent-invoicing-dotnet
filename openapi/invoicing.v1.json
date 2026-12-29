@@ -6406,6 +6406,9 @@
                                 },
                                 "lineTotal": {
                                   "type": "number"
+                                },
+                                "agreedPrice": {
+                                  "type": "boolean"
                                 }
                               },
                               "required": [
@@ -6417,7 +6420,8 @@
                                 "unitPrice",
                                 "taxRateId",
                                 "taxRatePercent",
-                                "lineTotal"
+                                "lineTotal",
+                                "agreedPrice"
                               ]
                             }
                           },
@@ -6525,6 +6529,35 @@
                               "number",
                               "null"
                             ]
+                          },
+                          "source": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "module": {
+                                "type": "string"
+                              },
+                              "type": {
+                                "type": "string"
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "module",
+                              "type",
+                              "id",
+                              "label"
+                            ]
                           }
                         },
                         "required": [
@@ -6561,7 +6594,8 @@
                           "paymentStateAsOf",
                           "creditedTotal",
                           "creditedTotalAccounting",
-                          "outstanding"
+                          "outstanding",
+                          "source"
                         ]
                       }
                     },
@@ -6893,6 +6927,9 @@
                           },
                           "lineTotal": {
                             "type": "number"
+                          },
+                          "agreedPrice": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -6904,7 +6941,8 @@
                           "unitPrice",
                           "taxRateId",
                           "taxRatePercent",
-                          "lineTotal"
+                          "lineTotal",
+                          "agreedPrice"
                         ]
                       }
                     },
@@ -7012,6 +7050,35 @@
                         "number",
                         "null"
                       ]
+                    },
+                    "source": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "module": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "module",
+                        "type",
+                        "id",
+                        "label"
+                      ]
                     }
                   },
                   "required": [
@@ -7048,7 +7115,8 @@
                     "paymentStateAsOf",
                     "creditedTotal",
                     "creditedTotalAccounting",
-                    "outstanding"
+                    "outstanding",
+                    "source"
                   ]
                 }
               }
@@ -7373,6 +7441,9 @@
                           },
                           "lineTotal": {
                             "type": "number"
+                          },
+                          "agreedPrice": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -7384,7 +7455,8 @@
                           "unitPrice",
                           "taxRateId",
                           "taxRatePercent",
-                          "lineTotal"
+                          "lineTotal",
+                          "agreedPrice"
                         ]
                       }
                     },
@@ -7492,6 +7564,35 @@
                         "number",
                         "null"
                       ]
+                    },
+                    "source": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "module": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "module",
+                        "type",
+                        "id",
+                        "label"
+                      ]
                     }
                   },
                   "required": [
@@ -7528,7 +7629,8 @@
                     "paymentStateAsOf",
                     "creditedTotal",
                     "creditedTotalAccounting",
-                    "outstanding"
+                    "outstanding",
+                    "source"
                   ]
                 }
               }
@@ -7937,6 +8039,9 @@
                           },
                           "lineTotal": {
                             "type": "number"
+                          },
+                          "agreedPrice": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -7948,7 +8053,8 @@
                           "unitPrice",
                           "taxRateId",
                           "taxRatePercent",
-                          "lineTotal"
+                          "lineTotal",
+                          "agreedPrice"
                         ]
                       }
                     },
@@ -8056,6 +8162,35 @@
                         "number",
                         "null"
                       ]
+                    },
+                    "source": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "module": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "module",
+                        "type",
+                        "id",
+                        "label"
+                      ]
                     }
                   },
                   "required": [
@@ -8092,7 +8227,8 @@
                     "paymentStateAsOf",
                     "creditedTotal",
                     "creditedTotalAccounting",
-                    "outstanding"
+                    "outstanding",
+                    "source"
                   ]
                 }
               }
@@ -8349,6 +8485,9 @@
                           },
                           "lineTotal": {
                             "type": "number"
+                          },
+                          "agreedPrice": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -8360,7 +8499,8 @@
                           "unitPrice",
                           "taxRateId",
                           "taxRatePercent",
-                          "lineTotal"
+                          "lineTotal",
+                          "agreedPrice"
                         ]
                       }
                     },
@@ -8468,6 +8608,35 @@
                         "number",
                         "null"
                       ]
+                    },
+                    "source": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "module": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "module",
+                        "type",
+                        "id",
+                        "label"
+                      ]
                     }
                   },
                   "required": [
@@ -8504,7 +8673,8 @@
                     "paymentStateAsOf",
                     "creditedTotal",
                     "creditedTotalAccounting",
-                    "outstanding"
+                    "outstanding",
+                    "source"
                   ]
                 }
               }
@@ -9223,6 +9393,9 @@
                           },
                           "lineTotal": {
                             "type": "number"
+                          },
+                          "agreedPrice": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -9234,7 +9407,8 @@
                           "unitPrice",
                           "taxRateId",
                           "taxRatePercent",
-                          "lineTotal"
+                          "lineTotal",
+                          "agreedPrice"
                         ]
                       }
                     },
@@ -9342,6 +9516,35 @@
                         "number",
                         "null"
                       ]
+                    },
+                    "source": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "module": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "module",
+                        "type",
+                        "id",
+                        "label"
+                      ]
                     }
                   },
                   "required": [
@@ -9378,7 +9581,8 @@
                     "paymentStateAsOf",
                     "creditedTotal",
                     "creditedTotalAccounting",
-                    "outstanding"
+                    "outstanding",
+                    "source"
                   ]
                 }
               }
@@ -9693,6 +9897,9 @@
                           },
                           "lineTotal": {
                             "type": "number"
+                          },
+                          "agreedPrice": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -9704,7 +9911,8 @@
                           "unitPrice",
                           "taxRateId",
                           "taxRatePercent",
-                          "lineTotal"
+                          "lineTotal",
+                          "agreedPrice"
                         ]
                       }
                     },
@@ -9812,6 +10020,35 @@
                         "number",
                         "null"
                       ]
+                    },
+                    "source": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "module": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "module",
+                        "type",
+                        "id",
+                        "label"
+                      ]
                     }
                   },
                   "required": [
@@ -9848,7 +10085,8 @@
                     "paymentStateAsOf",
                     "creditedTotal",
                     "creditedTotalAccounting",
-                    "outstanding"
+                    "outstanding",
+                    "source"
                   ]
                 }
               }
@@ -10122,6 +10360,9 @@
                           },
                           "lineTotal": {
                             "type": "number"
+                          },
+                          "agreedPrice": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -10133,7 +10374,8 @@
                           "unitPrice",
                           "taxRateId",
                           "taxRatePercent",
-                          "lineTotal"
+                          "lineTotal",
+                          "agreedPrice"
                         ]
                       }
                     },
@@ -10241,6 +10483,35 @@
                         "number",
                         "null"
                       ]
+                    },
+                    "source": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "module": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "module",
+                        "type",
+                        "id",
+                        "label"
+                      ]
                     }
                   },
                   "required": [
@@ -10277,7 +10548,8 @@
                     "paymentStateAsOf",
                     "creditedTotal",
                     "creditedTotalAccounting",
-                    "outstanding"
+                    "outstanding",
+                    "source"
                   ]
                 }
               }
@@ -10624,6 +10896,9 @@
                           },
                           "lineTotal": {
                             "type": "number"
+                          },
+                          "agreedPrice": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -10635,7 +10910,8 @@
                           "unitPrice",
                           "taxRateId",
                           "taxRatePercent",
-                          "lineTotal"
+                          "lineTotal",
+                          "agreedPrice"
                         ]
                       }
                     },
@@ -10743,6 +11019,35 @@
                         "number",
                         "null"
                       ]
+                    },
+                    "source": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "module": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "module",
+                        "type",
+                        "id",
+                        "label"
+                      ]
                     }
                   },
                   "required": [
@@ -10779,7 +11084,8 @@
                     "paymentStateAsOf",
                     "creditedTotal",
                     "creditedTotalAccounting",
-                    "outstanding"
+                    "outstanding",
+                    "source"
                   ]
                 }
               }

@@ -54,5 +54,6 @@
   "Invoicing.CreditNote.NotConfirmed.Detail": "A draft credit note is not printed.",
   "Invoicing.Legacy.InvoiceNotLoaded.Detail": "The corrected invoice has not been loaded.",
   "Invoicing.Legacy.IdUsed.Detail": "The legacy identifier belongs to a document of another type.",
-  "Invoicing.Request.Conflict.Detail": "Another request changed the same data at the same moment. Nothing was saved: load it again and repeat."
+  "Invoicing.Request.Conflict.Detail": "Another request changed the same data at the same moment. Nothing was saved: load it again and repeat.",
+  "Invoicing.Line.PriceDiffers.Detail": "The price differs from the price of the price list. Use the list price, or mark the price as agreed."
 }

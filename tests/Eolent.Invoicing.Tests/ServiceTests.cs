@@ -25,6 +25,8 @@ public sealed class ServiceTests
 
         public Task<Invoice?> GetAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(Rows.SingleOrDefault(r => r.Id == id && !r.IsCreditNote));
 
+        public Task<Invoice?> FindBySourceAsync(string sourceKey, CancellationToken cancellationToken) => Task.FromResult(Rows.SingleOrDefault(r => r.SourceKey == sourceKey));
+
         public Task<Invoice?> GetCreditNoteAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(Rows.SingleOrDefault(r => r.Id == id && r.IsCreditNote));
 
         private IEnumerable<Invoice> Confirmed(string documentType) => Rows.Where(r => !r.IsDraft && r.DocumentType == documentType);

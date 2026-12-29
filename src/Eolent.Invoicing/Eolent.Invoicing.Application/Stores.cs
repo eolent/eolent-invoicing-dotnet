@@ -79,6 +79,9 @@ public interface IInvoiceStore
     /// <summary>One tracked invoice with its lines and VAT rows, or null. A credit note is not found by it.</summary>
     Task<Invoice?> GetAsync(Guid id, CancellationToken cancellationToken);
 
+    /// <summary>The invoice of a source key, also one added in this unit of work and not saved yet; null when there is none.</summary>
+    Task<Invoice?> FindBySourceAsync(string sourceKey, CancellationToken cancellationToken);
+
     /// <summary>One tracked credit note with its lines and VAT rows, or null. An invoice is not found by it.</summary>
     Task<Invoice?> GetCreditNoteAsync(Guid id, CancellationToken cancellationToken);
 

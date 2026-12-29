@@ -54,5 +54,6 @@
   "Invoicing.CreditNote.NotConfirmed.Detail": "Un brouillon d'avoir ne s'imprime pas.",
   "Invoicing.Legacy.InvoiceNotLoaded.Detail": "La facture corrigée n'a pas été chargée.",
   "Invoicing.Legacy.IdUsed.Detail": "L'ancien identifiant appartient à un document d'un autre type.",
-  "Invoicing.Request.Conflict.Detail": "Une autre requête a modifié les mêmes données au même moment. Rien n'a été enregistré : rechargez-les et recommencez."
+  "Invoicing.Request.Conflict.Detail": "Une autre requête a modifié les mêmes données au même moment. Rien n'a été enregistré : rechargez-les et recommencez.",
+  "Invoicing.Line.PriceDiffers.Detail": "Le prix diffère de celui de la liste de prix. Utilisez le prix de la liste ou indiquez que le prix est convenu."
 }

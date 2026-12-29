@@ -54,5 +54,6 @@
   "Invoicing.CreditNote.NotConfirmed.Detail": "下書きのクレジットノートは印刷できません。",
   "Invoicing.Legacy.InvoiceNotLoaded.Detail": "訂正対象の請求書が取り込まれていません。",
   "Invoicing.Legacy.IdUsed.Detail": "旧システムの識別子は別の種類の文書で使われています。",
-  "Invoicing.Request.Conflict.Detail": "別のリクエストが同じデータを同時に変更しました。何も保存されていません。データを読み込み直して、もう一度実行してください。"
+  "Invoicing.Request.Conflict.Detail": "別のリクエストが同じデータを同時に変更しました。何も保存されていません。データを読み込み直して、もう一度実行してください。",
+  "Invoicing.Line.PriceDiffers.Detail": "価格が価格表の価格と異なります。価格表の価格を使うか、合意済みの価格として指定してください。"
 }

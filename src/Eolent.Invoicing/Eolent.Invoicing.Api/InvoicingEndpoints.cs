@@ -17,7 +17,7 @@ using Microsoft.AspNetCore.Routing;
 namespace Eolent.Invoicing.Api;
 
 /// <summary>A line as the API shows it.</summary>
-public sealed record InvoiceLineResponse(Guid Id, int Position, Guid? ProductId, string Narration, decimal Quantity, decimal? UnitPrice, Guid TaxRateId, decimal TaxRatePercent, decimal LineTotal);
+public sealed record InvoiceLineResponse(Guid Id, int Position, Guid? ProductId, string Narration, decimal Quantity, decimal? UnitPrice, Guid TaxRateId, decimal TaxRatePercent, decimal LineTotal, bool AgreedPrice);
 
 /// <summary>A VAT row as the API shows it.</summary>
 public sealed record VatRowResponse(decimal RatePercent, decimal Base, decimal Vat, decimal Total, decimal BaseAccounting, decimal VatAccounting, decimal TotalAccounting);
@@ -65,7 +65,15 @@ public sealed record InvoiceResponse(
     DateTimeOffset? PaymentStateAsOf,
     decimal? CreditedTotal,
     decimal? CreditedTotalAccounting,
-    decimal? Outstanding);
+    decimal? Outstanding,
+    InvoiceSourceResponse? Source);
+
+/// <summary>Where an invoice came from (PRD O5).</summary>
+/// <param name="Module">The module.</param>
+/// <param name="Type">The kind of the record.</param>
+/// <param name="Id">The identifier of the record.</param>
+/// <param name="Label">What a user reads of it.</param>
+public sealed record InvoiceSourceResponse(string Module, string Type, string Id, string? Label);
 
 /// <summary>The envelope of a list of invoices (spec/api-conventions.md section 5); the items carry no lines.</summary>
 public sealed record InvoiceListResponse(IReadOnlyList<InvoiceResponse> Items, string? NextCursor, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? TotalCount = null);
@@ -356,10 +364,10 @@ public static class InvoicingEndpoints
     private static InvoiceResponse Show(Invoice i, bool withLines = true) => new(
         i.Id, i.Status, i.DocumentNumber, i.SellerId, i.CustomerCompanyId, i.Currency, i.IssueDate, i.TaxPointDate, i.DueDate, i.PaymentTermDays, i.PrintLanguage, i.IsReverseCharge, i.BankAccountId, i.Note, i.ConversionRate,
         i.TotalLines, i.GrandTotal, i.TotalLinesAccounting, i.GrandTotalAccounting,
-        withLines ? [.. i.Lines.OrderBy(static l => l.Position).Select(static l => new InvoiceLineResponse(l.Id, l.Position, l.ProductId, l.Narration, l.Quantity, l.UnitPrice, l.TaxRateId, l.TaxRatePercent, l.LineTotal))] : [],
+        withLines ? [.. i.Lines.OrderBy(static l => l.Position).Select(static l => new InvoiceLineResponse(l.Id, l.Position, l.ProductId, l.Narration, l.Quantity, l.UnitPrice, l.TaxRateId, l.TaxRatePercent, l.LineTotal, l.AgreedPrice))] : [],
         withLines ? [.. i.VatRows.OrderBy(static r => r.RatePercent).Select(Show)] : [],
         i.Version, i.CreatedAt, i.UpdatedAt, i.ConfirmedAt, i.PaymentMethod, i.PaidAtConfirmation, i.PaymentState, i.PaidAmount, i.PaymentStateVersion, i.PaymentStateAsOf,
-        i.IsDraft ? null : i.CreditedTotal, i.IsDraft ? null : i.CreditedTotalAccounting, i.Outstanding);
+        i.IsDraft ? null : i.CreditedTotal, i.IsDraft ? null : i.CreditedTotalAccounting, i.Outstanding, i.SourceModule is null ? null : new InvoiceSourceResponse(i.SourceModule, i.SourceType!, i.SourceId!, i.SourceLabel));
 
     private static SellerResponse Show(Seller s) => new(
         s.Id, s.CompanyId, s.DefaultCurrency, s.AccountingCurrency, s.DefaultPaymentTermDays, s.DefaultPrintLanguage, s.Status,
