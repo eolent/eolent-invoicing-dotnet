@@ -34,9 +34,10 @@ public sealed class SellerService : ISellerLookup
     private readonly IIdGenerator _ids;
     private readonly TimeProvider _time;
     private readonly IOutbox _outbox;
+    private readonly IInvoiceStore _invoices;
 
     /// <summary>Creates the service.</summary>
-    public SellerService(ISellerStore store, ICompanyLookup companies, IUnitOfWork unit, IIdGenerator ids, TimeProvider time, IOutbox outbox)
+    public SellerService(ISellerStore store, ICompanyLookup companies, IUnitOfWork unit, IIdGenerator ids, TimeProvider time, IOutbox outbox, IInvoiceStore invoices)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(companies);
@@ -44,6 +45,8 @@ public sealed class SellerService : ISellerLookup
         ArgumentNullException.ThrowIfNull(ids);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(outbox);
+        ArgumentNullException.ThrowIfNull(invoices);
+        _invoices = invoices;
         _store = store;
         _companies = companies;
         _unit = unit;
@@ -124,6 +127,15 @@ public sealed class SellerService : ISellerLookup
         if (!PaymentMethods.IsValid(method))
         {
             throw new EolentValidationException([ValidationItem.Invalid("defaultPaymentMethod")]);
+        }
+
+        // Invoices older than their own accounting currency take the seller's: they keep the old one, saved with the change (PRD I1).
+        if (accounting != seller.AccountingCurrency)
+        {
+            foreach (var invoice in await _invoices.ListConfirmedWithoutAccountingCurrencyAsync(seller.Id, cancellationToken).ConfigureAwait(false))
+            {
+                invoice.AccountingCurrency = seller.AccountingCurrency;
+            }
         }
 
         seller.DefaultPaymentMethod = method!;

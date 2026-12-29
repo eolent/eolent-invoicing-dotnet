@@ -45,6 +45,9 @@ public sealed class ServiceTests
         public Task<IReadOnlyList<Invoice>> ListLegacyAsync(int limit, Guid? after, CancellationToken cancellationToken)
             => Task.FromResult<IReadOnlyList<Invoice>>([.. Rows.Where(r => r.LegacyNumber && (after is not { } last || r.Id.CompareTo(last) > 0)).OrderBy(static r => r.Id).Take(limit)]);
 
+        public Task<IReadOnlyList<Invoice>> ListConfirmedWithoutAccountingCurrencyAsync(Guid sellerId, CancellationToken cancellationToken)
+            => Task.FromResult<IReadOnlyList<Invoice>>([.. Rows.Where(r => !r.IsDraft && r.SellerId == sellerId && r.AccountingCurrency is null)]);
+
         public void Add(Invoice invoice) => Rows.Add(invoice);
 
         public List<Guid> Discarded { get; } = [];
@@ -208,7 +211,7 @@ public sealed class ServiceTests
             Unit = new Unit(Invoices, Sequences, Events);
             Catalog = new CatalogService(CatalogStore, Unit, new Ids(), new Clock(), Companies);
             Invoicing = new InvoiceService(Invoices, SellerStore, RateStore, Companies, Sequences, Unit, new Ids(), new Clock(), Events, Catalog);
-            SellerService = new SellerService(SellerStore, Companies, Unit, new Ids(), new Clock(), Events);
+            SellerService = new SellerService(SellerStore, Companies, Unit, new Ids(), new Clock(), Events, Invoices);
             RateService = new TaxRateService(RateStore, Unit, new Ids(), new Clock());
             Seller = new Seller { Id = Guid.CreateVersion7(), CompanyId = SellerCompany, DefaultCurrency = "CZK", AccountingCurrency = "CZK", DefaultPaymentTermDays = 14, DefaultPrintLanguage = "cs" };
             Seller.Series.Add(new NumberSeries { Id = Guid.CreateVersion7(), SellerId = Seller.Id, Format = "{yyyy}{counter:0000}", FirstCounter = 1 });

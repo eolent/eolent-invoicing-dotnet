@@ -83,6 +83,12 @@ public sealed class Invoice : ITenantScoped, IVersioned, IRequiresNumber
     /// <summary>What one unit of the invoice currency is worth in the accounting currency; 1 when they are the same.</summary>
     public decimal ConversionRate { get; set; } = 1m;
 
+    /// <summary>
+    /// The seller's accounting currency when the conversion rate was set (PRD I1): what <see cref="ConversionRate"/> converts to. Null in a duplicate whose rate must be set again, and in rows older than this
+    /// property, which take the seller's.
+    /// </summary>
+    public string? AccountingCurrency { get; set; }
+
     /// <summary>See <see cref="InvoiceStatuses"/>.</summary>
     public string Status { get; set; } = InvoiceStatuses.Draft;
 

@@ -40,6 +40,9 @@ public interface IInvoiceStore
     /// <summary>The confirmed invoices with a tax point date in the range, oldest first (then by id), after the invoice <paramref name="after"/>, with their VAT rows, not tracked.</summary>
     Task<IReadOnlyList<Invoice>> ListConfirmedByTaxPointAsync(DateOnly firstDay, DateOnly lastDay, int limit, Guid? after, CancellationToken cancellationToken);
 
+    /// <summary>The tracked confirmed invoices of the seller that have no accounting currency of their own.</summary>
+    Task<IReadOnlyList<Invoice>> ListConfirmedWithoutAccountingCurrencyAsync(Guid sellerId, CancellationToken cancellationToken);
+
     /// <summary>A page of invoices, newest first, without lines.</summary>
     Task<InvoicePage> ListAsync(int limit, InvoicePosition? after, InvoiceFilter filter, CancellationToken cancellationToken);
 

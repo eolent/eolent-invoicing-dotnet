@@ -193,6 +193,7 @@ public sealed class InvoicingModel : IModuleModel
             invoice.Property(static i => i.PaymentMethod).HasMaxLength(20).IsRequired().HasDefaultValue(PaymentMethods.BankTransfer);
             invoice.Property(static i => i.PaidAtConfirmation).HasDefaultValue(false);
             invoice.Property(static i => i.ConversionRate).HasPrecision(18, 6);
+            invoice.Property(static i => i.AccountingCurrency).HasMaxLength(3).IsFixedLength();
             invoice.Property(static i => i.Status).HasMaxLength(20).IsRequired();
             invoice.Property(static i => i.DocumentNumber).HasMaxLength(255);
             invoice.Property(static i => i.TotalLines).HasPrecision(14, 2);
@@ -282,6 +283,10 @@ public sealed class EfInvoiceStore : IInvoiceStore
         var wanted = ids.ToList();
         return await _context.Set<Invoice>().Include(static i => i.VatRows).AsNoTracking().Where(i => i.Status == InvoiceStatuses.Confirmed && wanted.Contains(i.Id)).ToListAsync(cancellationToken).ConfigureAwait(false);
     }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<Invoice>> ListConfirmedWithoutAccountingCurrencyAsync(Guid sellerId, CancellationToken cancellationToken)
+        => await _context.Set<Invoice>().Where(i => i.SellerId == sellerId && i.Status == InvoiceStatuses.Confirmed && i.AccountingCurrency == null).ToListAsync(cancellationToken).ConfigureAwait(false);
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<Invoice>> SearchConfirmedAsync(string documentNumber, int limit, CancellationToken cancellationToken)
