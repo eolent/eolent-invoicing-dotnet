@@ -255,6 +255,9 @@ public sealed class HttpTests : IDisposable
         tag = added.Headers.ETag!.Tag;
         Assert.Equal(Invalid + "/lineTotal", await RefusedAsync(HttpMethod.Patch, $"{url}/lines/{line}", new { quantity = 2 }, tag));
         Assert.Equal(Invalid + "/quantity", await RefusedAsync(HttpMethod.Patch, $"{url}/lines/{line}", new { quantity = 10_000_000_000m }, tag));
+        // Of a price and a total sent together, the refusal names the one that is wrong.
+        Assert.Equal(Invalid + "/unitPrice", await RefusedAsync(HttpMethod.Patch, $"{url}/lines/{line}", new { unitPrice = Largest + 0.01m, lineTotal = 1m }, tag));
+        Assert.Equal(Invalid + "/lineTotal", await RefusedAsync(HttpMethod.Patch, $"{url}/lines/{line}", new { unitPrice = 1m, lineTotal = Largest + 0.01m }, tag));
         Assert.Equal(Invalid + "/lines", await RefusedAsync(HttpMethod.Post, url + "/confirm", new { }, tag));
 
         // The amounts fit in the currency of the invoice but not in the accounting currency.

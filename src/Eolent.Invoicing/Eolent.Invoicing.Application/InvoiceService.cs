@@ -441,11 +441,15 @@ public sealed class InvoiceService : IInvoiceLookup
             throw new EolentValidationException([ValidationItem.Invalid("/quantity")]);
         }
 
-        if ((unitPrice is { } p && (!AmountLimits.Holds(p) || decimal.Round(p, 2) != p)) || (typedTotal is { } t && (!AmountLimits.Holds(t) || decimal.Round(t, 2) != t)))
+        if (unitPrice is { } p && (!AmountLimits.Holds(p) || decimal.Round(p, 2) != p))
         {
-            throw new EolentValidationException([ValidationItem.Invalid(typedTotal is null ? "/unitPrice" : "/lineTotal")]);
+            throw new EolentValidationException([ValidationItem.Invalid("/unitPrice")]);
         }
 
+        if (typedTotal is { } t && (!AmountLimits.Holds(t) || decimal.Round(t, 2) != t))
+        {
+            throw new EolentValidationException([ValidationItem.Invalid("/lineTotal")]);
+        }
 
         var lineDiscount = patch.Has("discountPercent") ? patch.Number("discountPercent") ?? 0m : line.DiscountPercent;
         if (!InvoicingRules.IsDiscount(lineDiscount))
