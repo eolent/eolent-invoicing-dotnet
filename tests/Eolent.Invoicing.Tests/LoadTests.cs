@@ -251,7 +251,7 @@ public abstract class LoadContract : IDisposable
             Sorted(["old:bills:13 Invoicing.Legacy.ProductNotLoaded", "old:bills:14 Eolent.Validation.Invalid", "old:bills:15 Eolent.Validation.Invalid", "old:goods:3 Invoicing.Product.SkuExists"]),
             Sorted(result.Rejected.Select(static r => $"{r.LegacyId} {r.Code}")));
         Assert.Equal(
-            Sorted(["old:bills:11 Invoicing.Legacy.UnitPriceDiffers lines", "old:bills:12 Invoicing.Legacy.InstalmentsDiffer instalments", "old:goods:2 Invoicing.Product.UnitNotActive unitId"]),
+            Sorted(["old:bills:11 Invoicing.Legacy.UnitPriceDiffers lines", "old:bills:12 Invoicing.Legacy.InstalmentsDiffer instalments", "old:bills:12 Invoicing.Legacy.DueDateDiffers dueDate", "old:goods:2 Invoicing.Product.UnitNotActive unitId"]),
             Sorted(result.Marked.Where(static m => m.Code != "Invoicing.Legacy.SnapshotOfToday").Select(static m => $"{m.LegacyId} {m.Code} {m.Field}")));
 
         var documents = await InScopeAsync(host, static services => services.GetRequiredService<Context>().Set<Invoice>().AsNoTracking().Include(static i => i.Lines).Include(static i => i.Instalments).ToDictionaryAsync(static d => d.LegacyId!));

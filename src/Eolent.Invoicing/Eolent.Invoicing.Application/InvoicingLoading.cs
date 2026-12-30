@@ -31,7 +31,7 @@ public sealed class InvoicingLoading
     public static IReadOnlyList<string> SellerMarks { get; } = ["Invoicing.Seller.CompanyNotActive"];
 
     /// <summary>The rules an invoice or a credit note may be loaded against.</summary>
-    public static IReadOnlyList<string> InvoiceMarks { get; } = ["Invoicing.Legacy.SnapshotOfToday", "Invoicing.Legacy.TotalsDiffer", "Invoicing.Legacy.CreditExceedsInvoice", "Invoicing.Legacy.PaymentUnknown", "Invoicing.Legacy.UnitPriceDiffers", "Invoicing.Legacy.InstalmentsDiffer"];
+    public static IReadOnlyList<string> InvoiceMarks { get; } = ["Invoicing.Legacy.SnapshotOfToday", "Invoicing.Legacy.TotalsDiffer", "Invoicing.Legacy.CreditExceedsInvoice", "Invoicing.Legacy.PaymentUnknown", "Invoicing.Legacy.UnitPriceDiffers", "Invoicing.Legacy.InstalmentsDiffer", "Invoicing.Legacy.DueDateDiffers"];
 
     /// <summary>The rules a product may be loaded against.</summary>
     public static IReadOnlyList<string> ProductMarks { get; } = ["Invoicing.Product.UnitNotActive"];
@@ -334,14 +334,19 @@ public sealed class InvoicingLoading
             mark("Invoicing.Legacy.UnitPriceDiffers", "lines");
         }
 
-        // What confirming would refuse (PRD IP1, IP2), and a due date of the old document that is not the last instalment's, which the invoice takes.
+        // What confirming would refuse (PRD IP1, IP2).
         if (instalments.Count > 0
             && (instalments.Count is < InvoiceService.MinInstalments or > InvoiceService.MaxInstalments
                 || document.Instalments.Sum(static i => i.Amount) != Math.Round(total, 2, MidpointRounding.AwayFromZero)
-                || instalments.Any(i => i.DueDate < issued)
-                || (request.DueDate is { } oldDue && oldDue != document.DueDate)))
+                || instalments.Any(i => i.DueDate < issued)))
         {
             mark("Invoicing.Legacy.InstalmentsDiffer", "instalments");
+        }
+
+        // The invoice takes the last instalment's date as its due date; an old document that said another date is marked.
+        if (instalments.Count > 0 && request.DueDate is { } oldDue && oldDue != document.DueDate)
+        {
+            mark("Invoicing.Legacy.DueDateDiffers", "dueDate");
         }
 
         if (corrected is not null && -corrected.CreditedTotal > corrected.GrandTotal)
