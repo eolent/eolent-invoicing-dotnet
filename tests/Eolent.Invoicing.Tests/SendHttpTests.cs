@@ -164,8 +164,20 @@ public sealed class SendHttpTests : IAsyncDisposable
         await RefusedAsync(Request(HttpMethod.Post, url + "/actions/send", new { recipients = new[] { "a@b.test" } }), "Eolent.Validation.Invalid", "Idempotency-Key");
         Assert.Empty(_host.Mail.Queued);
 
-        // Ten addresses and a message of 2000 characters are accepted; a seller without an e-mail gives no reply-to.
-        await ExpectAsync(client, Send(url, new { recipients = Enumerable.Range(0, 10).Select(static i => $"a{i}@b.test"), message = new string('x', 2000) }), HttpStatusCode.Accepted);
+        // The longest there can be is accepted and stored: ten addresses of 254 characters, which is the most the mail module takes, and a message of 2000. A seller without an e-mail gives no reply-to.
+        static string Address(int i, int length)
+        {
+            var domain = $".{new string('b', 60)}.{new string('c', 60)}.{new string('d', 50)}.test";
+            var start = $"a{i}@";
+            var local = new string('a', 50);
+            return local + start + new string('e', length - local.Length - start.Length - domain.Length) + domain;
+        }
+
+        await RefusedAsync(Send(url, new { recipients = new[] { Address(0, 255) } }), "Eolent.Validation.Invalid", "/recipients/0");
+        Assert.Empty(_host.Mail.Queued);
+        var longest = Enumerable.Range(0, 10).Select(static i => Address(i, 254)).ToArray();
+        var (accepted, _) = await ExpectAsync(client, Send(url, new { recipients = longest, message = new string('x', 2000) }), HttpStatusCode.Accepted);
+        Assert.Equal(longest, Recipients(accepted));
         Assert.Null(Assert.Single(_host.Mail.Queued).ReplyTo);
     }
 

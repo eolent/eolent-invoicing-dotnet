@@ -34,6 +34,7 @@ public sealed class InvoicingModel : IModuleModel
             send.ToTable("invoicing_invoice_send");
             send.HasKey(static s => s.Id);
             send.Property(static s => s.Id).ValueGeneratedNever();
+            // InvoiceSendService.MaxRecipients (10) addresses of at most 254 characters (MailLimits.IsAddress), each on a line of its own: 2,551.
             send.Property(static s => s.Recipients).HasMaxLength(3000);
             send.Property(static s => s.ReplyTo).HasMaxLength(320);
             send.Property(static s => s.PdfSha256).HasMaxLength(32).IsRequired();
