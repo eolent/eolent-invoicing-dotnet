@@ -140,6 +140,7 @@ public abstract class LoadContract : IDisposable
     [Trait("requirement", "G3")]
     [Trait("requirement", "G4")]
     [Trait("requirement", "G5")]
+    [Trait("requirement", "G6")]
     public async Task Old_invoices_are_written_as_they_are_with_the_printed_parties_marks_for_the_doubtful_and_a_second_run_changes_nothing()
     {
         await using var host = await HostAsync();
@@ -199,6 +200,28 @@ public abstract class LoadContract : IDisposable
     }
 
     [Fact]
+    [Trait("requirement", "G7")]
+    public async Task A_load_that_stops_half_way_leaves_the_series_above_the_numbers_it_wrote()
+    {
+        await using var host = await HostAsync();
+        WriteSample();
+        // The credit notes cannot be read, after the invoices were written.
+        File.WriteAllText(Path.Combine(_folder, "credits.json"), "[{ \"id\": 1, \"seller\": 1, \"bill\": ");
+
+        await Assert.ThrowsAsync<LoadRefusedException>(() => RunAsync(host));
+
+        Assert.Equal(3, (await DocumentsAsync(host)).Count);
+        var last = await InScopeAsync(host, async services =>
+        {
+            var seller = await services.GetRequiredService<Context>().Set<Seller>().AsNoTracking().Include(static s => s.Series).SingleAsync();
+            var series = seller.ActiveInvoiceSeries!;
+            return await services.GetRequiredService<ISequenceAdmin>().LastAsync(NumberFormat.SequenceKey(seller.Id, series.Id, series.Format, 2025), CancellationToken.None);
+        });
+        Assert.Equal(4L, last);
+    }
+
+    [Fact]
+    [Trait("requirement", "G8")]
     public async Task The_check_compares_the_totals_by_seller_year_and_currency()
     {
         await using var host = await HostAsync();

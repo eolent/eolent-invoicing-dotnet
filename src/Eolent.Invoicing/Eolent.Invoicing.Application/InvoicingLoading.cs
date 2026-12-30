@@ -254,6 +254,7 @@ public sealed class InvoicingLoading
             mark("Invoicing.Legacy.CreditExceedsInvoice", "grandTotal");
         }
 
+        await RaiseSeriesOfAsync(document.SellerId, [(document.DocumentType, document.IssueDate.Year, [document.DocumentNumber ?? string.Empty])], cancellationToken).ConfigureAwait(false);
         return id;
     }
 
@@ -277,29 +278,32 @@ public sealed class InvoicingLoading
 
         foreach (var sellerId in numbers.Keys.Select(static k => k.Seller).Distinct().ToList())
         {
-            var seller = await _sellers.GetAsync(sellerId, cancellationToken).ConfigureAwait(false) ?? throw EolentException.NotFound();
-            foreach (var series in seller.Series)
-            {
-                var yearly = NumberFormat.RestartsEveryYear(series.Format);
-                var groups = numbers.Where(n => n.Key.Seller == sellerId && n.Key.Type == series.DocumentType)
-                    .GroupBy(n => yearly ? n.Key.Year : 0, static n => n.Value)
-                    .OrderBy(static g => g.Key);
-                foreach (var group in groups)
-                {
-                    var year = yearly ? group.Key : 1;
-                    var next = LegacyNumbers.FirstFreeCounter(series.Format, year, group.SelectMany(static v => v));
-                    if (next <= series.FirstCounter)
-                    {
-                        continue;
-                    }
-
-                    var key = NumberFormat.SequenceKey(sellerId, series.Id, series.Format, year, series.DocumentType);
-                    await _sequences.RaiseAsync(key, next - 1, cancellationToken).ConfigureAwait(false);
-                }
-            }
+            await RaiseSeriesOfAsync(sellerId, numbers.Where(n => n.Key.Seller == sellerId).Select(static n => (n.Key.Type, n.Key.Year, (IEnumerable<string>)n.Value)), cancellationToken).ConfigureAwait(false);
         }
 
         await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    // Raises the series of one seller above these numbers. Each loaded document raises its own, so that nobody gets a number that a loaded document holds, also when a load stops half way.
+    private async Task RaiseSeriesOfAsync(Guid sellerId, IEnumerable<(string Type, int Year, IEnumerable<string> Numbers)> loaded, CancellationToken cancellationToken)
+    {
+        var seller = await _sellers.GetAsync(sellerId, cancellationToken).ConfigureAwait(false) ?? throw EolentException.NotFound();
+        var numbers = loaded.ToList();
+        foreach (var series in seller.Series)
+        {
+            var yearly = NumberFormat.RestartsEveryYear(series.Format);
+            foreach (var group in numbers.Where(n => n.Type == series.DocumentType).GroupBy(n => yearly ? n.Year : 0, static n => n.Numbers).OrderBy(static g => g.Key))
+            {
+                var year = yearly ? group.Key : 1;
+                var next = LegacyNumbers.FirstFreeCounter(series.Format, year, group.SelectMany(static v => v));
+                if (next <= series.FirstCounter)
+                {
+                    continue;
+                }
+
+                await _sequences.RaiseAsync(NumberFormat.SequenceKey(sellerId, series.Id, series.Format, year, series.DocumentType), next - 1, cancellationToken).ConfigureAwait(false);
+            }
+        }
     }
 
     /// <summary>The totals of the loaded invoices, or credit notes, by seller, year of issue and currency; what the check of a load compares with the old tables.</summary>
