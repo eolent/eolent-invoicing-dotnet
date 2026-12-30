@@ -40,6 +40,9 @@ public abstract partial class InvoicingDataContract
     private sealed class Context(DbContextOptions<Context> options, ITenantContext tenant, IModuleCatalog catalog, IEnumerable<IModuleModel> models)
         : EolentDbContext(options, tenant, catalog, models);
 
+    private sealed class MailContext(DbContextOptions<MailContext> options, ITenantContext tenant, IModuleCatalog catalog, IEnumerable<IModuleModel> models)
+        : EolentDbContext(options, tenant, catalog, models);
+
     private sealed class Companies : ICompanyLookup
     {
         public Task<CompanyInfo?> GetAsync(Guid id, CancellationToken cancellationToken)
@@ -62,23 +65,42 @@ public abstract partial class InvoicingDataContract
         public Task<TenantInfo?> FindBySlugAsync(string slug, CancellationToken cancellationToken) => Task.FromResult<TenantInfo?>(null);
     }
 
-    private ServiceProvider Host(string database, IInterceptor? interceptor = null)
+    private ServiceProvider Host(string database, IInterceptor? interceptor = null, Action<IServiceCollection>? more = null, bool mail = false)
     {
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddSingleton<IInvoicingMigrationGuard, OpenGuard>();
         services.AddSingleton<ICompanyLookup, Companies>();
         services.AddSingleton<ITenantDirectory, ActiveTenants>();
-        services.AddEolent(modules => modules.AddModule(new PartiesModule()).AddModule(new InvoicingModule { AcceptsPaymentState = true, AcceptsSourcedInvoices = true }));
+        services.AddEolent(modules =>
+        {
+            modules.AddModule(new PartiesModule()).AddModule(new InvoicingModule { AcceptsPaymentState = true, AcceptsSourcedInvoices = true });
+            if (mail)
+            {
+                modules.AddModule(new Eolent.Mail.Api.MailModule());
+            }
+        });
         services.AddEolentTenancy();
-        services.AddEolentData<Context>((_, options) =>
+        void Configure(IServiceProvider provider, DbContextOptionsBuilder options)
         {
             UseProvider(options, database);
             if (interceptor is not null)
             {
                 options.AddInterceptors(interceptor);
             }
-        });
+        }
+
+        // EF keeps one model per context type, so the hosts with the mail module have a type of their own.
+        if (mail)
+        {
+            services.AddEolentData<MailContext>(Configure);
+        }
+        else
+        {
+            services.AddEolentData<Context>(Configure);
+        }
+
+        more?.Invoke(services);
         return services.BuildServiceProvider(validateScopes: true);
     }
 
