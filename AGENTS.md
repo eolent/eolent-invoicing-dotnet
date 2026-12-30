@@ -18,7 +18,7 @@ Directory.Build.targets     the layer rules: the Eolent.Architecture package in 
 Directory.Packages.props    central package management: every dependency version, only here; EolentKernelVersion and EolentPartiesVersion are the releases this builds on
 nuget.config                nuget.org only
 allowed-licenses.json, license-*.json   the licence scan of ADR 0005 (the same lists as the kernel's)
-src/Eolent.Invoicing/       the module: five layer projects and the package Eolent.Invoicing (see its AGENTS.md)
+src/Eolent.Invoicing/       the module: five layer projects, the package Eolent.Invoicing and the optional Eolent.Invoicing.Pdf (see its AGENTS.md)
 tests/Eolent.Invoicing.Tests  the module's tests, the architecture rules (ArchitectureTests) and the data contract on real databases (DatabaseTests)
 tests/Shared/InvoicingContract  the data contract: what the database enforces for the module
 openapi/invoicing.v1.json   the OpenAPI description of a host with Invoicing and Parties (golden file, OpenApiTests); the React implementation generates its types from it

@@ -11,7 +11,9 @@ namespace Eolent.Invoicing.Tests;
 /// </summary>
 public sealed class ArchitectureTests
 {
-    private static readonly ArchitectureOptions Options = new() { Prefix = "Eolent" };
+    // Eolent.Invoicing.Pdf is not a layer but an optional package of this module (hub ADR 0044) that implements an interface of the Contracts. The rules know no such project, so it is listed with the projects that
+    // compose layers; The_pdf_package_uses_the_contracts_only holds it to one reference.
+    private static readonly ArchitectureOptions Options = new() { Prefix = "Eolent", HostProjects = ["Eolent.Invoicing.Pdf"] };
     private static readonly string Root = ProjectGraph.FindRoot("Eolent.Invoicing.sln");
 
     // The rule files of the package, copied next to the tests by the project file (EolentLayerRules).
@@ -25,6 +27,10 @@ public sealed class ArchitectureTests
 
     [Fact]
     public void The_layers_point_inward() => Assert.Empty(Rules.References(Graph));
+
+    [Fact]
+    public void The_pdf_package_uses_the_contracts_only()
+        => Assert.Equal(["Eolent.Invoicing.Contracts"], Graph.Sources.Single(static p => p.Name == "Eolent.Invoicing.Pdf").ProjectReferences);
 
     [Fact]
     public void The_manifest_names_every_module_that_is_used() => Assert.Empty(Rules.DeclaredDependencies(Graph));

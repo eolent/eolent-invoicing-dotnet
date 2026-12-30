@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Eolent.Invoicing.Pdf</RootNamespace>
+    <Description>The PDF of invoices and credit notes for the Eolent Invoicing module, made by the server with SkiaSharp and the Noto Sans font.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="SkiaSharp" />
+    <!-- SkiaSharp brings the native library for Windows and macOS itself, not for Linux. This one needs no system library (no fontconfig): only the fonts given to it are used. -->
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Fonts\NotoSans-Regular.ttf" LogicalName="Fonts/NotoSans-Regular.ttf" />
+    <EmbeddedResource Include="Fonts\NotoSans-Bold.ttf" LogicalName="Fonts/NotoSans-Bold.ttf" />
+    <!-- The licence of the bundled font travels with it (hub ADR 0005, rule 5). -->
+    <None Include="Fonts\OFL.txt" Pack="true" PackagePath="\" />
+    <None Include="THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Eolent.Invoicing.Contracts\Eolent.Invoicing.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>
