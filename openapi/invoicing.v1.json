@@ -3648,7 +3648,60 @@
                                     ]
                                   },
                                   "address": {
-                                    "$ref": "#/properties/items/items/properties/snapshot/properties/seller/properties/address"
+                                    "type": [
+                                      "object",
+                                      "null"
+                                    ],
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "format": "uuid"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      },
+                                      "line1": {
+                                        "type": "string"
+                                      },
+                                      "line2": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "city": {
+                                        "type": "string"
+                                      },
+                                      "postalCode": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "region": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "country": {
+                                        "type": "string"
+                                      },
+                                      "isPrimary": {
+                                        "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "type",
+                                      "line1",
+                                      "line2",
+                                      "city",
+                                      "postalCode",
+                                      "region",
+                                      "country",
+                                      "isPrimary"
+                                    ]
                                   }
                                 },
                                 "required": [
@@ -4379,7 +4432,60 @@
                               ]
                             },
                             "address": {
-                              "$ref": "#/properties/snapshot/properties/seller/properties/address"
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "type": {
+                                  "type": "string"
+                                },
+                                "line1": {
+                                  "type": "string"
+                                },
+                                "line2": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "city": {
+                                  "type": "string"
+                                },
+                                "postalCode": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "region": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "country": {
+                                  "type": "string"
+                                },
+                                "isPrimary": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "type",
+                                "line1",
+                                "line2",
+                                "city",
+                                "postalCode",
+                                "region",
+                                "country",
+                                "isPrimary"
+                              ]
                             }
                           },
                           "required": [
@@ -5182,7 +5288,60 @@
                               ]
                             },
                             "address": {
-                              "$ref": "#/properties/snapshot/properties/seller/properties/address"
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "type": {
+                                  "type": "string"
+                                },
+                                "line1": {
+                                  "type": "string"
+                                },
+                                "line2": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "city": {
+                                  "type": "string"
+                                },
+                                "postalCode": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "region": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "country": {
+                                  "type": "string"
+                                },
+                                "isPrimary": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "type",
+                                "line1",
+                                "line2",
+                                "city",
+                                "postalCode",
+                                "region",
+                                "country",
+                                "isPrimary"
+                              ]
                             }
                           },
                           "required": [
@@ -6050,7 +6209,60 @@
                               ]
                             },
                             "address": {
-                              "$ref": "#/properties/snapshot/properties/seller/properties/address"
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "type": {
+                                  "type": "string"
+                                },
+                                "line1": {
+                                  "type": "string"
+                                },
+                                "line2": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "city": {
+                                  "type": "string"
+                                },
+                                "postalCode": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "region": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "country": {
+                                  "type": "string"
+                                },
+                                "isPrimary": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "type",
+                                "line1",
+                                "line2",
+                                "city",
+                                "postalCode",
+                                "region",
+                                "country",
+                                "isPrimary"
+                              ]
                             }
                           },
                           "required": [
@@ -8914,7 +9126,60 @@
                                     ]
                                   },
                                   "address": {
-                                    "$ref": "#/properties/items/items/properties/snapshot/properties/seller/properties/address"
+                                    "type": [
+                                      "object",
+                                      "null"
+                                    ],
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "format": "uuid"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      },
+                                      "line1": {
+                                        "type": "string"
+                                      },
+                                      "line2": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "city": {
+                                        "type": "string"
+                                      },
+                                      "postalCode": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "region": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "country": {
+                                        "type": "string"
+                                      },
+                                      "isPrimary": {
+                                        "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "type",
+                                      "line1",
+                                      "line2",
+                                      "city",
+                                      "postalCode",
+                                      "region",
+                                      "country",
+                                      "isPrimary"
+                                    ]
                                   }
                                 },
                                 "required": [
@@ -9791,7 +10056,60 @@
                               ]
                             },
                             "address": {
-                              "$ref": "#/properties/snapshot/properties/seller/properties/address"
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "type": {
+                                  "type": "string"
+                                },
+                                "line1": {
+                                  "type": "string"
+                                },
+                                "line2": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "city": {
+                                  "type": "string"
+                                },
+                                "postalCode": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "region": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "country": {
+                                  "type": "string"
+                                },
+                                "isPrimary": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "type",
+                                "line1",
+                                "line2",
+                                "city",
+                                "postalCode",
+                                "region",
+                                "country",
+                                "isPrimary"
+                              ]
                             }
                           },
                           "required": [
@@ -10663,7 +10981,60 @@
                               ]
                             },
                             "address": {
-                              "$ref": "#/properties/snapshot/properties/seller/properties/address"
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "type": {
+                                  "type": "string"
+                                },
+                                "line1": {
+                                  "type": "string"
+                                },
+                                "line2": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "city": {
+                                  "type": "string"
+                                },
+                                "postalCode": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "region": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "country": {
+                                  "type": "string"
+                                },
+                                "isPrimary": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "type",
+                                "line1",
+                                "line2",
+                                "city",
+                                "postalCode",
+                                "region",
+                                "country",
+                                "isPrimary"
+                              ]
                             }
                           },
                           "required": [
@@ -11622,7 +11993,60 @@
                               ]
                             },
                             "address": {
-                              "$ref": "#/properties/snapshot/properties/seller/properties/address"
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "type": {
+                                  "type": "string"
+                                },
+                                "line1": {
+                                  "type": "string"
+                                },
+                                "line2": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "city": {
+                                  "type": "string"
+                                },
+                                "postalCode": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "region": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "country": {
+                                  "type": "string"
+                                },
+                                "isPrimary": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "type",
+                                "line1",
+                                "line2",
+                                "city",
+                                "postalCode",
+                                "region",
+                                "country",
+                                "isPrimary"
+                              ]
                             }
                           },
                           "required": [
@@ -12614,7 +13038,60 @@
                               ]
                             },
                             "address": {
-                              "$ref": "#/properties/snapshot/properties/seller/properties/address"
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "type": {
+                                  "type": "string"
+                                },
+                                "line1": {
+                                  "type": "string"
+                                },
+                                "line2": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "city": {
+                                  "type": "string"
+                                },
+                                "postalCode": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "region": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "country": {
+                                  "type": "string"
+                                },
+                                "isPrimary": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "type",
+                                "line1",
+                                "line2",
+                                "city",
+                                "postalCode",
+                                "region",
+                                "country",
+                                "isPrimary"
+                              ]
                             }
                           },
                           "required": [
@@ -13401,7 +13878,60 @@
                               ]
                             },
                             "address": {
-                              "$ref": "#/properties/snapshot/properties/seller/properties/address"
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "type": {
+                                  "type": "string"
+                                },
+                                "line1": {
+                                  "type": "string"
+                                },
+                                "line2": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "city": {
+                                  "type": "string"
+                                },
+                                "postalCode": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "region": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "country": {
+                                  "type": "string"
+                                },
+                                "isPrimary": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "type",
+                                "line1",
+                                "line2",
+                                "city",
+                                "postalCode",
+                                "region",
+                                "country",
+                                "isPrimary"
+                              ]
                             }
                           },
                           "required": [
@@ -14174,7 +14704,60 @@
                               ]
                             },
                             "address": {
-                              "$ref": "#/properties/snapshot/properties/seller/properties/address"
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "type": {
+                                  "type": "string"
+                                },
+                                "line1": {
+                                  "type": "string"
+                                },
+                                "line2": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "city": {
+                                  "type": "string"
+                                },
+                                "postalCode": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "region": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "country": {
+                                  "type": "string"
+                                },
+                                "isPrimary": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "type",
+                                "line1",
+                                "line2",
+                                "city",
+                                "postalCode",
+                                "region",
+                                "country",
+                                "isPrimary"
+                              ]
                             }
                           },
                           "required": [
@@ -15001,7 +15584,60 @@
                               ]
                             },
                             "address": {
-                              "$ref": "#/properties/snapshot/properties/seller/properties/address"
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "type": {
+                                  "type": "string"
+                                },
+                                "line1": {
+                                  "type": "string"
+                                },
+                                "line2": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "city": {
+                                  "type": "string"
+                                },
+                                "postalCode": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "region": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "country": {
+                                  "type": "string"
+                                },
+                                "isPrimary": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "type",
+                                "line1",
+                                "line2",
+                                "city",
+                                "postalCode",
+                                "region",
+                                "country",
+                                "isPrimary"
+                              ]
                             }
                           },
                           "required": [
@@ -15861,7 +16497,60 @@
                               ]
                             },
                             "address": {
-                              "$ref": "#/properties/snapshot/properties/seller/properties/address"
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "type": {
+                                  "type": "string"
+                                },
+                                "line1": {
+                                  "type": "string"
+                                },
+                                "line2": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "city": {
+                                  "type": "string"
+                                },
+                                "postalCode": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "region": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "country": {
+                                  "type": "string"
+                                },
+                                "isPrimary": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "type",
+                                "line1",
+                                "line2",
+                                "city",
+                                "postalCode",
+                                "region",
+                                "country",
+                                "isPrimary"
+                              ]
                             }
                           },
                           "required": [
@@ -16673,7 +17362,60 @@
                               ]
                             },
                             "address": {
-                              "$ref": "#/properties/snapshot/properties/seller/properties/address"
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "type": {
+                                  "type": "string"
+                                },
+                                "line1": {
+                                  "type": "string"
+                                },
+                                "line2": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "city": {
+                                  "type": "string"
+                                },
+                                "postalCode": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "region": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "country": {
+                                  "type": "string"
+                                },
+                                "isPrimary": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "type",
+                                "line1",
+                                "line2",
+                                "city",
+                                "postalCode",
+                                "region",
+                                "country",
+                                "isPrimary"
+                              ]
                             }
                           },
                           "required": [
@@ -17570,7 +18312,60 @@
                               ]
                             },
                             "address": {
-                              "$ref": "#/properties/snapshot/properties/seller/properties/address"
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "type": {
+                                  "type": "string"
+                                },
+                                "line1": {
+                                  "type": "string"
+                                },
+                                "line2": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "city": {
+                                  "type": "string"
+                                },
+                                "postalCode": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "region": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "country": {
+                                  "type": "string"
+                                },
+                                "isPrimary": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "type",
+                                "line1",
+                                "line2",
+                                "city",
+                                "postalCode",
+                                "region",
+                                "country",
+                                "isPrimary"
+                              ]
                             }
                           },
                           "required": [
