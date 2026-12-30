@@ -170,6 +170,23 @@ public abstract partial class InvoicingDataContract
 
     [Fact]
     [Trait("requirement", "PD4")]
+    public async Task A_reason_that_is_no_code_is_not_kept_because_it_can_quote_an_address()
+    {
+        var catcher = new Catcher { Answer = MailSendResult.Permanently("550 <ann@example.org> rejected") };
+        await using var host = await MailHostAsync(catcher);
+        using var tenant = AmbientTenantContext.Use(TenantA);
+        var (seller, rate) = await SetUpAsync(host);
+        var (id, _) = await ConfirmOneAsync(host, seller, rate, new DateOnly(2026, 11, 24));
+
+        await SendAsync(host, id, "ann@example.org");
+        await DeliverAsync(host);
+
+        var trace = Assert.Single(await SendsAsync(host, id));
+        Assert.Equal((SendStatuses.Failed, (string?)null), (trace.Status, trace.FailureReason));
+    }
+
+    [Fact]
+    [Trait("requirement", "PD4")]
     public async Task A_message_the_relay_refuses_leaves_the_trace_failed_with_the_reason()
     {
         var catcher = new Catcher { Answer = MailSendResult.Permanently(MailFailure.Rejected) };
