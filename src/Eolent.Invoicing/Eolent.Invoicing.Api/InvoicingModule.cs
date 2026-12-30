@@ -40,6 +40,9 @@ public sealed class InvoicingModule : EolentModule
         services.TryAddScoped<ICatalogStore, EfCatalogStore>();
         services.TryAddScoped<CatalogService>();
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IEventSubscriber, ErasedCompanySubscriber>());
+        services.TryAddScoped<IInvoiceSendStore, EfInvoiceSendStore>();
+        services.TryAddScoped<InvoiceSendService>();
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<IEventSubscriber, MailOutcomeSubscriber>());
         services.TryAddScoped<IInvoicingMigrationGuard, CallerMigrationGuard>();
         services.TryAddScoped<MigrationService>();
 

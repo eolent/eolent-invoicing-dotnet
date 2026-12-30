@@ -8,6 +8,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Eolent.Invoicing.Api;
+using Eolent.Invoicing.Pdf;
 using Eolent.Kernel.AspNetCore;
 using Eolent.Kernel.Audit;
 using Eolent.Kernel.Authorization;
@@ -93,8 +94,11 @@ public sealed class InvoicingHost : IAsyncDisposable
     /// <summary>Suspends a tenant: every request in it, and every print link of it, is refused from now on.</summary>
     public void Suspend(Guid tenantId) => _tenants.Suspend(tenantId);
 
-    /// <summary>The modules on the in-memory provider, or on the real database that <paramref name="provider"/> configures (an empty one: its schema is created).</summary>
-    public InvoicingHost(Action<DbContextOptionsBuilder>? provider = null)
+    /// <summary>A host with Parties and Invoicing.</summary>
+    /// <param name="provider">Configures a real database, an empty one (its schema is created); null is the in-memory provider.</param>
+    /// <param name="pdf">Whether the application adds the PDF package (PRD PD1).</param>
+    /// <param name="mail">Whether the application has a mail sender (PD3): one that records what it is given.</param>
+    public InvoicingHost(Action<DbContextOptionsBuilder>? provider = null, bool pdf = true, bool mail = true)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
@@ -107,6 +111,16 @@ public sealed class InvoicingHost : IAsyncDisposable
         builder.Services.AddEolent(modules => modules.AddModule(new PartiesModule()).AddModule(new InvoicingModule { AcceptsPaymentState = true }));
         // An import records one entry of the audit log, so the host needs an audit trail; this one only keeps what it is told.
         builder.Services.AddSingleton<IAuditTrail>(new Imports(RecordedImports));
+        if (mail)
+        {
+            builder.Services.AddSingleton<Eolent.Kernel.Mail.IMailSender>(Mail);
+        }
+
+        if (pdf)
+        {
+            builder.Services.AddEolentInvoicingPdf();
+        }
+
         builder.Services.AddEolentTenancy();
         builder.Services.AddSingleton<ITenantDirectory>(_tenants);
         builder.Services.AddEolentAuthorization(options => options.HostPrincipalsMayHoldTenantPermissions = true);
@@ -168,9 +182,26 @@ public sealed class InvoicingHost : IAsyncDisposable
 
     private sealed class Imports(List<(string Entity, int Count)> entries) : IAuditTrail
     {
-        public void RecordAction(string moduleName, string entity, string? resourceId, string action) => throw new NotSupportedException();
+        public void RecordAction(string moduleName, string entity, string? resourceId, string action)
+        {
+        }
 
         public void RecordImport(string moduleName, string entity, int count) => entries.Add((entity, count));
+    }
+
+    /// <summary>What the module gave the mail sender.</summary>
+    public RecordingSender Mail { get; } = new();
+
+    public sealed class RecordingSender : Eolent.Kernel.Mail.IMailSender
+    {
+        public List<Eolent.Kernel.Mail.MailMessage> Queued { get; } = [];
+
+        public Task<Eolent.Kernel.Mail.MailQueueResult> QueueAsync(Eolent.Kernel.Mail.MailMessage message, CancellationToken cancellationToken)
+        {
+            message.Validate();
+            Queued.Add(message);
+            return Task.FromResult(Eolent.Kernel.Mail.MailQueueResult.Queued);
+        }
     }
 
     /// <summary>When true the print link store fails on every read, like a dropped database connection.</summary>

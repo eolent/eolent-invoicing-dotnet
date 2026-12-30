@@ -22,4 +22,8 @@
     <ProjectReference Include="..\Eolent.Invoicing.Infrastructure\Eolent.Invoicing.Infrastructure.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The parity test compares the content of the PDF with the print page. -->
+    <InternalsVisibleTo Include="Eolent.Invoicing.Tests" />
+  </ItemGroup>
 </Project>

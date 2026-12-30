@@ -23,14 +23,24 @@
     <PackageVersion Include="Eolent.Kernel.Testing" Version="$(EolentKernelVersion)" />
     <PackageVersion Include="Eolent.Kernel.Testing.Data.PostgreSql" Version="$(EolentKernelVersion)" />
     <PackageVersion Include="Eolent.Kernel.Testing.Data.SqlServer" Version="$(EolentKernelVersion)" />
+    <!-- The mail module, for the tests of sending documents (PRD PD3); the module itself uses the kernel's mail sender only. -->
+    <PackageVersion Include="Eolent.Mail" Version="$(EolentKernelVersion)" />
     <PackageVersion Include="Eolent.Parties" Version="$(EolentPartiesVersion)" />
     <PackageVersion Include="Eolent.Parties.Contracts" Version="$(EolentPartiesVersion)" />
+  </ItemGroup>
+
+  <!-- The PDF package (Eolent.Invoicing.Pdf, hub ADR 0044). -->
+  <ItemGroup>
+    <PackageVersion Include="SkiaSharp" Version="4.159.0" />
+    <PackageVersion Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.159.0" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageVersion Include="Microsoft.AspNetCore.TestHost" Version="10.0.16" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.InMemory" Version="10.0.16" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <!-- Tests only: reads the text back from the PDF (Apache-2.0). -->
+    <PackageVersion Include="PdfPig" Version="0.1.16" />
     <PackageVersion Include="xunit" Version="2.9.3" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
   </ItemGroup>
