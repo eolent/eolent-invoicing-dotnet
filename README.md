@@ -84,7 +84,7 @@ Set the mail module up as its guide says (the relay `Mail.Smtp.*` and `Mail.Send
 - **The e-mail** has a subject and a standard text in the print language of the document (today English and Czech, as for print), replies go to the general e-mail of the seller's company as it was at confirmation, and the sender is the one of the mail settings.
 - **Traces.** `GET .../sends` shows when, by whom, to whom, the SHA-256 of the attached file and the status `queued`, `sent` (the relay accepted it, which is not proof of delivery) or `failed` with the reason.
 - **Addresses.** Erasing the customer in Parties removes them from the traces of its documents. For an address of another person: `GET /api/v1/invoice-sends?filter[recipient]=` and `POST /api/v1/invoice-sends/{sendId}/actions/forget-recipients` (`Invoicing.Invoices.ForgetRecipients`). Neither removes a message that the mail module still holds to send, nor the stored answer of an `Idempotency-Key`, which lives 24 hours.
-- **Permissions** to grant: `Invoicing.Invoices.Send`, `Invoicing.CreditNotes.Send` and `Invoicing.Invoices.ForgetRecipients`. Whoever may send chooses the recipients, so grant it as you grant reading.
+- **Permissions** to grant: `Invoicing.Invoices.Send`, `Invoicing.CreditNotes.Send` and `Invoicing.Invoices.ForgetRecipients`. Whoever may send chooses the recipients: any address, also their own, so the permission lets a person read the documents too. Grant it as you grant reading.
 
 ## Packages
 
