@@ -102,6 +102,11 @@ public sealed class MigrationService : IInvoicingMigration
         await RequireRatesAsync(creditNote.Lines, cancellationToken).ConfigureAwait(false);
         var now = _time.GetUtcNow();
         var snapshot = JsonSerializer.Deserialize<InvoiceSnapshot>(invoice.Snapshot!, SnapshotJson)! with { Bank = null };
+        snapshot = snapshot with
+        {
+            Seller = creditNote.PrintedSeller is { } printedSeller ? Printed(snapshot.Seller.CompanyId, printedSeller) : snapshot.Seller,
+            Customer = creditNote.PrintedCustomer is { } printedCustomer ? Printed(snapshot.Customer.CompanyId, printedCustomer) : snapshot.Customer,
+        };
         var note = new Invoice
         {
             Id = _ids.NewId(),
@@ -119,6 +124,7 @@ public sealed class MigrationService : IInvoicingMigration
             ConversionRate = invoice.ConversionRate,
             AccountingCurrency = invoice.AccountingCurrency ?? (await _sellers.GetAsync(invoice.SellerId, cancellationToken).ConfigureAwait(false))!.AccountingCurrency,
             Reason = creditNote.Reason.Trim(),
+            Note = creditNote.Note,
             Status = InvoiceStatuses.Confirmed,
             DocumentNumber = creditNote.DocumentNumber,
             ConfirmedAt = now,
@@ -195,7 +201,9 @@ public sealed class MigrationService : IInvoicingMigration
             LegacyNumber = true,
             LegacyId = legacyId,
             SnapshotSource = SnapshotSources.Migration,
-            Snapshot = JsonSerializer.Serialize(new InvoiceSnapshot(Party(sellerParty), Party(customer), null), SnapshotJson),
+            Snapshot = JsonSerializer.Serialize(new InvoiceSnapshot(Party(sellerParty, invoice.PrintedSeller), Party(customer, invoice.PrintedCustomer), null), SnapshotJson),
+            PaymentMethod = invoice.PaymentMethod ?? PaymentMethods.BankTransfer,
+            Note = invoice.Note,
             CreatedAt = now,
             UpdatedAt = now,
         };
@@ -392,5 +400,17 @@ public sealed class MigrationService : IInvoicingMigration
     private static string Check(string legacyId)
         => string.IsNullOrWhiteSpace(legacyId) || legacyId.Length > 100 ? throw new EolentValidationException([ValidationItem.Invalid("legacyId")]) : legacyId;
 
-    private static PartySnapshot Party(CompanyInfo company) => new(company.Id, company.Name, company.RegistrationNumber, company.TaxNumber, company.Country, company.Email, company.PrimaryAddress);
+    private static PartySnapshot Party(CompanyInfo company, LegacyParty? printed)
+        => printed is null
+            ? new(company.Id, company.Name, company.RegistrationNumber, company.TaxNumber, company.Country, company.Email, company.PrimaryAddress)
+            : Printed(company.Id, printed);
+
+    // What the old system printed, and nothing of today.
+    private static PartySnapshot Printed(Guid companyId, LegacyParty party)
+    {
+        var address = party.AddressLine1 is null && party.City is null && party.PostalCode is null
+            ? null
+            : new AddressInfo(Guid.Empty, "registeredOffice", party.AddressLine1 ?? string.Empty, party.AddressLine2, party.City ?? string.Empty, party.PostalCode, party.Region, party.Country ?? string.Empty, true);
+        return new PartySnapshot(companyId, party.Name, party.RegistrationNumber, party.TaxNumber, party.Country, party.Email, address);
+    }
 }

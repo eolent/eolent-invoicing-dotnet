@@ -22,6 +22,20 @@ public sealed record LegacyLine(int Position, string Narration, decimal Quantity
 /// <param name="VatAccounting">The stored VAT in the accounting currency.</param>
 public sealed record LegacyVatRow(decimal RatePercent, decimal Base, decimal Vat, decimal BaseAccounting, decimal VatAccounting);
 
+/// <summary>A party of an old document as it was printed on it.</summary>
+/// <param name="Name">The name.</param>
+/// <param name="RegistrationNumber">The registration number.</param>
+/// <param name="TaxNumber">The tax number.</param>
+/// <param name="Country">The country code.</param>
+/// <param name="Email">The e-mail address.</param>
+/// <param name="AddressLine1">The first line of the address; an old system that holds the address as one text puts it here.</param>
+/// <param name="AddressLine2">The second line.</param>
+/// <param name="City">The city.</param>
+/// <param name="PostalCode">The postal code.</param>
+/// <param name="Region">The region.</param>
+public sealed record LegacyParty(
+    string Name, string? RegistrationNumber, string? TaxNumber, string? Country, string? Email, string? AddressLine1, string? AddressLine2, string? City, string? PostalCode, string? Region);
+
 /// <summary>A confirmed invoice of the old system, to be loaded as it is (PRD G2 to G4): its number, its stored totals and VAT rows are kept; nothing is recomputed.</summary>
 /// <param name="LegacyId">The identifier in the old system, prefixed with the system.</param>
 /// <param name="SellerId">The seller in this module (a loaded one).</param>
@@ -59,7 +73,20 @@ public sealed record LegacyInvoice(
     decimal TotalLinesAccounting,
     decimal GrandTotalAccounting,
     IReadOnlyList<LegacyLine> Lines,
-    IReadOnlyList<LegacyVatRow> VatRows);
+    IReadOnlyList<LegacyVatRow> VatRows)
+{
+    /// <summary>The seller as the old system printed it on this document, shown exactly; null takes the company of today.</summary>
+    public LegacyParty? PrintedSeller { get; init; }
+
+    /// <summary>The customer as the old system printed it, shown exactly; null takes the company of today.</summary>
+    public LegacyParty? PrintedCustomer { get; init; }
+
+    /// <summary>The note of the document.</summary>
+    public string? Note { get; init; }
+
+    /// <summary>The payment method; a bank transfer when null.</summary>
+    public string? PaymentMethod { get; init; }
+}
 
 /// <summary>
 /// A confirmed credit note of the old system, loaded after its invoice (PRD G5). Every quantity, total and VAT figure is <b>already a signed difference</b> (CN8): what reduces the invoice is negative; a source with other
@@ -89,7 +116,17 @@ public sealed record LegacyCreditNote(
     decimal TotalLinesAccounting,
     decimal GrandTotalAccounting,
     IReadOnlyList<LegacyLine> Lines,
-    IReadOnlyList<LegacyVatRow> VatRows);
+    IReadOnlyList<LegacyVatRow> VatRows)
+{
+    /// <summary>The seller as the old system printed it on this document, shown exactly; null takes the company of today.</summary>
+    public LegacyParty? PrintedSeller { get; init; }
+
+    /// <summary>The customer as the old system printed it, shown exactly; null takes the company of today.</summary>
+    public LegacyParty? PrintedCustomer { get; init; }
+
+    /// <summary>The note of the document.</summary>
+    public string? Note { get; init; }
+}
 
 /// <summary>
 /// Something of the loaded documents to look at (PRD G3, G5): a stored figure that differs from the recomputation by the rules of PRD I3 by more than one smallest unit, an invoice whose credit notes exceed CN5, or an

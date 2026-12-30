@@ -1,0 +1,28 @@
+using System;
+
+namespace Eolent.Invoicing.Application;
+
+/// <summary>A seller of the old system, with its two number formats and one bank account.</summary>
+public sealed record LoadSeller(
+    Guid? CompanyId, string? DefaultCurrency, string? AccountingCurrency = null, int? DefaultPaymentTermDays = null, string? DefaultPrintLanguage = null, string? DefaultPaymentMethod = null,
+    string? InvoiceNumberFormat = null, string? CreditNoteNumberFormat = null, string? BankAccountName = null, string? Iban = null, string? AccountNumber = null, string? Swift = null,
+    bool Deactivated = false, DateTimeOffset? CreatedAt = null);
+
+/// <summary>A tax rate of the old system.</summary>
+public sealed record LoadTaxRate(string? Name, decimal? RatePercent, DateOnly? ValidFrom = null, DateOnly? ValidTo = null, bool IsStandard = false, bool Deactivated = false, DateTimeOffset? CreatedAt = null);
+
+/// <summary>
+/// A confirmed invoice or credit note of the old system, with the figures it holds; nothing is recalculated. <see cref="Lines"/> and <see cref="VatRows"/> are JSON arrays in text, as one query of the old database gives
+/// them (<c>json_agg</c>, <c>FOR JSON</c>). A line has <c>position</c>, <c>narration</c>, <c>quantity</c>, <c>lineTotal</c>, <c>taxRate</c> (the legacy identifier of a loaded tax rate, <c>source:entry:key</c>) and may have
+/// <c>taxRatePercent</c>; a VAT row has <c>ratePercent</c>, <c>base</c>, <c>vat</c> and may have <c>baseAccounting</c> and <c>vatAccounting</c>. The <c>Seller…</c> and <c>Customer…</c> fields are the party as the old
+/// system printed it: with a name they are shown exactly, without one the party of today is taken and the document is marked.
+/// </summary>
+public sealed record LoadInvoice(
+    string? DocumentNumber, DateOnly? IssueDate, decimal? TotalLines, decimal? GrandTotal, string? Lines, string? VatRows,
+    Guid? SellerId = null, Guid? CustomerCompanyId = null, string? Currency = null, string? DocumentType = null, Guid? CorrectsInvoiceId = null, string? Reason = null,
+    DateOnly? TaxPointDate = null, DateOnly? DueDate = null, int? PaymentTermDays = null, string? PrintLanguage = null, bool IsReverseCharge = false, decimal? ConversionRate = null,
+    decimal? TotalLinesAccounting = null, decimal? GrandTotalAccounting = null, string? PaymentMethod = null, string? Note = null,
+    string? SellerName = null, string? SellerRegistrationNumber = null, string? SellerTaxNumber = null, string? SellerCountry = null, string? SellerEmail = null,
+    string? SellerAddressLine1 = null, string? SellerAddressLine2 = null, string? SellerCity = null, string? SellerPostalCode = null,
+    string? CustomerName = null, string? CustomerRegistrationNumber = null, string? CustomerTaxNumber = null, string? CustomerCountry = null, string? CustomerEmail = null,
+    string? CustomerAddressLine1 = null, string? CustomerAddressLine2 = null, string? CustomerCity = null, string? CustomerPostalCode = null);

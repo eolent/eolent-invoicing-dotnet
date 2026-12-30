@@ -202,4 +202,7 @@ public interface ITaxRateStore
 
     /// <summary>Starts tracking a new tax rate.</summary>
     void Add(TaxRate taxRate);
+
+    /// <summary>One tracked tax rate by the identifier it had in an old system, or null.</summary>
+    Task<TaxRate?> FindByLegacyIdAsync(string legacyId, CancellationToken cancellationToken);
 }

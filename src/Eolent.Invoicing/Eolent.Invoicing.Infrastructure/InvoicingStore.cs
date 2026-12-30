@@ -739,6 +739,10 @@ public sealed class EfTaxRateStore : ITaxRateStore
     }
 
     /// <inheritdoc />
+    public Task<TaxRate?> FindByLegacyIdAsync(string legacyId, CancellationToken cancellationToken)
+        => _context.Set<TaxRate>().SingleOrDefaultAsync(r => r.LegacyId == legacyId, cancellationToken);
+
+    /// <inheritdoc />
     public async Task<Guid?> FindByNameAsync(string name, CancellationToken cancellationToken)
         => await _context.Set<TaxRate>().AsNoTracking().Where(r => r.Name == name).Select(static r => (Guid?)r.Id).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
 

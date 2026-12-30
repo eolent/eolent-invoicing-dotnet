@@ -1,0 +1,240 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using Eolent.Invoicing.Api;
+using Eolent.Invoicing.Application;
+using Eolent.Invoicing.Domain;
+using Eolent.Invoicing.Load;
+using Eolent.Kernel.Authorization;
+using Eolent.Kernel.Data;
+using Eolent.Kernel.Data.PostgreSql;
+using Eolent.Kernel.Data.SqlServer;
+using Eolent.Kernel.Load;
+using Eolent.Kernel.Modules;
+using Eolent.Kernel.Numbering;
+using Eolent.Kernel.Tenants;
+using Eolent.Parties.Api;
+using Eolent.Parties.Load;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Eolent.Invoicing.Tests;
+
+/// <summary>The load of an old system's invoices (hub spec/load.md), on each database.</summary>
+public abstract class LoadContract : IDisposable
+{
+    private static readonly Guid Tenant = Guid.Parse("aaaaaaaa-0000-4000-8000-000000000001");
+    private static readonly LoadKey Key = LoadKey.FromBase64("ZW9sZW50LWNvbmZvcm1hbmNlLWxvYWQta2V5LTAwMDE=");
+
+    private const string Mapping = """
+        { "mappingVersion": "1", "source": "old", "timeZone": "Europe/Prague",
+          "entities": [
+            { "target": "Parties.Company", "from": "firms", "key": ["id"],
+              "fields": { "name": { "column": "name" }, "registrationNumber": { "column": "reg" }, "country": { "value": "CZ" }, "addressLine1": { "column": "street" }, "addressCity": { "column": "city" }, "addressCountry": { "value": "CZ" } } },
+            { "target": "Invoicing.Seller", "from": "sellers", "key": ["id"],
+              "fields": { "companyId": { "ref": "Parties.Company", "column": "firm" }, "defaultCurrency": { "value": "CZK" }, "invoiceNumberFormat": { "value": "{yyyy}{counter:0000}" },
+                "creditNoteNumberFormat": { "value": "CN{counter:000}" }, "iban": { "column": "iban" } } },
+            { "target": "Invoicing.TaxRate", "from": "rates", "key": ["id"], "fields": { "name": { "column": "name" }, "ratePercent": { "column": "percent" } } },
+            { "target": "Invoicing.Invoice", "from": "bills", "key": ["id"],
+              "fields": {
+                "sellerId": { "ref": "Invoicing.Seller", "column": "seller" }, "customerCompanyId": { "ref": "Parties.Company", "column": "buyer" }, "documentNumber": { "column": "no" },
+                "issueDate": { "column": "issued" }, "dueDate": { "column": "due" }, "totalLines": { "column": "net" }, "grandTotal": { "column": "total" }, "lines": { "column": "lines" }, "vatRows": { "column": "vat" },
+                "customerName": { "column": "printedName" }, "customerTaxNumber": { "column": "printedTax" }, "customerAddressLine1": { "column": "printedAddress" },
+                "sellerName": { "column": "printedSeller" } } },
+            { "target": "Invoicing.Invoice", "from": "credits", "alias": "credits", "key": ["id"],
+              "fields": {
+                "documentType": { "value": "creditNote" }, "correctsInvoiceId": { "ref": "Invoicing.Invoice", "column": "bill", "table": "bills" }, "documentNumber": { "column": "no" }, "reason": { "column": "reason" },
+                "issueDate": { "column": "issued" }, "totalLines": { "column": "net" }, "grandTotal": { "column": "total" }, "lines": { "column": "lines" }, "vatRows": { "column": "vat" } } }
+          ] }
+        """;
+
+    private readonly string _folder = Directory.CreateTempSubdirectory("eolent-invoicing-load-").FullName;
+
+    /// <summary>The connection string of a new, empty database.</summary>
+    protected abstract string NewDatabase();
+
+    protected abstract void UseProvider(DbContextOptionsBuilder builder, string connectionString);
+
+    public void Dispose()
+    {
+        Directory.Delete(_folder, recursive: true);
+        GC.SuppressFinalize(this);
+    }
+
+    private sealed class Context(DbContextOptions<Context> options, ITenantContext tenant, IModuleCatalog catalog, IEnumerable<IModuleModel> models)
+        : EolentDbContext(options, tenant, catalog, models);
+
+    private async Task<ServiceProvider> HostAsync()
+    {
+        var connection = NewDatabase();
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton<IConfiguration>(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Parties:TombstoneSecret"] = "test-secret-of-the-installation" }).Build());
+        services.AddSingleton<ICallerAccessor, AmbientCaller>();
+        services.AddEolent(static modules => modules.AddModule(new PartiesModule()).AddModule(new InvoicingModule { AcceptsPaymentState = true }));
+        services.AddEolentTenancy();
+        services.AddEolentData<Context>((_, options) => UseProvider(options, connection));
+        services.AddEolentOutbox();
+        services.AddEolentLoad();
+        services.AddPartiesLoadWriters();
+        services.AddInvoicingLoadWriters();
+        services.AddInvoiceSumCheck(new InvoicingSourceTable("bills", "id", "seller", "old:sellers:", "issued", "currency", "total"));
+        services.AddCreditNoteSumCheck(new InvoicingSourceTable("credits", "id", "seller", "old:sellers:", "issued", "currency", "total"));
+        var host = services.BuildServiceProvider(validateScopes: true);
+        using var tenant = AmbientTenantContext.Use(Tenant);
+        await using var scope = host.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<Context>().Database.EnsureCreatedAsync();
+        return host;
+    }
+
+    private void Write(string table, params object[] rows) => File.WriteAllText(Path.Combine(_folder, table + ".json"), JsonSerializer.Serialize(rows));
+
+    private static string Lines(decimal net) => JsonSerializer.Serialize(new[] { new { narration = "Work", quantity = 1, lineTotal = net, taxRate = "old:rates:1" } });
+
+    private static string Vat(decimal net, decimal vat) => JsonSerializer.Serialize(new[] { new { ratePercent = 21, @base = net, vat } });
+
+    private static object Bill(int id, string no, string issued, decimal net, decimal vat, decimal? total = null, string? printedName = null, string? printedTax = null, string? printedAddress = null, string? printedSeller = null, int buyer = 2)
+        => new { id, seller = 1, buyer, no, issued, due = issued, net, total = total ?? net + vat, currency = "CZK", lines = Lines(net), vat = Vat(net, vat), printedName, printedTax, printedAddress, printedSeller };
+
+    private static object Credit(int id, int bill, string no, decimal net, decimal vat)
+        => new { id, seller = 1, bill, no, reason = "Returned", issued = "2025-02-01", net = -net, total = -(net + vat), currency = "CZK", lines = Lines(-net), vat = Vat(-net, -vat) };
+
+    private void WriteSample()
+    {
+        Write("firms", new { id = 1, name = "Our Shop", reg = "111", street = "Long 1", city = "Brno" }, new { id = 2, name = "Buyer today", reg = "222", street = "New 2", city = "Praha" });
+        Write("sellers", new { id = 1, firm = 1, iban = "CZ65 0800 0000 1920 0014 5399" });
+        Write("rates", new { id = 1, name = "Basic", percent = 21 });
+        Write("bills",
+            Bill(1, "20240007", "2024-03-05", 100m, 21m, printedName: "Buyer as printed", printedTax: "CZ-OLD-9", printedAddress: "Old 7, Olomouc", printedSeller: "Our Shop as printed"),
+            Bill(2, "20250003", "2025-01-10", 200m, 42m),
+            Bill(3, "20250004", "2025-01-11", 50m, 10.5m, total: 99m),
+            Bill(4, "20250003", "2025-01-12", 1m, 0.21m),
+            Bill(5, "20250005", "2025-01-13", 1m, 0.21m, buyer: 77),
+            Bill(6, "manual-1", "2025-01-14", 1m, 0.21m, printedTax: "CZ1"));
+        Write("credits", Credit(1, 1, "CN004", 10m, 2.1m), Credit(2, 2, "CN005", 500m, 105m), Credit(3, 5, "CN006", 1m, 0.21m));
+    }
+
+    private Task<LoadResult> RunAsync(IServiceProvider host) => LoadRunner.RunAsync(host, new LoadRequest { Mapping = LoadMapping.Parse(Mapping), Source = new FolderLoadSource(_folder), TenantId = Tenant, Key = Key });
+
+    private static async Task<T> InScopeAsync<T>(ServiceProvider host, Func<IServiceProvider, Task<T>> work)
+    {
+        using var tenant = AmbientTenantContext.Use(Tenant);
+        await using var scope = host.CreateAsyncScope();
+        return await work(scope.ServiceProvider);
+    }
+
+    private static Task<List<Invoice>> DocumentsAsync(ServiceProvider host)
+        => InScopeAsync(host, static services => services.GetRequiredService<Context>().Set<Invoice>().AsNoTracking().Include(static i => i.Lines).Include(static i => i.VatRows).ToListAsync());
+
+    private static List<string> Sorted(IEnumerable<string> lines) => [.. lines.Order(StringComparer.Ordinal)];
+
+    [Fact]
+    [Trait("requirement", "G1")]
+    [Trait("requirement", "G2")]
+    [Trait("requirement", "G3")]
+    [Trait("requirement", "G4")]
+    [Trait("requirement", "G5")]
+    public async Task Old_invoices_are_written_as_they_are_with_the_printed_parties_marks_for_the_doubtful_and_a_second_run_changes_nothing()
+    {
+        await using var host = await HostAsync();
+        WriteSample();
+
+        var result = await RunAsync(host);
+
+        Assert.Equal(
+            Sorted(["old:bills:4 Invoicing.Legacy.NumberExists", "old:bills:5 Eolent.Validation.UnknownValue", "old:bills:6 Eolent.Validation.Required", "old:credits:3 Eolent.Validation.UnknownValue"]),
+            Sorted(result.Rejected.Select(static r => $"{r.LegacyId} {r.Code}")));
+        var marks = Sorted(result.Marked.Select(static m => $"{m.LegacyId} {m.Code} {m.Field}"));
+        Assert.Equal(
+            Sorted([
+                "old:bills:2 Invoicing.Legacy.SnapshotOfToday customerName", "old:bills:2 Invoicing.Legacy.SnapshotOfToday sellerName",
+                "old:bills:3 Invoicing.Legacy.SnapshotOfToday customerName", "old:bills:3 Invoicing.Legacy.SnapshotOfToday sellerName", "old:bills:3 Invoicing.Legacy.TotalsDiffer grandTotal",
+                "old:credits:2 Invoicing.Legacy.CreditExceedsInvoice grandTotal",
+            ]),
+            marks);
+
+        var documents = (await DocumentsAsync(host)).ToDictionary(static d => d.LegacyId!);
+        Assert.Equal(5, documents.Count);
+        var printed = documents["old:bills:1"];
+        using var snapshot = JsonDocument.Parse(printed.Snapshot!);
+        var customer = snapshot.RootElement.GetProperty("customer");
+        Assert.Equal(("Buyer as printed", "CZ-OLD-9", "Old 7, Olomouc"), (customer.GetProperty("name").GetString(), customer.GetProperty("taxNumber").GetString(), customer.GetProperty("address").GetProperty("line1").GetString()));
+        Assert.Equal(JsonValueKind.Null, customer.GetProperty("registrationNumber").ValueKind);
+        Assert.Equal("Our Shop as printed", snapshot.RootElement.GetProperty("seller").GetProperty("name").GetString());
+        using var today = JsonDocument.Parse(documents["old:bills:2"].Snapshot!);
+        Assert.Equal("Buyer today", today.RootElement.GetProperty("customer").GetProperty("name").GetString());
+        // The old figures stay, also where they do not add up.
+        Assert.Equal((99m, 60.5m), (documents["old:bills:3"].GrandTotal, documents["old:bills:3"].VatRows.Sum(static r => r.Total)));
+        Assert.Equal(-12.1m, printed.CreditedTotal);
+        Assert.Equal((DocumentTypes.CreditNote, printed.Id), (documents["old:credits:1"].DocumentType, documents["old:credits:1"].CorrectsInvoiceId!.Value));
+        Assert.Equal("20240007", printed.DocumentNumber);
+        Assert.Equal(InvoiceStatuses.Confirmed, printed.Status);
+
+        // The next number of each series and year is above what was loaded, also on the second run.
+        async Task<(long?, long?, long?)> LastAsync() => await InScopeAsync(host, async services =>
+        {
+            var seller = await services.GetRequiredService<Context>().Set<Seller>().AsNoTracking().Include(static s => s.Series).SingleAsync();
+            var sequences = services.GetRequiredService<ISequenceAdmin>();
+            var invoices = seller.ActiveInvoiceSeries!;
+            var credits = seller.ActiveCreditNoteSeries!;
+            return (
+                await sequences.LastAsync(NumberFormat.SequenceKey(seller.Id, invoices.Id, invoices.Format, 2024), CancellationToken.None),
+                await sequences.LastAsync(NumberFormat.SequenceKey(seller.Id, invoices.Id, invoices.Format, 2025), CancellationToken.None),
+                await sequences.LastAsync(NumberFormat.SequenceKey(seller.Id, credits.Id, credits.Format, 2025, DocumentTypes.CreditNote), CancellationToken.None));
+        });
+        Assert.Equal((7L, 4L, 5L), await LastAsync());
+
+        var second = await RunAsync(host);
+
+        Assert.All(second.Entries, static e => Assert.Equal((0, 0), (e.Created, e.Updated)));
+        Assert.Equal(5, (await DocumentsAsync(host)).Count);
+        Assert.Equal(-12.1m, (await DocumentsAsync(host)).Single(static d => d.LegacyId == "old:bills:1").CreditedTotal);
+        Assert.Equal((7L, 4L, 5L), await LastAsync());
+    }
+
+    [Fact]
+    public async Task The_check_compares_the_totals_by_seller_year_and_currency()
+    {
+        await using var host = await HostAsync();
+        WriteSample();
+        await RunAsync(host);
+
+        var report = await LoadRunner.CheckAsync(host, new LoadCheckRequest { Mapping = LoadMapping.Parse(Mapping), Source = new FolderLoadSource(_folder), TenantId = Tenant });
+
+        using var json = JsonDocument.Parse(report.ToJson());
+        var text = json.RootElement.ToString();
+        Assert.Equal("failed", report.Verdict);
+        // The three rows that were not loaded are the difference of 2025.
+        Assert.Contains("old:sellers:1 2024 CZK", text, StringComparison.Ordinal);
+        var sums = await InScopeAsync(host, static services => services.GetRequiredService<InvoicingLoading>().TotalsAsync(DocumentTypes.Invoice, CancellationToken.None));
+        Assert.Equal(
+            ["2024 121", "2025 341"],
+            sums.OrderBy(static s => s.Year).Select(static s => string.Create(CultureInfo.InvariantCulture, $"{s.Year} {s.GrandTotal:0.##}")));
+    }
+}
+
+[Trait("Category", "Database")]
+[Trait("Database", "postgresql")]
+[Collection("postgresql")]
+public sealed class PostgreSqlLoadTests(PostgreSqlFixture server) : LoadContract
+{
+    protected override string NewDatabase() => server.EmptyConnectionString();
+
+    protected override void UseProvider(DbContextOptionsBuilder builder, string connectionString) => builder.UseEolentPostgreSql(connectionString);
+}
+
+[Trait("Category", "Database")]
+[Trait("Database", "sqlserver")]
+[Collection("sqlserver")]
+public sealed class SqlServerLoadTests(SqlServerFixture server) : LoadContract
+{
+    protected override string NewDatabase() => server.EmptyConnectionString();
+
+    protected override void UseProvider(DbContextOptionsBuilder builder, string connectionString) => builder.UseEolentSqlServer(connectionString);
+}

@@ -4,10 +4,11 @@ using System.Threading.Tasks;
 using Eolent.Invoicing.Application;
 using Eolent.Kernel.Authorization;
 using Eolent.Kernel.Errors;
+using Eolent.Kernel.Loading;
 
 namespace Eolent.Invoicing.Api;
 
-/// <summary>Lets only a host principal that holds <c>Invoicing.Migration.Resolve</c> (a permission of scope <c>host</c>) use the migration side.</summary>
+/// <summary>Lets only a load, or a host principal that holds <c>Invoicing.Migration.Resolve</c> (a permission of scope <c>host</c>), use the migration side.</summary>
 public sealed class CallerMigrationGuard : IInvoicingMigrationGuard
 {
     /// <summary>The permission of the migration side.</summary>
@@ -28,6 +29,12 @@ public sealed class CallerMigrationGuard : IInvoicingMigrationGuard
     /// <inheritdoc />
     public async Task RequireAsync(CancellationToken cancellationToken)
     {
+        // A load has no caller: whoever runs the load program holds the database and the load key (hub spec/load.md section 2).
+        if (LoadScope.IsActive)
+        {
+            return;
+        }
+
         var caller = _caller.Current ?? throw EolentException.Unauthenticated();
         if (!await _permissions.HasAsync(caller, Permission, cancellationToken).ConfigureAwait(false))
         {

@@ -137,6 +137,8 @@ public sealed class ServiceTests
 
         public Task<IReadOnlyList<TaxRate>> GetManyAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<TaxRate>>([.. Rows.Where(r => ids.Contains(r.Id))]);
 
+        public Task<TaxRate?> FindByLegacyIdAsync(string legacyId, CancellationToken cancellationToken) => throw new NotSupportedException();
+
         public Task<Guid?> FindByNameAsync(string name, CancellationToken cancellationToken) => Task.FromResult(Rows.FirstOrDefault(r => r.Name == name)?.Id);
 
         public Task<IReadOnlyList<TaxRate>> ListAsync(bool includeDeactivated, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<TaxRate>>([.. Rows.Where(r => includeDeactivated || r.IsActive)]);

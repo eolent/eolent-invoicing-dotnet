@@ -94,6 +94,7 @@ Set the mail module up as its guide says (the relay `Mail.Smtp.*` and `Mail.Send
 | `Eolent.Invoicing.Contracts` | what other modules may use: the lookups, the events, the migration contract and the interface of the PDF renderer |
 | `Eolent.Invoicing.Pdf` | optional: the PDF of invoices and credit notes (below) |
 | `Eolent.Invoicing.Domain`, `.Application`, `.Infrastructure`, `.Api` | the layers (hub ADR 0004) |
+| `Eolent.Invoicing.Load` | the writers and checks that load an old system's records (hub `spec/load.md`); a load program references it, a web host does not |
 
 ## The contract
 
