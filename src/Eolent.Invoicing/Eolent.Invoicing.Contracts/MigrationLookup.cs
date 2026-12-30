@@ -189,8 +189,8 @@ public interface IInvoicingMigration
     Task<MigrationDifferencePage> FindDifferencesAsync(int limit, Guid? after, CancellationToken cancellationToken);
 
     /// <summary>
-    /// The loaded invoices, by id, whose old system gives payments and that no payment state was written for yet, ordered by id. A module that keeps payments asks it at the end of a load and tells each of them that it is
-    /// unpaid, as it does for an invoice confirmed in the application. An invoice of an old system that says nothing about payments is not among them.
+    /// The loaded invoices, by id, that no payment state was written for yet and that the old system does not say it knows no payments of, ordered by id. A module that keeps payments asks it at the end of a load and tells each of them that it is
+    /// unpaid, as it does for an invoice confirmed in the application. An invoice loaded before the payments of its old system waits here until they are loaded. One the old system says it knows no payments of is never among them.
     /// </summary>
     Task<IReadOnlyList<Guid>> ListAwaitingPaymentStateAsync(int limit, Guid? after, CancellationToken cancellationToken);
 }
