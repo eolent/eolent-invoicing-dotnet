@@ -194,7 +194,12 @@ public sealed class MailOutcomeSubscriber(IInvoiceSendStore sends, IUnitOfWork u
 
         var failed = envelope.Type == "mail.message.failed";
         send.Status = failed ? SendStatuses.Failed : SendStatuses.Sent;
-        send.FailureReason = failed && envelope.Data.TryGetProperty("reason", out var reason) && reason.ValueKind == JsonValueKind.String ? reason.GetString() : null;
+
+        // The mail module reports codes. Anything else could quote the relay, and with it an address: it is not kept.
+        send.FailureReason = failed && envelope.Data.TryGetProperty("reason", out var reason) && reason.ValueKind == JsonValueKind.String && IsCode(reason.GetString()!) ? reason.GetString() : null;
         await unit.CommitAsync(cancellationToken).ConfigureAwait(false);
     }
+
+    private static bool IsCode(string reason)
+        => reason.Length is > 0 and <= 50 && char.IsAsciiLetterLower(reason[0]) && reason.All(static c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c == '-');
 }
