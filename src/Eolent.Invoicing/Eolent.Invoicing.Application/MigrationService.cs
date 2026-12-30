@@ -89,9 +89,10 @@ public sealed class MigrationService : IInvoicingMigration
         }
 
         await RequireFreeLegacyIdAsync(legacyId, DocumentTypes.Invoice, cancellationToken).ConfigureAwait(false);
-        if (string.IsNullOrWhiteSpace(creditNote.DocumentNumber) || creditNote.DocumentNumber.Length > 255 || string.IsNullOrWhiteSpace(creditNote.Reason) || creditNote.Reason.Length > CreateCreditNoteValidator.MaxReason || creditNote.GrandTotal >= 0m || creditNote.GrandTotalAccounting > 0m)
+        if (string.IsNullOrWhiteSpace(creditNote.DocumentNumber) || creditNote.DocumentNumber.Length > 255 || string.IsNullOrWhiteSpace(creditNote.Reason) || creditNote.Reason.Length > CreateCreditNoteValidator.MaxReason || creditNote.GrandTotal >= 0m || creditNote.GrandTotalAccounting > 0m
+            || !Fits([creditNote.TotalLines, creditNote.GrandTotal, creditNote.TotalLinesAccounting, creditNote.GrandTotalAccounting], creditNote.Lines, creditNote.VatRows))
         {
-            throw new EolentValidationException([ValidationItem.Invalid("creditNote")]);
+            throw new EolentValidationException([ValidationItem.Invalid("/creditNote")]);
         }
 
         var invoice = await _invoices.FindByLegacyIdAsync(Check(creditNote.InvoiceLegacyId), DocumentTypes.Invoice, cancellationToken).ConfigureAwait(false) is { } invoiceId
@@ -99,12 +100,18 @@ public sealed class MigrationService : IInvoicingMigration
             : null;
         if (invoice is null)
         {
-            throw new EolentValidationException([new ValidationItem("Invoicing.Legacy.InvoiceNotLoaded", "invoiceLegacyId")]);
+            throw new EolentValidationException([new ValidationItem("Invoicing.Legacy.InvoiceNotLoaded", "/invoiceLegacyId")]);
         }
 
         if (await _invoices.DocumentNumberExistsAsync(invoice.SellerId, creditNote.DocumentNumber, cancellationToken).ConfigureAwait(false))
         {
-            throw new EolentValidationException([new ValidationItem("Invoicing.Legacy.NumberExists", "documentNumber")]);
+            throw new EolentValidationException([new ValidationItem("Invoicing.Legacy.NumberExists", "/documentNumber")]);
+        }
+
+        // The invoice keeps what all its credit notes took off, so that sum has to fit too.
+        if (!AmountLimits.Holds(invoice.CreditedTotal + creditNote.GrandTotal) || !AmountLimits.Holds(invoice.CreditedTotalAccounting + creditNote.GrandTotalAccounting))
+        {
+            throw new EolentValidationException([ValidationItem.Invalid("/creditNote")]);
         }
 
         await RequireRatesAsync(creditNote.Lines, cancellationToken).ConfigureAwait(false);
@@ -170,24 +177,26 @@ public sealed class MigrationService : IInvoicingMigration
         }
 
         await RequireFreeLegacyIdAsync(legacyId, DocumentTypes.CreditNote, cancellationToken).ConfigureAwait(false);
-        if (string.IsNullOrWhiteSpace(invoice.DocumentNumber) || invoice.DocumentNumber.Length > 255 || !InvoicingRules.IsCurrency(invoice.Currency) || invoice.ConversionRate <= 0m)
+        if (string.IsNullOrWhiteSpace(invoice.DocumentNumber) || invoice.DocumentNumber.Length > 255 || !InvoicingRules.IsCurrency(invoice.Currency) || invoice.ConversionRate <= 0m || invoice.ConversionRate > AmountLimits.ConversionRate
+            || !Fits([invoice.TotalLines, invoice.GrandTotal, invoice.TotalLinesAccounting, invoice.GrandTotalAccounting], invoice.Lines, invoice.VatRows)
+            || !invoice.Instalments.All(static i => AmountLimits.Holds(i.Amount)))
         {
-            throw new EolentValidationException([ValidationItem.Invalid("invoice")]);
+            throw new EolentValidationException([ValidationItem.Invalid("/invoice")]);
         }
 
-        var seller = await _sellers.GetAsync(invoice.SellerId, cancellationToken).ConfigureAwait(false) ?? throw new EolentValidationException([new ValidationItem("Invoicing.Legacy.SellerNotLoaded", "sellerId")]);
-        var customer = await _companies.GetAsync(invoice.CustomerCompanyId, cancellationToken).ConfigureAwait(false) ?? throw new EolentValidationException([new ValidationItem("Invoicing.Legacy.CustomerNotLoaded", "customerCompanyId")]);
-        var sellerParty = await _companies.GetAsync(seller.CompanyId, cancellationToken).ConfigureAwait(false) ?? throw new EolentValidationException([new ValidationItem("Invoicing.Legacy.SellerNotLoaded", "sellerId")]);
+        var seller = await _sellers.GetAsync(invoice.SellerId, cancellationToken).ConfigureAwait(false) ?? throw new EolentValidationException([new ValidationItem("Invoicing.Legacy.SellerNotLoaded", "/sellerId")]);
+        var customer = await _companies.GetAsync(invoice.CustomerCompanyId, cancellationToken).ConfigureAwait(false) ?? throw new EolentValidationException([new ValidationItem("Invoicing.Legacy.CustomerNotLoaded", "/customerCompanyId")]);
+        var sellerParty = await _companies.GetAsync(seller.CompanyId, cancellationToken).ConfigureAwait(false) ?? throw new EolentValidationException([new ValidationItem("Invoicing.Legacy.SellerNotLoaded", "/sellerId")]);
         if (await _invoices.DocumentNumberExistsAsync(seller.Id, invoice.DocumentNumber, cancellationToken).ConfigureAwait(false))
         {
-            throw new EolentValidationException([new ValidationItem("Invoicing.Legacy.NumberExists", "documentNumber")]);
+            throw new EolentValidationException([new ValidationItem("Invoicing.Legacy.NumberExists", "/documentNumber")]);
         }
 
         await RequireRatesAsync(invoice.Lines, cancellationToken).ConfigureAwait(false);
         var instalments = invoice.Instalments.Select(static i => new LegacyInstalment(i.DueDate, Money(i.Amount))).ToList();
         if (instalments.Any(static i => i.Amount <= 0m) || instalments.DistinctBy(static i => i.DueDate).Count() != instalments.Count)
         {
-            throw new EolentValidationException([ValidationItem.Invalid("instalments")]);
+            throw new EolentValidationException([ValidationItem.Invalid("/instalments")]);
         }
 
         var now = _time.GetUtcNow();
@@ -236,7 +245,7 @@ public sealed class MigrationService : IInvoicingMigration
     {
         if (await _invoices.FindByLegacyIdAsync(legacyId, otherType, cancellationToken).ConfigureAwait(false) is not null)
         {
-            throw new EolentValidationException([new ValidationItem("Invoicing.Legacy.IdUsed", "legacyId")]);
+            throw new EolentValidationException([new ValidationItem("Invoicing.Legacy.IdUsed", "/legacyId")]);
         }
     }
 
@@ -246,7 +255,7 @@ public sealed class MigrationService : IInvoicingMigration
         {
             if (await _rates.GetAsync(rateId, cancellationToken).ConfigureAwait(false) is null)
             {
-                throw new EolentValidationException([new ValidationItem("Invoicing.Legacy.TaxRateNotLoaded", "taxRateId")]);
+                throw new EolentValidationException([new ValidationItem("Invoicing.Legacy.TaxRateNotLoaded", "/taxRateId")]);
             }
         }
     }
@@ -420,10 +429,18 @@ public sealed class MigrationService : IInvoicingMigration
     // Stored amounts have two decimals (PRD G3); rounded here so that what is compared is what is stored.
     private static decimal Money(decimal amount) => Math.Round(amount, 2, MidpointRounding.AwayFromZero);
 
+    // Whether every figure of an old document fits where it is stored.
+    private static bool Fits(decimal[] totals, IReadOnlyList<LegacyLine> lines, IReadOnlyList<LegacyVatRow> rows)
+        => totals.All(AmountLimits.Holds)
+            && lines.All(static l => Math.Abs(l.Quantity) <= AmountLimits.Quantity && AmountLimits.Holds(l.LineTotal) && (l.UnitPrice is not { } price || AmountLimits.Holds(price)) && Math.Abs(l.TaxRatePercent) <= AmountLimits.RatePercent)
+            && rows.All(static r => Math.Abs(r.RatePercent) <= AmountLimits.RatePercent
+                && AmountLimits.Holds(r.Base) && AmountLimits.Holds(r.Vat) && AmountLimits.Holds(r.Base + r.Vat)
+                && AmountLimits.Holds(r.BaseAccounting) && AmountLimits.Holds(r.VatAccounting) && AmountLimits.Holds(r.BaseAccounting + r.VatAccounting));
+
     private static string Percent(decimal rate) => rate.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
 
     private static string Check(string legacyId)
-        => string.IsNullOrWhiteSpace(legacyId) || legacyId.Length > 100 ? throw new EolentValidationException([ValidationItem.Invalid("legacyId")]) : legacyId;
+        => string.IsNullOrWhiteSpace(legacyId) || legacyId.Length > 100 ? throw new EolentValidationException([ValidationItem.Invalid("/legacyId")]) : legacyId;
 
     private static PartySnapshot Party(CompanyInfo company, LegacyParty? printed)
         => printed is null

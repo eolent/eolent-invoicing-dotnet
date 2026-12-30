@@ -242,13 +242,15 @@ public abstract class LoadContract : IDisposable
             Detailed(12, "A3", Sold(1m, null, product: "old:goods:2"), due: "2025-03-20", parts: [("2025-03-15", 60m), ("2025-04-15", 60m)]),
             Detailed(13, "A4", Sold(1m, 100m, product: "old:goods:9")),
             Detailed(14, "A5", Sold(1m, 100m), parts: [("2025-03-15", 60m), ("2025-03-15", 61m)]),
-            Detailed(15, "A6", Sold(1m, 100m), parts: [("2025-03-15", 121m), ("2025-04-15", 0m)]));
+            Detailed(15, "A6", Sold(1m, 100m), parts: [("2025-03-15", 121m), ("2025-04-15", 0m)]),
+            Detailed(16, "A7", Sold(1m, 10_000_000_000_000m)),
+            Detailed(17, "A8", Sold(1m, 100m), parts: [("2025-03-15", 10_000_000_000_000m), ("2025-04-15", 1m)]));
         Write("credits");
 
         var result = await RunAsync(host);
 
         Assert.Equal(
-            Sorted(["old:bills:13 Invoicing.Legacy.ProductNotLoaded", "old:bills:14 Eolent.Validation.Invalid", "old:bills:15 Eolent.Validation.Invalid", "old:goods:3 Invoicing.Product.SkuExists"]),
+            Sorted(["old:bills:13 Invoicing.Legacy.ProductNotLoaded", "old:bills:14 Eolent.Validation.Invalid", "old:bills:15 Eolent.Validation.Invalid", "old:bills:16 Eolent.Validation.Invalid", "old:bills:17 Eolent.Validation.Invalid", "old:goods:3 Invoicing.Product.SkuExists"]),
             Sorted(result.Rejected.Select(static r => $"{r.LegacyId} {r.Code}")));
         Assert.Equal(
             Sorted(["old:bills:11 Invoicing.Legacy.UnitPriceDiffers lines", "old:bills:12 Invoicing.Legacy.InstalmentsDiffer instalments", "old:bills:12 Invoicing.Legacy.DueDateDiffers dueDate", "old:goods:2 Invoicing.Product.UnitNotActive unitId"]),

@@ -222,7 +222,7 @@ public static class CreditNoteEndpoints
             }
         }
 
-        throw new EolentValidationException([ValidationItem.Invalid("lines")]);
+        throw new EolentValidationException([ValidationItem.Invalid("/lines")]);
     }
 
     private static async Task<IResult> DeleteAsync(string creditNoteId, HttpContext context, CreditNoteService service)

@@ -63,12 +63,12 @@ public sealed class SellerService : ISellerLookup
         var company = await _companies.GetAsync(request.CompanyId!.Value, cancellationToken).ConfigureAwait(false);
         if (company is null || company.Status != "active")
         {
-            throw new EolentValidationException([new ValidationItem(company is null ? "Invoicing.Seller.CompanyNotFound" : "Invoicing.Seller.CompanyNotActive", "companyId")]);
+            throw new EolentValidationException([new ValidationItem(company is null ? "Invoicing.Seller.CompanyNotFound" : "Invoicing.Seller.CompanyNotActive", "/companyId")]);
         }
 
         if (await _store.FindByCompanyAsync(company.Id, cancellationToken).ConfigureAwait(false) is { } existing)
         {
-            throw new EolentValidationException([new ValidationItem("Invoicing.Seller.AlreadyRegistered", "companyId", null, new Dictionary<string, object?> { ["existingId"] = existing })]);
+            throw new EolentValidationException([new ValidationItem("Invoicing.Seller.AlreadyRegistered", "/companyId", null, new Dictionary<string, object?> { ["existingId"] = existing })]);
         }
 
         var now = _time.GetUtcNow();
@@ -115,18 +115,18 @@ public sealed class SellerService : ISellerLookup
         var language = patch.Apply("defaultPrintLanguage", seller.DefaultPrintLanguage);
         if (!InvoicingRules.IsCurrency(currency) || !InvoicingRules.IsCurrency(accounting))
         {
-            throw new EolentValidationException([ValidationItem.Invalid(InvoicingRules.IsCurrency(currency) ? "accountingCurrency" : "defaultCurrency")]);
+            throw new EolentValidationException([ValidationItem.Invalid(InvoicingRules.IsCurrency(currency) ? "/accountingCurrency" : "/defaultCurrency")]);
         }
 
         if (term is null or < 0 or > 3650 || language?.Length > 10)
         {
-            throw new EolentValidationException([ValidationItem.Invalid(term is null or < 0 or > 3650 ? "defaultPaymentTermDays" : "defaultPrintLanguage")]);
+            throw new EolentValidationException([ValidationItem.Invalid(term is null or < 0 or > 3650 ? "/defaultPaymentTermDays" : "/defaultPrintLanguage")]);
         }
 
         var method = patch.Apply("defaultPaymentMethod", seller.DefaultPaymentMethod);
         if (!PaymentMethods.IsValid(method))
         {
-            throw new EolentValidationException([ValidationItem.Invalid("defaultPaymentMethod")]);
+            throw new EolentValidationException([ValidationItem.Invalid("/defaultPaymentMethod")]);
         }
 
         // Invoices older than their own accounting currency take the seller's: they keep the old one, saved with the change (PRD I1).
@@ -231,7 +231,7 @@ public sealed class SellerService : ISellerLookup
         var account = seller.BankAccounts.SingleOrDefault(a => a.Id == accountId) ?? throw EolentException.NotFound();
         if (usedByInvoices)
         {
-            throw new EolentValidationException([new ValidationItem("Invoicing.Seller.BankAccountInUse", "accountId")]);
+            throw new EolentValidationException([new ValidationItem("Invoicing.Seller.BankAccountInUse", "/accountId")]);
         }
 
         var wasDefault = account.IsDefault;
@@ -266,7 +266,7 @@ public sealed class SellerService : ISellerLookup
         // The numbers of a format belong to one series for ever, whatever the types: a second series of the same seller with the same format would start its own counter and reissue numbers, which the unique number forbids (PRD N1, N3).
         if (seller.Series.Any(s => s.Format == request.Format))
         {
-            throw new EolentValidationException([new ValidationItem("Invoicing.Series.FormatUsed", "format")]);
+            throw new EolentValidationException([new ValidationItem("Invoicing.Series.FormatUsed", "/format")]);
         }
 
         var series = new NumberSeries { Id = _ids.NewId(), SellerId = seller.Id, DocumentType = type, Format = request.Format!, FirstCounter = request.FirstCounter!.Value, CreatedAt = _time.GetUtcNow() };

@@ -477,7 +477,7 @@ public static class InvoicingEndpoints
             throw new EolentValidationException([new ValidationItem("Eolent.Validation.Malformed")]);
         }
 
-        await service.SetInstalmentsAsync(invoice, body?.Instalments ?? throw new EolentValidationException([ValidationItem.Required("instalments")]), context.RequestAborted).ConfigureAwait(false);
+        await service.SetInstalmentsAsync(invoice, body?.Instalments ?? throw new EolentValidationException([ValidationItem.Required("/instalments")]), context.RequestAborted).ConfigureAwait(false);
         context.Response.SetETag(invoice);
         return Results.Ok(Show(invoice, asOf));
     }

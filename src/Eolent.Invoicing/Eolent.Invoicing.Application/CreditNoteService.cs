@@ -131,7 +131,7 @@ public sealed class CreditNoteService : ICreditNoteLookup
         if (lines.Count == 0)
         {
             // Everything was credited already: such a draft could never be confirmed.
-            throw new EolentValidationException([new ValidationItem("Invoicing.CreditNote.NothingCredited", "lines")]);
+            throw new EolentValidationException([new ValidationItem("Invoicing.CreditNote.NothingCredited", "/lines")]);
         }
 
         WriteTotals(lines, Calculated(invoice, confirmed, lines));
@@ -171,19 +171,19 @@ public sealed class CreditNoteService : ICreditNoteLookup
         var patch = change.Header;
         patch.ThrowIfInvalid();
         var invoice = await CorrectedAsync(note, cancellationToken).ConfigureAwait(false);
-        var issue = patch.Has("issueDate") ? patch.Date("issueDate") ?? throw new EolentValidationException([ValidationItem.Required("issueDate")]) : note.IssueDate;
+        var issue = patch.Has("issueDate") ? patch.Date("issueDate") ?? throw new EolentValidationException([ValidationItem.Required("/issueDate")]) : note.IssueDate;
         RequireNotBefore(issue, invoice);
-        var taxPoint = patch.Has("taxPointDate") ? patch.Date("taxPointDate") ?? throw new EolentValidationException([ValidationItem.Required("taxPointDate")]) : note.TaxPointDate;
+        var taxPoint = patch.Has("taxPointDate") ? patch.Date("taxPointDate") ?? throw new EolentValidationException([ValidationItem.Required("/taxPointDate")]) : note.TaxPointDate;
         var reason = patch.Apply("reason", note.Reason);
         if (reason?.Length > CreateCreditNoteValidator.MaxReason)
         {
-            throw new EolentValidationException([ValidationItem.Invalid("reason")]);
+            throw new EolentValidationException([ValidationItem.Invalid("/reason")]);
         }
 
         var text = patch.Apply("note", note.Note);
         if (text?.Length > CreateCreditNoteValidator.MaxNote)
         {
-            throw new EolentValidationException([ValidationItem.Invalid("note")]);
+            throw new EolentValidationException([ValidationItem.Invalid("/note")]);
         }
 
         // The new lines are checked before anything is changed, so that a refusal leaves the draft as it was.
@@ -192,7 +192,7 @@ public sealed class CreditNoteService : ICreditNoteLookup
         {
             if (asked.Any(static l => l is null || !new CreditNoteLineValidator().Validate(l).IsValid))
             {
-                throw new EolentValidationException([ValidationItem.Invalid("lines")]);
+                throw new EolentValidationException([ValidationItem.Invalid("/lines")]);
             }
 
             var confirmed = await _store.ListConfirmedCreditNotesAsync(invoice.Id, cancellationToken).ConfigureAwait(false);
@@ -242,12 +242,12 @@ public sealed class CreditNoteService : ICreditNoteLookup
         RequireDraft(note);
         if (note.Lines.Count == 0)
         {
-            throw new EolentValidationException([new ValidationItem("Invoicing.CreditNote.NoLines", "lines")]);
+            throw new EolentValidationException([new ValidationItem("Invoicing.CreditNote.NoLines", "/lines")]);
         }
 
         if (note.Reason is null)
         {
-            throw new EolentValidationException([new ValidationItem("Invoicing.CreditNote.ReasonRequired", "reason")]);
+            throw new EolentValidationException([new ValidationItem("Invoicing.CreditNote.ReasonRequired", "/reason")]);
         }
 
         // The invoice is read before the confirmed credit notes and written with them: of two confirmations that both counted without the other, the second finds the invoice changed and is refused (CN5).
@@ -257,11 +257,11 @@ public sealed class CreditNoteService : ICreditNoteLookup
         var calculation = Calculated(invoice, confirmed, lines);
         if (calculation.Totals.GrandTotal >= 0m)
         {
-            throw new EolentValidationException([new ValidationItem("Invoicing.CreditNote.NothingCredited", "lines")]);
+            throw new EolentValidationException([new ValidationItem("Invoicing.CreditNote.NothingCredited", "/lines")]);
         }
 
         var seller = await _sellers.GetAsync(note.SellerId, cancellationToken).ConfigureAwait(false) ?? throw EolentException.NotFound();
-        var series = seller.ActiveCreditNoteSeries ?? throw new EolentValidationException([new ValidationItem("Invoicing.CreditNote.SellerHasNoCreditNoteSeries", "sellerId")]);
+        var series = seller.ActiveCreditNoteSeries ?? throw new EolentValidationException([new ValidationItem("Invoicing.CreditNote.SellerHasNoCreditNoteSeries", "/sellerId")]);
         var snapshot = JsonSerializer.Deserialize<InvoiceSnapshot>(invoice.Snapshot!, SnapshotJson)! with { Bank = null };
 
         WriteTotals(lines, calculation);
@@ -480,7 +480,7 @@ public sealed class CreditNoteService : ICreditNoteLookup
         }
     }
 
-    private static EolentValidationException Refused(string problem) => new([new ValidationItem("Invoicing.CreditNote." + problem, "lines")]);
+    private static EolentValidationException Refused(string problem) => new([new ValidationItem("Invoicing.CreditNote." + problem, "/lines")]);
 
     private void AddLines(Invoice note, IReadOnlyList<InvoiceLine> lines, DateTimeOffset now)
     {
@@ -504,7 +504,7 @@ public sealed class CreditNoteService : ICreditNoteLookup
     {
         if (issue < invoice.IssueDate)
         {
-            throw new EolentValidationException([new ValidationItem("Invoicing.CreditNote.IssueDateBeforeInvoice", "issueDate")]);
+            throw new EolentValidationException([new ValidationItem("Invoicing.CreditNote.IssueDateBeforeInvoice", "/issueDate")]);
         }
     }
 

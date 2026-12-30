@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace Eolent.Invoicing.Domain;
@@ -79,6 +80,34 @@ public static class Rounding
 
     /// <summary>Rounds a monetary amount.</summary>
     public static decimal Money(decimal amount) => decimal.Round(amount, Decimals, MidpointRounding.AwayFromZero);
+}
+
+/// <summary>The largest values the columns hold (PRD design decision 2). A larger one is refused, not left to fail in the database.</summary>
+public static class AmountLimits
+{
+    /// <summary>The largest price or amount of money, in either direction.</summary>
+    public const decimal Amount = 999_999_999_999.99m;
+
+    /// <summary>The largest quantity, in either direction.</summary>
+    public const decimal Quantity = 9_999_999_999.9999m;
+
+    /// <summary>The largest conversion rate.</summary>
+    public const decimal ConversionRate = 999_999_999_999.999999m;
+
+    /// <summary>The largest VAT rate in percent that a stored line or VAT row holds, in either direction.</summary>
+    public const decimal RatePercent = 999.99m;
+
+    /// <summary>Whether an amount is not too large.</summary>
+    public static bool Holds(decimal amount) => Math.Abs(amount) <= Amount;
+
+    /// <summary>
+    /// Whether the totals of an invoice about to be confirmed are not too large. No rate is below zero then, so the grand totals are at least as large as every other total but the discounts.
+    /// </summary>
+    public static bool Holds(InvoiceTotals totals)
+    {
+        ArgumentNullException.ThrowIfNull(totals);
+        return Holds(totals.GrandTotal) && Holds(totals.GrandTotalAccounting) && totals.Rows.All(static r => Holds(r.Discount));
+    }
 }
 
 /// <summary>The format of a document number (PRD N1): fixed text, <c>{yyyy}</c> for the year of the issue date, and <c>{counter:0000}</c> for the counter padded with zeros to the width of the zeros.</summary>
