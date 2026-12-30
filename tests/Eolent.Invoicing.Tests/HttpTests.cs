@@ -273,6 +273,12 @@ public sealed class HttpTests : IDisposable
         }
 
         Assert.Equal(Invalid + "/lines", await RefusedAsync(HttpMethod.Post, $"/api/v1/invoices/{free}/confirm", new { }, freeTag));
+
+        // A change of the header brings the price of the list, which makes a line too large: the caller sent no line total.
+        var (listed, listedTag) = await DraftAsync(client, world);
+        listedTag = (await ExpectAsync(await client.SendAsync(Request(HttpMethod.Post, $"/api/v1/invoices/{listed}/lines", new { taxRateId = world.Standard, narration = "Work", quantity = 2m, unitPrice = 1m, productId = product }, listedTag, "listed")), HttpStatusCode.Created)).Headers.ETag!.Tag;
+        await ExpectAsync(await client.SendAsync(Request(HttpMethod.Put, $"/api/v1/customers/{world.Customer}/invoicing-settings", new { customerGroupId = group })), HttpStatusCode.OK);
+        Assert.Equal(Invalid + "/lines", await RefusedAsync(HttpMethod.Patch, $"/api/v1/invoices/{listed}", new { taxPointDate = "2026-11-25" }, listedTag));
     }
 
     [Fact]

@@ -884,7 +884,8 @@ public sealed class InvoiceService : IInvoiceLookup
         {
             if (await ActivePriceAsync(customer, line.ProductId, day, currency, cancellationToken).ConfigureAwait(false) is { } price)
             {
-                _ = LineAmount(line.Quantity, price.UnitPrice, line.DiscountPercent);
+                // The caller changed the header, not a line.
+                _ = LineAmount(line.Quantity, price.UnitPrice, line.DiscountPercent, headerChanged: true);
                 prices.Add((line, price.UnitPrice));
             }
             else if (currency != invoice.Currency
@@ -904,10 +905,10 @@ public sealed class InvoiceService : IInvoiceLookup
         line.LineTotal = LineAmount(line.Quantity, unitPrice, line.DiscountPercent);
     }
 
-    private static decimal LineAmount(decimal quantity, decimal unitPrice, decimal discountPercent)
+    private static decimal LineAmount(decimal quantity, decimal unitPrice, decimal discountPercent, bool headerChanged = false)
     {
         var total = InvoiceCalculator.LineTotal(quantity, unitPrice, discountPercent);
-        return AmountLimits.Holds(total) ? total : throw new EolentValidationException([ValidationItem.Invalid("/lineTotal")]);
+        return AmountLimits.Holds(total) ? total : throw new EolentValidationException([headerChanged ? ValidationItem.Invalid("/lines") : ValidationItem.Invalid("/lineTotal")]);
     }
 
     private static void RequireDiscountable(decimal? unitPrice, decimal discountPercent)
