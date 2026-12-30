@@ -7,6 +7,7 @@
 - [Manifest](Eolent.Invoicing.Api/module.json): permissions, entities, events and operations
 - [Lookups for other modules](Eolent.Invoicing.Contracts/InvoiceLookup.cs): get, get many, search
 - [Credit note lookups](Eolent.Invoicing.Contracts/CreditNoteLookup.cs): confirmed credit notes, amounts as signed differences
+- [Invoices for records of other modules](Eolent.Invoicing.Contracts/InvoiceSources.cs): create a draft in the caller's unit of work, find it by source
 
 ## Docs
 

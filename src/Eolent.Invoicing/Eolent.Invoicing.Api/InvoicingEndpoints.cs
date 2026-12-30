@@ -17,10 +17,10 @@ using Microsoft.AspNetCore.Routing;
 namespace Eolent.Invoicing.Api;
 
 /// <summary>A line as the API shows it.</summary>
-public sealed record InvoiceLineResponse(Guid Id, int Position, Guid? ProductId, string Narration, decimal Quantity, decimal? UnitPrice, Guid TaxRateId, decimal TaxRatePercent, decimal LineTotal);
+public sealed record InvoiceLineResponse(Guid Id, int Position, Guid? ProductId, string Narration, decimal Quantity, decimal? UnitPrice, Guid TaxRateId, decimal TaxRatePercent, decimal LineTotal, bool AgreedPrice, decimal DiscountPercent, decimal DiscountAmount);
 
 /// <summary>A VAT row as the API shows it.</summary>
-public sealed record VatRowResponse(decimal RatePercent, decimal Base, decimal Vat, decimal Total, decimal BaseAccounting, decimal VatAccounting, decimal TotalAccounting);
+public sealed record VatRowResponse(decimal RatePercent, decimal Base, decimal Vat, decimal Total, decimal BaseAccounting, decimal VatAccounting, decimal TotalAccounting, decimal Discount);
 
 /// <summary>A print link: the URL to open and when it stops being valid (one minute after it was made).</summary>
 /// <param name="Url">The URL; the secret is in it and is never shown again.</param>
@@ -64,13 +64,36 @@ public sealed record InvoiceResponse(
     long? PaymentStateVersion,
     DateTimeOffset? PaymentStateAsOf,
     decimal? CreditedTotal,
-    decimal? CreditedTotalAccounting);
+    decimal? CreditedTotalAccounting,
+    decimal? Outstanding,
+    InvoiceSourceResponse? Source,
+    decimal DiscountPercent,
+    decimal? Subtotal,
+    IReadOnlyList<InstalmentResponse> Instalments,
+    decimal? AmountDue,
+    DateOnly? NextDueDate);
+
+/// <summary>One instalment (PRD IP1).</summary>
+/// <param name="DueDate">The day it is due.</param>
+/// <param name="Amount">The amount in the invoice currency.</param>
+public sealed record InstalmentResponse(DateOnly DueDate, decimal Amount);
+
+/// <summary>The body that sets the instalments of a draft as a whole.</summary>
+/// <param name="Instalments">Two to sixty instalments with rising dates; empty removes them.</param>
+public sealed record InstalmentsBody(IReadOnlyList<InstalmentRequest>? Instalments);
+
+/// <summary>Where an invoice came from (PRD O5).</summary>
+/// <param name="Module">The module.</param>
+/// <param name="Type">The kind of the record.</param>
+/// <param name="Id">The identifier of the record.</param>
+/// <param name="Label">What a user reads of it.</param>
+public sealed record InvoiceSourceResponse(string Module, string Type, string Id, string? Label);
 
 /// <summary>The envelope of a list of invoices (spec/api-conventions.md section 5); the items carry no lines.</summary>
 public sealed record InvoiceListResponse(IReadOnlyList<InvoiceResponse> Items, string? NextCursor, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? TotalCount = null);
 
 /// <summary>What a preview answers (PRD I7): the totals and the VAT rows, saved nowhere.</summary>
-public sealed record InvoicePreviewResponse(decimal TotalLines, decimal GrandTotal, decimal TotalLinesAccounting, decimal GrandTotalAccounting, IReadOnlyList<VatRowResponse> VatRows);
+public sealed record InvoicePreviewResponse(decimal TotalLines, decimal GrandTotal, decimal TotalLinesAccounting, decimal GrandTotalAccounting, IReadOnlyList<VatRowResponse> VatRows, decimal Subtotal);
 
 /// <summary>A bank account as the API shows it.</summary>
 public sealed record BankAccountResponse(Guid Id, string Name, string? Iban, string? Swift, string? AccountNumber, bool IsDefault);
@@ -123,8 +146,12 @@ public static class InvoicingEndpoints
             new ListFilterSpec("status"),
             new ListFilterSpec("issuedFrom"),
             new ListFilterSpec("issuedTo"),
+            new ListFilterSpec("paymentState"),
+            new ListFilterSpec("dueDate", ListFilterType.Text, true),
+            new ListFilterSpec("unpaid"),
+            new ListFilterSpec("overdue"),
         ],
-        Sortable = ["createdAt"],
+        Sortable = ["createdAt", "dueDate"],
         DefaultSort = new ListSort("createdAt", Descending: true),
         Searchable = true,
     };
@@ -145,8 +172,9 @@ public static class InvoicingEndpoints
     {
         endpoints.MapGet("/api/v1/invoices", (Func<HttpContext, InvoiceService, ListCursorCodec, Task<IResult>>)ListInvoicesAsync)
             .RequirePermission("Invoicing.Invoices.Read")
-            .EolentOperation(Module, "invoicingInvoicesList", Tenancy.TenantScoped, "Invoice", "The invoices of the current tenant, newest first, without lines; filter[sellerId], filter[customerCompanyId], filter[status] (draft or confirmed), filter[issuedFrom] and filter[issuedTo] (yyyy-MM-dd); q finds a document number.")
+            .EolentOperation(Module, "invoicingInvoicesList", Tenancy.TenantScoped, "Invoice", "The invoices of the current tenant, newest first, without lines; filter[sellerId], filter[customerCompanyId], filter[status] (draft or confirmed), filter[issuedFrom] and filter[issuedTo] (yyyy-MM-dd); q finds a document number. Of confirmed invoices only: filter[paymentState] (any of unpaid, partlyPaid, paid, unknown), filter[dueDate] with [lt], [lte], [gt] or [gte], filter[unpaid]=true and filter[overdue]=true (due before asOf, today in UTC without it). sort=dueDate or -dueDate sorts by the due date.")
             .EolentList(InvoiceSpec)
+            .WithQueryParameter("asOf", "string", "The day filter[overdue] asks about (yyyy-MM-dd), usually the date of the user; today in UTC without it.", format: "date")
             .Produces<InvoiceListResponse>(StatusCodes.Status200OK);
         endpoints.MapPost("/api/v1/invoices", (Func<HttpContext, InvoiceService, Task<IResult>>)CreateInvoiceAsync)
             .RequirePermission("Invoicing.Invoices.Create")
@@ -157,7 +185,8 @@ public static class InvoicingEndpoints
             .Produces<InvoiceResponse>(StatusCodes.Status201Created);
         endpoints.MapGet("/api/v1/invoices/{invoiceId}", (Func<string, HttpContext, InvoiceService, Task<IResult>>)GetInvoiceAsync)
             .RequirePermission("Invoicing.Invoices.Read")
-            .EolentOperation(Module, "invoicingInvoicesGet", Tenancy.TenantScoped, "Invoice", "One invoice with its lines and, once confirmed, its VAT rows.")
+            .EolentOperation(Module, "invoicingInvoicesGet", Tenancy.TenantScoped, "Invoice", "One invoice with its lines, its instalments and, once confirmed, its VAT rows. amountDue and nextDueDate of an invoice in instalments are of the day asOf.")
+            .WithQueryParameter("asOf", "string", "The day amountDue and nextDueDate are of (yyyy-MM-dd), usually the date of the user; today in UTC without it.", format: "date")
             .EmitsETag()
             .Produces<InvoiceResponse>(StatusCodes.Status200OK);
         endpoints.MapPatch("/api/v1/invoices/{invoiceId}", (Func<string, HttpContext, InvoiceService, Task<IResult>>)UpdateInvoiceAsync)
@@ -179,10 +208,19 @@ public static class InvoicingEndpoints
             .RequiresIfMatch()
             .EmitsETag()
             .Produces<InvoiceResponse>(StatusCodes.Status200OK);
+        endpoints.MapPut("/api/v1/invoices/{invoiceId}/instalments", (Func<string, HttpContext, InvoiceService, Task<IResult>>)SetInstalmentsAsync)
+            .RequirePermission("Invoicing.Invoices.Update")
+            .EolentOperation(Module, "invoicingInvoiceInstalmentsSet", Tenancy.TenantScoped, "Invoice", "Set the instalments of a draft as a whole: two to sixty with rising dates from the issue date on, or an empty list to remove them. The due date is the last of them; confirming asks that they add up to the grand total.")
+            .Accepts<InstalmentsBody>("application/json").RequiresIfMatch().EmitsETag().Produces<InvoiceResponse>(StatusCodes.Status200OK);
         endpoints.MapGet("/api/v1/invoices/{invoiceId}/preview", (Func<string, HttpContext, InvoiceService, Task<IResult>>)PreviewAsync)
             .RequirePermission("Invoicing.Invoices.Read")
             .EolentOperation(Module, "invoicingInvoicesPreview", Tenancy.TenantScoped, "Invoice", "The totals and VAT rows of the invoice as its lines are now, saved nowhere, with no number taken.")
             .Produces<InvoicePreviewResponse>(StatusCodes.Status200OK);
+        endpoints.MapGet("/api/v1/customers/{customerCompanyId}/credit-position", (Func<string, HttpContext, InvoiceService, Task<IResult>>)CreditPositionAsync)
+            .RequirePermission("Invoicing.Invoices.Read")
+            .EolentOperation(Module, "invoicingCustomerCreditPosition", Tenancy.TenantScoped, "Invoice", "What a customer owes against the credit limit: the limit, the open amount of unpaid and partly paid invoices in its currency, the amount of invoices without a payment state, and whether the open amount plus the draft of draftId is above the limit. A warning only: nothing is refused because of it.")
+            .WithQueryParameter("draftId", "string", "A draft of this customer whose total is counted too.", format: "uuid")
+            .Produces<CreditPosition>(StatusCodes.Status200OK);
         endpoints.MapGet("/api/v1/invoices/{invoiceId}/print", (Func<string, HttpContext, InvoiceService, Task<IResult>>)PrintAsync)
             .RequirePermission("Invoicing.Invoices.Read")
             .EolentOperation(Module, "invoicingInvoicesPrint", Tenancy.TenantScoped, "Invoice", "The printable invoice as an HTML page (print it to PDF from the browser), from the snapshot of the parties taken at confirmation. A draft is not printed: 409.")
@@ -325,10 +363,10 @@ public static class InvoicingEndpoints
     }
 
     /// <summary>The body of an invoice change, for the OpenAPI description: <c>null</c> clears the optional properties.</summary>
-    public sealed record InvoicePatchBody(Guid? CustomerCompanyId, string? Currency, DateOnly? IssueDate, DateOnly? TaxPointDate, DateOnly? DueDate, int? PaymentTermDays, string? PrintLanguage, bool? IsReverseCharge, Guid? BankAccountId, string? Note, decimal? ConversionRate, string? PaymentMethod, bool? PaidAtConfirmation);
+    public sealed record InvoicePatchBody(Guid? CustomerCompanyId, string? Currency, DateOnly? IssueDate, DateOnly? TaxPointDate, DateOnly? DueDate, int? PaymentTermDays, string? PrintLanguage, bool? IsReverseCharge, Guid? BankAccountId, string? Note, decimal? ConversionRate, string? PaymentMethod, bool? PaidAtConfirmation, decimal? DiscountPercent);
 
     /// <summary>The body of a line change, for the OpenAPI description.</summary>
-    public sealed record LinePatchBody(string? Narration, decimal? Quantity, decimal? UnitPrice, decimal? LineTotal, Guid? TaxRateId, Guid? ProductId);
+    public sealed record LinePatchBody(string? Narration, decimal? Quantity, decimal? UnitPrice, decimal? LineTotal, Guid? TaxRateId, Guid? ProductId, decimal? DiscountPercent);
 
     /// <summary>The body of a seller change, for the OpenAPI description.</summary>
     public sealed record SellerPatchBody(string? DefaultCurrency, string? AccountingCurrency, int? DefaultPaymentTermDays, string? DefaultPrintLanguage, string? DefaultPaymentMethod);
@@ -336,24 +374,25 @@ public static class InvoicingEndpoints
     /// <summary>The body of a tax rate change, for the OpenAPI description.</summary>
     public sealed record TaxRatePatchBody(string? Name, decimal? RatePercent, DateOnly? ValidFrom, DateOnly? ValidTo, bool? IsStandard);
 
-    private static readonly string[] InvoicePatchNames = ["customerCompanyId", "currency", "issueDate", "taxPointDate", "dueDate", "paymentTermDays", "printLanguage", "isReverseCharge", "bankAccountId", "note", "conversionRate", "paymentMethod", "paidAtConfirmation"];
-    private static readonly string[] InvoicePatchNumbers = ["paymentTermDays", "conversionRate"];
+    private static readonly string[] InvoicePatchNames = ["customerCompanyId", "currency", "issueDate", "taxPointDate", "dueDate", "paymentTermDays", "printLanguage", "isReverseCharge", "bankAccountId", "note", "conversionRate", "paymentMethod", "paidAtConfirmation", "discountPercent"];
+    private static readonly string[] InvoicePatchNumbers = ["paymentTermDays", "conversionRate", "discountPercent"];
     private static readonly string[] InvoicePatchBooleans = ["isReverseCharge", "paidAtConfirmation"];
-    private static readonly string[] LinePatchNames = ["narration", "quantity", "unitPrice", "lineTotal", "taxRateId", "productId"];
-    private static readonly string[] LinePatchNumbers = ["quantity", "unitPrice", "lineTotal"];
+    private static readonly string[] LinePatchNames = ["narration", "quantity", "unitPrice", "lineTotal", "taxRateId", "productId", "discountPercent"];
+    private static readonly string[] LinePatchNumbers = ["quantity", "unitPrice", "lineTotal", "discountPercent"];
     private static readonly string[] SellerPatchNames = ["defaultCurrency", "accountingCurrency", "defaultPaymentTermDays", "defaultPrintLanguage", "defaultPaymentMethod"];
     private static readonly string[] SellerPatchNumbers = ["defaultPaymentTermDays"];
     private static readonly string[] TaxRatePatchNumbers = ["ratePercent"];
 
-    private static VatRowResponse Show(InvoiceVatRow r) => new(r.RatePercent, r.Base, r.Vat, r.Total, r.BaseAccounting, r.VatAccounting, r.TotalAccounting);
+    private static VatRowResponse Show(InvoiceVatRow r) => new(r.RatePercent, r.Base, r.Vat, r.Total, r.BaseAccounting, r.VatAccounting, r.TotalAccounting, r.Discount);
 
-    private static InvoiceResponse Show(Invoice i, bool withLines = true) => new(
+    private static InvoiceResponse Show(Invoice i, DateOnly asOf, bool withLines = true) => new(
         i.Id, i.Status, i.DocumentNumber, i.SellerId, i.CustomerCompanyId, i.Currency, i.IssueDate, i.TaxPointDate, i.DueDate, i.PaymentTermDays, i.PrintLanguage, i.IsReverseCharge, i.BankAccountId, i.Note, i.ConversionRate,
         i.TotalLines, i.GrandTotal, i.TotalLinesAccounting, i.GrandTotalAccounting,
-        withLines ? [.. i.Lines.OrderBy(static l => l.Position).Select(static l => new InvoiceLineResponse(l.Id, l.Position, l.ProductId, l.Narration, l.Quantity, l.UnitPrice, l.TaxRateId, l.TaxRatePercent, l.LineTotal))] : [],
+        withLines ? [.. i.Lines.OrderBy(static l => l.Position).Select(static l => new InvoiceLineResponse(l.Id, l.Position, l.ProductId, l.Narration, l.Quantity, l.UnitPrice, l.TaxRateId, l.TaxRatePercent, l.LineTotal, l.AgreedPrice, l.DiscountPercent, l.UnitPrice is { } unit ? InvoiceCalculator.LineTotal(l.Quantity, unit) - l.LineTotal : 0m))] : [],
         withLines ? [.. i.VatRows.OrderBy(static r => r.RatePercent).Select(Show)] : [],
         i.Version, i.CreatedAt, i.UpdatedAt, i.ConfirmedAt, i.PaymentMethod, i.PaidAtConfirmation, i.PaymentState, i.PaidAmount, i.PaymentStateVersion, i.PaymentStateAsOf,
-        i.IsDraft ? null : i.CreditedTotal, i.IsDraft ? null : i.CreditedTotalAccounting);
+        i.IsDraft ? null : i.CreditedTotal, i.IsDraft ? null : i.CreditedTotalAccounting, i.Outstanding, i.SourceModule is null ? null : new InvoiceSourceResponse(i.SourceModule, i.SourceType!, i.SourceId!, i.SourceLabel), i.DiscountPercent, i.TotalLines is { } sum ? sum + i.VatRows.Sum(static r => r.Discount) : null,
+        [.. i.Instalments.OrderBy(static r => r.DueDate).Select(static r => new InstalmentResponse(r.DueDate, r.Amount))], i.AmountDue(asOf), i.NextDueDate(asOf));
 
     private static SellerResponse Show(Seller s) => new(
         s.Id, s.CompanyId, s.DefaultCurrency, s.AccountingCurrency, s.DefaultPaymentTermDays, s.DefaultPrintLanguage, s.Status,
@@ -373,20 +412,22 @@ public static class InvoicingEndpoints
 
     private static async Task<IResult> CreateInvoiceAsync(HttpContext context, InvoiceService service)
     {
+        var asOf = AsOf(context);
         var invoice = await service.CreateAsync(await ReadBodyAsync<CreateInvoice>(context).ConfigureAwait(false), context.RequestAborted).ConfigureAwait(false);
         context.Response.SetETag(invoice);
-        return Results.Created($"/api/v1/invoices/{invoice.Id}", Show(invoice));
+        return Results.Created($"/api/v1/invoices/{invoice.Id}", Show(invoice, asOf));
     }
 
     private static async Task<IResult> GetInvoiceAsync(string invoiceId, HttpContext context, InvoiceService service)
     {
         var invoice = await service.GetRequiredAsync(ParseId(invoiceId), context.RequestAborted).ConfigureAwait(false);
         context.Response.SetETag(invoice);
-        return Results.Ok(Show(invoice));
+        return Results.Ok(Show(invoice, AsOf(context)));
     }
 
     private static async Task<IResult> UpdateInvoiceAsync(string invoiceId, HttpContext context, InvoiceService service)
     {
+        var asOf = AsOf(context);
         var invoice = await service.GetRequiredAsync(ParseId(invoiceId), context.RequestAborted).ConfigureAwait(false);
 
         // The precondition comes before the body is looked at: a stale or missing If-Match is 412 or 428 whatever the body says.
@@ -394,7 +435,7 @@ public static class InvoicingEndpoints
         var patch = Patch.Read(await ReadPatchAsync(context).ConfigureAwait(false), InvoicePatchNames, InvoicePatchBooleans, InvoicePatchNumbers);
         await service.UpdateAsync(invoice, patch, context.RequestAborted).ConfigureAwait(false);
         context.Response.SetETag(invoice);
-        return Results.Ok(Show(invoice));
+        return Results.Ok(Show(invoice, asOf));
     }
 
     private static async Task<IResult> DeleteInvoiceAsync(string invoiceId, HttpContext context, InvoiceService service)
@@ -407,11 +448,32 @@ public static class InvoicingEndpoints
 
     private static async Task<IResult> ConfirmAsync(string invoiceId, HttpContext context, InvoiceService service)
     {
+        var asOf = AsOf(context);
         var invoice = await service.GetRequiredAsync(ParseId(invoiceId), context.RequestAborted).ConfigureAwait(false);
         context.Request.CheckIfMatch(invoice);
         await service.ConfirmAsync(invoice, context.RequestAborted).ConfigureAwait(false);
         context.Response.SetETag(invoice);
-        return Results.Ok(Show(invoice));
+        return Results.Ok(Show(invoice, asOf));
+    }
+
+    private static async Task<IResult> SetInstalmentsAsync(string invoiceId, HttpContext context, InvoiceService service)
+    {
+        var asOf = AsOf(context);
+        var invoice = await service.GetRequiredAsync(ParseId(invoiceId), context.RequestAborted).ConfigureAwait(false);
+        context.Request.CheckIfMatch(invoice);
+        InstalmentsBody? body;
+        try
+        {
+            body = await context.Request.ReadFromJsonAsync<InstalmentsBody>(context.RequestAborted).ConfigureAwait(false);
+        }
+        catch (JsonException)
+        {
+            throw new EolentValidationException([new ValidationItem("Eolent.Validation.Malformed")]);
+        }
+
+        await service.SetInstalmentsAsync(invoice, body?.Instalments ?? throw new EolentValidationException([ValidationItem.Required("instalments")]), context.RequestAborted).ConfigureAwait(false);
+        context.Response.SetETag(invoice);
+        return Results.Ok(Show(invoice, asOf));
     }
 
     private static async Task<IResult> PreviewAsync(string invoiceId, HttpContext context, InvoiceService service)
@@ -419,7 +481,15 @@ public static class InvoicingEndpoints
         var invoice = await service.GetRequiredAsync(ParseId(invoiceId), context.RequestAborted).ConfigureAwait(false);
         var totals = InvoiceService.Preview(invoice);
         return Results.Ok(new InvoicePreviewResponse(totals.TotalLines, totals.GrandTotal, totals.TotalLinesAccounting, totals.GrandTotalAccounting,
-            [.. totals.Rows.Select(static r => new VatRowResponse(r.RatePercent, r.Base, r.Vat, r.Total, r.BaseAccounting, r.VatAccounting, r.TotalAccounting))]));
+            [.. totals.Rows.Select(static r => new VatRowResponse(r.RatePercent, r.Base, r.Vat, r.Total, r.BaseAccounting, r.VatAccounting, r.TotalAccounting, r.Discount))], totals.TotalLines + totals.Rows.Sum(static r => r.Discount)));
+    }
+
+    private static async Task<IResult> CreditPositionAsync(string customerCompanyId, HttpContext context, InvoiceService service)
+    {
+        var id = ParseId(customerCompanyId);
+        var text = context.Request.Query["draftId"];
+        Guid? draft = text.Count == 0 ? null : text.Count == 1 && Guid.TryParse(text[0], out var parsed) ? parsed : throw new EolentValidationException([ValidationItem.InvalidParameter("draftId")]);
+        return Results.Ok(await service.GetCreditPositionAsync(id, draft, context.RequestAborted).ConfigureAwait(false));
     }
 
     private static async Task<IResult> PrintAsync(string invoiceId, HttpContext context, InvoiceService service)
@@ -458,61 +528,85 @@ public static class InvoicingEndpoints
 
     private static async Task<IResult> DuplicateAsync(string invoiceId, HttpContext context, InvoiceService service)
     {
+        var asOf = AsOf(context);
         var source = await service.GetRequiredAsync(ParseId(invoiceId), context.RequestAborted).ConfigureAwait(false);
         var copy = await service.DuplicateAsync(source, context.RequestAborted).ConfigureAwait(false);
         context.Response.SetETag(copy);
-        return Results.Created($"/api/v1/invoices/{copy.Id}", Show(copy));
+        return Results.Created($"/api/v1/invoices/{copy.Id}", Show(copy, asOf));
     }
 
     private static async Task<IResult> AddLineAsync(string invoiceId, HttpContext context, InvoiceService service)
     {
+        var asOf = AsOf(context);
         var invoice = await service.GetRequiredAsync(ParseId(invoiceId), context.RequestAborted).ConfigureAwait(false);
         context.Request.CheckIfMatch(invoice);
         var line = await service.AddLineAsync(invoice, await ReadBodyAsync<CreateLine>(context).ConfigureAwait(false), context.RequestAborted).ConfigureAwait(false);
         context.Response.SetETag(invoice);
-        return Results.Created($"/api/v1/invoices/{invoice.Id}/lines/{line.Id}", Show(invoice));
+        return Results.Created($"/api/v1/invoices/{invoice.Id}/lines/{line.Id}", Show(invoice, asOf));
     }
 
     private static async Task<IResult> UpdateLineAsync(string invoiceId, string lineId, HttpContext context, InvoiceService service)
     {
+        var asOf = AsOf(context);
         var invoice = await service.GetRequiredAsync(ParseId(invoiceId), context.RequestAborted).ConfigureAwait(false);
         context.Request.CheckIfMatch(invoice);
         var patch = Patch.Read(await ReadPatchAsync(context).ConfigureAwait(false), LinePatchNames, null, LinePatchNumbers);
         await service.UpdateLineAsync(invoice, ParseId(lineId), patch, context.RequestAborted).ConfigureAwait(false);
         context.Response.SetETag(invoice);
-        return Results.Ok(Show(invoice));
+        return Results.Ok(Show(invoice, asOf));
     }
 
     private static async Task<IResult> DeleteLineAsync(string invoiceId, string lineId, HttpContext context, InvoiceService service)
     {
+        var asOf = AsOf(context);
         var invoice = await service.GetRequiredAsync(ParseId(invoiceId), context.RequestAborted).ConfigureAwait(false);
         context.Request.CheckIfMatch(invoice);
         await service.RemoveLineAsync(invoice, ParseId(lineId), context.RequestAborted).ConfigureAwait(false);
         context.Response.SetETag(invoice);
-        return Results.Ok(Show(invoice));
+        return Results.Ok(Show(invoice, asOf));
     }
 
     private static async Task<IResult> ListInvoicesAsync(HttpContext context, InvoiceService service, ListCursorCodec codec)
     {
         var request = ListQueryParser.Parse(context.Request, InvoiceSpec);
         var sort = request.Sort[0];
-        if (request.Sort.Count > 1 || sort.Property != "createdAt" || !sort.Descending)
+        if (request.Sort.Count > 1 || sort is not ({ Property: "createdAt", Descending: true } or { Property: "dueDate" }))
         {
             throw new EolentValidationException([ValidationItem.InvalidParameter("sort")]);
         }
 
+        var order = sort.Property == "createdAt" ? InvoiceOrder.Newest : sort.Descending ? InvoiceOrder.DueDateDescending : InvoiceOrder.DueDate;
+        var asOf = AsOf(context);
         Guid? One(string name) => request.Equal.TryGetValue(name, out var values) && values.Count == 1 && values[0] is Guid id ? id : null;
         string? Text(string name) => request.Equal.TryGetValue(name, out var values) && values.Count == 1 ? Convert.ToString(values[0], CultureInfo.InvariantCulture) : null;
-        DateOnly? Day(string name) => Text(name) is { } text
-            ? DateOnly.TryParseExact(text, "O", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day : throw new EolentValidationException([ValidationItem.InvalidParameter("filter[" + name + "]")])
-            : null;
+        DateOnly? Day(string name) => !request.Equal.ContainsKey(name)
+            ? null
+            : DateOnly.TryParseExact(Text(name), "O", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day : throw new EolentValidationException([ValidationItem.InvalidParameter("filter[" + name + "]")]);
         var status = Text("status");
         if (status is not (null or InvoiceStatuses.Draft or InvoiceStatuses.Confirmed))
         {
             throw new EolentValidationException([ValidationItem.InvalidParameter("filter[status]")]);
         }
 
-        var filter = new InvoiceFilter(One("sellerId"), One("customerCompanyId"), status, Day("issuedFrom"), Day("issuedTo"), request.Search);
+        var states = request.Equal.TryGetValue("paymentState", out var given) ? given.Select(static v => Convert.ToString(v, CultureInfo.InvariantCulture)!).Distinct().ToList() : [];
+        if (states.Any(static s => s is not (PaymentStates.Unpaid or PaymentStates.PartlyPaid or PaymentStates.Paid or PaymentStates.Unknown)))
+        {
+            throw new EolentValidationException([ValidationItem.InvalidParameter("filter[paymentState]")]);
+        }
+
+        // A view is either asked for or not: there is no list of what is not unpaid or not overdue.
+        bool Asked(string name) => request.Equal.ContainsKey(name)
+            && (Text(name) == "true" ? true : throw new EolentValidationException([ValidationItem.InvalidParameter("filter[" + name + "]")]));
+        var (dueFrom, dueTo) = DueRange(request.Ranges, Day("dueDate"));
+        var filter = new InvoiceFilter(One("sellerId"), One("customerCompanyId"), status, Day("issuedFrom"), Day("issuedTo"), request.Search)
+        {
+            PaymentStates = states,
+            DueFrom = dueFrom,
+            DueTo = dueTo,
+            Unpaid = Asked("unpaid"),
+            OverdueOn = Asked("overdue") ? asOf : null,
+            Order = order,
+        };
         InvoicePosition? after = null;
         if (request.Cursor is not null)
         {
@@ -524,6 +618,11 @@ public static class InvoicingEndpoints
             }
 
             after = new InvoicePosition(created, id);
+            if (order != InvoiceOrder.Newest)
+            {
+                // The cursor of this order carries the due date where the other carries the time of creation.
+                after = after with { DueDate = DateOnly.FromDateTime(created.UtcDateTime) };
+            }
         }
 
         int? total = request.IncludeTotal ? await service.CountAsync(filter, context.RequestAborted).ConfigureAwait(false) : null;
@@ -532,10 +631,59 @@ public static class InvoicingEndpoints
         if (page.HasMore)
         {
             var last = page.Items[^1];
-            next = codec.Encode(CursorPurpose, request, [last.CreatedAt.UtcDateTime.ToString("O", CultureInfo.InvariantCulture), last.Id.ToString()]);
+            var key = order == InvoiceOrder.Newest ? last.CreatedAt.UtcDateTime : last.DueDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+            next = codec.Encode(CursorPurpose, request, [key.ToString("O", CultureInfo.InvariantCulture), last.Id.ToString()]);
         }
 
-        return Results.Json(new InvoiceListResponse([.. page.Items.Select(static i => Show(i, false))], next, total));
+        return Results.Json(new InvoiceListResponse([.. page.Items.Select(i => Show(i, asOf, false))], next, total));
+    }
+
+    // The day a question about overdue or due amounts is asked about (PRD L3): the client's, or today in UTC. A write reads it first, so that a wrong one is refused before anything is saved.
+    private static DateOnly AsOf(HttpContext context)
+    {
+        var text = context.Request.Query["asOf"];
+        if (text.Count == 0)
+        {
+            var time = context.RequestServices.GetService(typeof(TimeProvider)) as TimeProvider ?? TimeProvider.System;
+            return DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
+        }
+
+        return text.Count == 1 && DateOnly.TryParseExact(text[0], "O", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day)
+            ? day
+            : throw new EolentValidationException([ValidationItem.InvalidParameter("asOf")]);
+    }
+
+    // filter[dueDate] and its bounds as one range of days, both ends included; several bounds on one side narrow it.
+    private static (DateOnly? From, DateOnly? To) DueRange(IEnumerable<ListRange> ranges, DateOnly? equal)
+    {
+        var from = equal;
+        var to = equal;
+        foreach (var range in ranges.Where(static r => r.Property == "dueDate"))
+        {
+            if (!DateOnly.TryParseExact(Convert.ToString(range.Value, CultureInfo.InvariantCulture), "O", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
+            {
+                throw new EolentValidationException([ValidationItem.InvalidParameter("filter[dueDate]")]);
+            }
+
+            // A strict bound at the edge of the calendar leaves no day: a range that ends before it starts.
+            if ((range.Operator == "gt" && day == DateOnly.MaxValue) || (range.Operator == "lt" && day == DateOnly.MinValue))
+            {
+                return (DateOnly.MaxValue, DateOnly.MinValue);
+            }
+
+            if (range.Operator is "gt" or "gte")
+            {
+                var bound = range.Operator == "gt" ? day.AddDays(1) : day;
+                from = from is { } f && f > bound ? f : bound;
+            }
+            else
+            {
+                var bound = range.Operator == "lt" ? day.AddDays(-1) : day;
+                to = to is { } t && t < bound ? t : bound;
+            }
+        }
+
+        return (from, to);
     }
 
     private static async Task<IResult> ListSellersAsync(HttpContext context, SellerService service)

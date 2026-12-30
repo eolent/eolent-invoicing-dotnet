@@ -42,7 +42,7 @@ public sealed class TaxRateService
         draft.ApplyTo(rate);
         await RefuseNameAsync(rate, cancellationToken).ConfigureAwait(false);
         _store.Add(rate);
-        await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+        await _unit.CommitCheckedAsync(cancellationToken).ConfigureAwait(false);
         return rate;
     }
 
@@ -70,7 +70,7 @@ public sealed class TaxRateService
 
         draft.ApplyTo(rate);
         rate.UpdatedAt = _time.GetUtcNow();
-        await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+        await _unit.CommitCheckedAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Deactivates a tax rate: no new line uses it.</summary>
@@ -81,7 +81,7 @@ public sealed class TaxRateService
         {
             rate.Status = MasterStatuses.Deactivated;
             rate.UpdatedAt = _time.GetUtcNow();
-            await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+            await _unit.CommitCheckedAsync(cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -93,7 +93,7 @@ public sealed class TaxRateService
         {
             rate.Status = MasterStatuses.Active;
             rate.UpdatedAt = _time.GetUtcNow();
-            await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+            await _unit.CommitCheckedAsync(cancellationToken).ConfigureAwait(false);
         }
     }
 

@@ -90,6 +90,62 @@ public sealed class Invoice : ITenantScoped, IVersioned, IRequiresNumber
     /// <summary>When the last update of the payment state was applied.</summary>
     public DateTimeOffset? PaymentStateAsOf { get; set; }
 
+    /// <summary>
+    /// What is still to be paid (PRD L2): the grand total plus the credited total, which is zero or negative, less the paid amount, never below zero. Null without a payment state, of a draft and of a credit note: nothing is known.
+    /// </summary>
+    public decimal? Outstanding => IsDraft || IsCreditNote || PaymentState is null ? null : Math.Max(0m, (GrandTotal ?? 0m) + CreditedTotal - (PaidAmount ?? 0m));
+
+    /// <summary>Whether the invoice is unpaid (PRD L3): its state says so and something is outstanding.</summary>
+    public bool IsUnpaid => PaymentState is PaymentStates.Unpaid or PaymentStates.PartlyPaid && Outstanding > 0m;
+
+    /// <summary>Whether the invoice is overdue on <paramref name="day"/> (PRD L3): unpaid, and its due date is before that day. On the due date it is not yet overdue.</summary>
+    public bool IsOverdue(DateOnly day) => IsUnpaid && (Instalments.Count == 0 ? DueDate < day : AmountDue(day) > 0m);
+
+    /// <summary>The instalments the invoice is paid in (PRD IP1); empty for an invoice paid at once.</summary>
+    public List<InvoiceInstalment> Instalments { get; } = [];
+
+    // What is to be paid on the instalments up to and including each date: what is credited takes away from the latest ones first (PRD IP3).
+    private IEnumerable<(DateOnly DueDate, decimal Before, decimal Cumulative)> Schedule()
+    {
+        var charged = Math.Max(0m, (GrandTotal ?? 0m) + CreditedTotal);
+        var sum = 0m;
+        foreach (var instalment in Instalments.OrderBy(static i => i.DueDate))
+        {
+            var before = Math.Min(sum, charged);
+            sum += instalment.Amount;
+            yield return (instalment.DueDate, before, Math.Min(sum, charged));
+        }
+    }
+
+    /// <summary>
+    /// What is due on <paramref name="day"/> (PRD IP4): the instalments dated before it, after what is credited, less what is paid, never below zero. Null without instalments, without a payment state and for a draft.
+    /// </summary>
+    public decimal? AmountDue(DateOnly day)
+        => Outstanding is null || Instalments.Count == 0 ? null : Math.Max(0m, Schedule().Where(s => s.DueDate < day).Select(static s => s.Cumulative).LastOrDefault() - (PaidAmount ?? 0m));
+
+    /// <summary>The first date on or after <paramref name="day"/> on which an instalment is not yet covered by what is paid (PRD IP4); null when there is none or <see cref="AmountDue"/> is null.</summary>
+    public DateOnly? NextDueDate(DateOnly day)
+        => Outstanding is null ? null : Schedule().Where(s => s.DueDate >= day && s.Cumulative > Math.Max(s.Before, PaidAmount ?? 0m)).Select(static s => (DateOnly?)s.DueDate).FirstOrDefault();
+
+    /// <summary>The module an invoice was created for (PRD O5); null for one made in Invoicing. Set together with the type and the id.</summary>
+    public string? SourceModule { get; set; }
+
+    /// <summary>The kind of the source record.</summary>
+    public string? SourceType { get; set; }
+
+    /// <summary>The identifier of the source record.</summary>
+    public string? SourceId { get; set; }
+
+    /// <summary>What a user reads of the source. It must not name a person; the audit log holds no value of it.</summary>
+    [AuditIgnore]
+    public string? SourceLabel { get; set; }
+
+    /// <summary>A hash of module, type and id, unique in a tenant (PRD O2); exact whatever the collation of the database.</summary>
+    public string? SourceKey { get; set; }
+
+    /// <summary>The document discount in percent (PRD DC2), 0 to 100.</summary>
+    public decimal DiscountPercent { get; set; }
+
     /// <summary>A free note.</summary>
     public string? Note { get; set; }
 
@@ -164,7 +220,7 @@ public sealed class Invoice : ITenantScoped, IVersioned, IRequiresNumber
     public bool IsCreditNote => DocumentType == DocumentTypes.CreditNote;
 
     /// <summary>Computes the totals of the lines as they are now (PRD I3, I7).</summary>
-    public InvoiceTotals Calculate() => InvoiceCalculator.Calculate(Lines.Select(static l => (l.LineTotal, l.TaxRatePercent)), ConversionRate);
+    public InvoiceTotals Calculate() => InvoiceCalculator.Calculate(Lines.Select(static l => (l.LineTotal, l.TaxRatePercent)), ConversionRate, DiscountPercent);
 
     /// <summary>
     /// Asks the sequence service for the next number of the seller's series; the data layer takes it inside the transaction of the save and calls <see cref="AssignNumber"/>.
@@ -221,11 +277,36 @@ public sealed class InvoiceLine : ITenantScoped
     /// <summary>The rate in percent at the time the line was written: a later change of the tax rate does not change the line.</summary>
     public decimal TaxRatePercent { get; set; }
 
+    /// <summary>The line discount in percent (PRD DC1), 0 to 100; 0 for a line without a unit price.</summary>
+    public decimal DiscountPercent { get; set; }
+
+    /// <summary>Whether the unit price is agreed in the source of the invoice (PRD O4): price lists do not replace it, until a user changes it.</summary>
+    public bool AgreedPrice { get; set; }
+
     /// <summary>The line total in the invoice currency.</summary>
     public decimal LineTotal { get; set; }
 
     /// <summary>When the line was added.</summary>
     public DateTimeOffset CreatedAt { get; set; }
+}
+
+/// <summary>One instalment of an invoice (PRD IP1): an amount and the day it is due. Unique per invoice and day.</summary>
+public sealed class InvoiceInstalment : ITenantScoped
+{
+    /// <summary>The identifier.</summary>
+    public Guid Id { get; set; }
+
+    /// <summary>The tenant.</summary>
+    public Guid TenantId { get; set; }
+
+    /// <summary>The invoice.</summary>
+    public Guid InvoiceId { get; set; }
+
+    /// <summary>The day it is due.</summary>
+    public DateOnly DueDate { get; set; }
+
+    /// <summary>The amount in the invoice currency, greater than zero.</summary>
+    public decimal Amount { get; set; }
 }
 
 /// <summary>One row of the VAT summary of a confirmed invoice (PRD I3): one per rate.</summary>
@@ -242,6 +323,9 @@ public sealed class InvoiceVatRow : ITenantScoped
 
     /// <summary>The rate in percent.</summary>
     public decimal RatePercent { get; set; }
+
+    /// <summary>The document discount of the rate (PRD DC2): <see cref="Base"/> plus this is the sum of the line totals. Negative on a credit note.</summary>
+    public decimal Discount { get; set; }
 
     /// <summary>The base.</summary>
     public decimal Base { get; set; }

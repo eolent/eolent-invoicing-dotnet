@@ -89,7 +89,7 @@ public static class CreditNoteCalculator
             // The last of a line takes exactly the rest of its total; a part takes quantity times price, never more than the rest.
             var amount = quantity == quantityLeft || source.UnitPrice is not { } price
                 ? totalLeft
-                : Within(InvoiceCalculator.LineTotal(quantity, price), totalLeft);
+                : Within(InvoiceCalculator.LineTotal(quantity, price, source.DiscountPercent), totalLeft);
             totals.Add(-amount);
             left[id] = (quantityLeft - quantity, totalLeft - amount);
         }
@@ -97,10 +97,17 @@ public static class CreditNoteCalculator
         var remaining = LeftOfRates(invoice, confirmed);
         var rate = invoice.ConversionRate;
         var rows = new List<VatSummaryRow>();
-        foreach (var group in lines.Select((line, index) => (line.TaxRatePercent, Total: totals[index])).GroupBy(static l => l.TaxRatePercent).OrderBy(static g => g.Key))
+        var creditedByLine = confirmed.SelectMany(static c => c.Lines).Where(static l => l.CorrectsLineId is not null).ToLookup(static l => l.TaxRatePercent, static l => l.LineTotal);
+        foreach (var group in lines.Select((line, index) => (line.TaxRatePercent, ByLine: line.CorrectsLineId is not null, Total: totals[index])).GroupBy(static l => l.TaxRatePercent).OrderBy(static g => g.Key))
         {
             var percent = group.Key;
-            var baseAmount = group.Sum(static l => l.Total);
+
+            // The document discount of the invoice is on what is credited by line, not on an amount credited by rate, which is a base already (PRD DC5). It is rounded on everything credited by line so far, less
+            // what the earlier credit notes took of it, so that parts add up to the discount of the invoice and nothing of a rate is left over.
+            var earlier = creditedByLine[percent].Sum();
+            var now = group.Where(static l => l.ByLine).Sum(static l => l.Total);
+            var discount = InvoiceCalculator.Discount(earlier + now, invoice.DiscountPercent) - InvoiceCalculator.Discount(earlier, invoice.DiscountPercent);
+            var baseAmount = group.Sum(static l => l.Total) - discount;
             var invoiced = invoice.VatRows.FirstOrDefault(r => r.RatePercent == percent);
             var rest = remaining.GetValueOrDefault(percent) ?? new Remaining(0m, 0m, 0m, 0m);
             var (low, high) = (Math.Min(0m, invoiced?.Base ?? 0m), Math.Max(0m, invoiced?.Base ?? 0m));
@@ -123,7 +130,7 @@ public static class CreditNoteCalculator
                 vatAccounting = Keep(Rounding.Money(vat * rate), rest.VatAccounting, invoiced?.VatAccounting ?? 0m);
             }
 
-            rows.Add(new VatSummaryRow(percent, baseAmount, vat, baseAmount + vat, baseAccounting, vatAccounting, baseAccounting + vatAccounting));
+            rows.Add(new VatSummaryRow(percent, baseAmount, vat, baseAmount + vat, baseAccounting, vatAccounting, baseAccounting + vatAccounting) { Discount = discount });
         }
 
         var totalLines = rows.Sum(static r => r.Base);
@@ -174,6 +181,7 @@ public static class CreditNoteCalculator
             Narration = source.Narration,
             Quantity = -quantity,
             UnitPrice = source.UnitPrice,
+            DiscountPercent = source.DiscountPercent,
             TaxRateId = source.TaxRateId,
             TaxRatePercent = source.TaxRatePercent,
         };
@@ -216,7 +224,7 @@ public static class CreditNoteCalculator
     {
         var sums = invoice.Lines.GroupBy(static l => l.TaxRatePercent).ToDictionary(static g => g.Key, static g => g.Sum(static l => l.LineTotal));
         return invoice.Lines.Count > 0
-            && sums.All(s => invoice.VatRows.Any(r => r.RatePercent == s.Key && r.Base == s.Value))
+            && sums.All(s => invoice.VatRows.Any(r => r.RatePercent == s.Key && r.Base == s.Value - InvoiceCalculator.Discount(s.Value, invoice.DiscountPercent)))
             && invoice.VatRows.All(r => sums.ContainsKey(r.RatePercent) || r.Base == 0m);
     }
 

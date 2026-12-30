@@ -60,11 +60,32 @@ public static class InvoicePrint
             page.Append(" &middot; ").Append(E(t["method"])).Append(": ").Append(E(t["method." + invoice.PaymentMethod]));
         }
 
-        page.Append("</p><table><thead><tr><th>").Append(E(t["narration"])).Append("</th><th class=\"n\">").Append(E(t["qty"])).Append("</th><th class=\"n\">").Append(E(t["price"])).Append("</th><th class=\"n\">").Append(E(t["rate"])).Append("</th><th class=\"n\">").Append(E(t["total"])).Append("</th></tr></thead><tbody>");
+        // The column of the line discount is there only when a line has one (PRD DC4).
+        var discounted = invoice.Lines.Any(static l => l.DiscountPercent != 0m);
+        string P(decimal percent) => percent.ToString("0.##", culture);
+        page.Append("</p><table><thead><tr><th>").Append(E(t["narration"])).Append("</th><th class=\"n\">").Append(E(t["qty"])).Append("</th><th class=\"n\">").Append(E(t["price"]));
+        if (discounted)
+        {
+            page.Append("</th><th class=\"n\">").Append(E(t["discount"]));
+        }
+
+        page.Append("</th><th class=\"n\">").Append(E(t["rate"])).Append("</th><th class=\"n\">").Append(E(t["total"])).Append("</th></tr></thead><tbody>");
         foreach (var line in invoice.Lines.OrderBy(static l => l.Position))
         {
             page.Append("<tr><td>").Append(E(line.Narration)).Append("</td><td class=\"n\">").Append(line.Quantity.ToString("0.####", culture)).Append("</td><td class=\"n\">").Append(line.UnitPrice is { } price ? M(price) : string.Empty)
+                .Append(discounted ? "</td><td class=\"n\">" + (line.DiscountPercent == 0m ? string.Empty : P(line.DiscountPercent)) : string.Empty)
                 .Append("</td><td class=\"n\">").Append(line.TaxRatePercent.ToString("0.##", culture)).Append("</td><td class=\"n\">").Append(M(line.LineTotal)).Append("</td></tr>");
+        }
+
+        // With a document discount: the subtotal of the lines, the percent and the discount of each rate, before the bases and the VAT (PRD DC4).
+        if (invoice.DiscountPercent != 0m)
+        {
+            page.Append("</tbody></table><p>").Append(E(t["subtotal"])).Append(": ").Append(M(invoice.VatRows.Sum(static r => r.Base + r.Discount))).Append("</p><p>").Append(E(t["discount.document"])).Append(": ").Append(P(invoice.DiscountPercent)).Append(" %</p>")
+                .Append("<table><thead><tr><th>").Append(E(t["rate"])).Append("</th><th class=\"n\">").Append(E(t["subtotal"])).Append("</th><th class=\"n\">").Append(E(t["discount.document"])).Append("</th></tr></thead><tbody>");
+            foreach (var row in invoice.VatRows.OrderBy(static r => r.RatePercent))
+            {
+                page.Append("<tr><td>").Append(P(row.RatePercent)).Append("</td><td class=\"n\">").Append(M(row.Base + row.Discount)).Append("</td><td class=\"n\">").Append(M(-row.Discount)).Append("</td></tr>");
+            }
         }
 
         page.Append("</tbody></table><table><thead><tr><th>").Append(E(t["rate"])).Append("</th><th class=\"n\">").Append(E(t["base"])).Append("</th><th class=\"n\">").Append(E(t["vat"])).Append("</th><th class=\"n\">").Append(E(t["total"])).Append("</th></tr></thead><tbody>");
@@ -91,6 +112,17 @@ public static class InvoicePrint
         else if (invoice.ConversionRate != 1m)
         {
             page.Append("<p>").Append(E(t["accounting"])).Append(": ").Append(M(invoice.GrandTotalAccounting ?? 0m)).Append(" (&times; ").Append(invoice.ConversionRate.ToString("0.######", culture)).Append(")</p>");
+        }
+
+        if (invoice.Instalments.Count > 0)
+        {
+            page.Append("<h3>").Append(E(t["instalments"])).Append("</h3><table><thead><tr><th>").Append(E(t["due"])).Append("</th><th class=\"n\">").Append(E(t["instalments.amount"])).Append("</th></tr></thead><tbody>");
+            foreach (var instalment in invoice.Instalments.OrderBy(static i => i.DueDate))
+            {
+                page.Append("<tr><td>").Append(D(instalment.DueDate)).Append("</td><td class=\"n\">").Append(M(instalment.Amount)).Append("</td></tr>");
+            }
+
+            page.Append("</tbody></table>");
         }
 
         if (invoice.IsReverseCharge)

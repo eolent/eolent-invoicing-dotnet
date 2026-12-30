@@ -18,6 +18,7 @@ using Eolent.Kernel.Tenants;
 using Eolent.Parties.Api;
 using Eolent.Parties.Contracts;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Eolent.Invoicing.DataContract;
@@ -26,7 +27,7 @@ namespace Eolent.Invoicing.DataContract;
 /// What the database does for Invoicing, run on each real provider: the number of a confirmation comes from the platform's sequence inside the transaction (so concurrent confirmations get distinct, gap-free numbers,
 /// and a year restarts the counter), the unique number per seller, the shape of a draft and of a confirmed invoice, the keys with the tenant in them, the one default account and the one active series.
 /// </summary>
-public abstract class InvoicingDataContract
+public abstract partial class InvoicingDataContract
 {
     private static readonly Guid TenantA = Guid.Parse("aaaaaaaa-0000-4000-8000-000000000001");
     private static readonly Guid TenantB = Guid.Parse("bbbbbbbb-0000-4000-8000-000000000002");
@@ -61,16 +62,23 @@ public abstract class InvoicingDataContract
         public Task<TenantInfo?> FindBySlugAsync(string slug, CancellationToken cancellationToken) => Task.FromResult<TenantInfo?>(null);
     }
 
-    private ServiceProvider Host(string database)
+    private ServiceProvider Host(string database, IInterceptor? interceptor = null)
     {
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddSingleton<IInvoicingMigrationGuard, OpenGuard>();
         services.AddSingleton<ICompanyLookup, Companies>();
         services.AddSingleton<ITenantDirectory, ActiveTenants>();
-        services.AddEolent(modules => modules.AddModule(new PartiesModule()).AddModule(new InvoicingModule { AcceptsPaymentState = true }));
+        services.AddEolent(modules => modules.AddModule(new PartiesModule()).AddModule(new InvoicingModule { AcceptsPaymentState = true, AcceptsSourcedInvoices = true }));
         services.AddEolentTenancy();
-        services.AddEolentData<Context>((_, options) => UseProvider(options, database));
+        services.AddEolentData<Context>((_, options) =>
+        {
+            UseProvider(options, database);
+            if (interceptor is not null)
+            {
+                options.AddInterceptors(interceptor);
+            }
+        });
         return services.BuildServiceProvider(validateScopes: true);
     }
 
@@ -682,6 +690,8 @@ public abstract class InvoicingDataContract
         public void RemoveBankAccount(SellerBankAccount account) => sellers.RemoveBankAccount(account);
 
         public void AddSeries(NumberSeries series) => sellers.AddSeries(series);
+
+        public Task WholeAsync(Func<Task> work, CancellationToken cancellationToken) => sellers.WholeAsync(work, cancellationToken);
     }
 
     // A seller with both series and a confirmed invoice of 100 + 21.

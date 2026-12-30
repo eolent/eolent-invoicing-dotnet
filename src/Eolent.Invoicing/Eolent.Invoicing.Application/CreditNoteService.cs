@@ -116,6 +116,7 @@ public sealed class CreditNoteService : ICreditNoteLookup
             AccountingCurrency = await AccountingCurrencyAsync(invoice, cancellationToken).ConfigureAwait(false),
             IsReverseCharge = invoice.IsReverseCharge,
             PrintLanguage = invoice.PrintLanguage,
+            DiscountPercent = invoice.DiscountPercent,
             PaymentMethod = invoice.PaymentMethod,
             IssueDate = issue,
             DueDate = issue,
@@ -137,7 +138,7 @@ public sealed class CreditNoteService : ICreditNoteLookup
         _store.Add(note);
         AddLines(note, lines, now);
         Publish(Created, note);
-        await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+        await _unit.CommitCheckedAsync(cancellationToken).ConfigureAwait(false);
         return note;
     }
 
@@ -218,7 +219,7 @@ public sealed class CreditNoteService : ICreditNoteLookup
 
         note.UpdatedAt = now;
         Publish(Updated, note);
-        await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+        await _unit.CommitCheckedAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Deletes a draft with its lines. A confirmed credit note is never deleted (PRD I5).</summary>
@@ -228,7 +229,7 @@ public sealed class CreditNoteService : ICreditNoteLookup
         RequireDraft(note);
         _store.Remove(note);
         Publish(Deleted, note);
-        await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+        await _unit.CommitCheckedAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -271,6 +272,7 @@ public sealed class CreditNoteService : ICreditNoteLookup
                 Id = _ids.NewId(),
                 InvoiceId = note.Id,
                 RatePercent = row.RatePercent,
+                Discount = row.Discount,
                 Base = row.Base,
                 Vat = row.Vat,
                 Total = row.Total,
@@ -305,7 +307,7 @@ public sealed class CreditNoteService : ICreditNoteLookup
             Confirmed,
             () => new CreditNoteConfirmedData(note.Id, invoice.Id, invoice.DocumentNumber!, note.DocumentNumber!, note.SellerId, note.CustomerCompanyId, note.TaxPointDate, note.GrandTotal.Value, note.Currency, note.ConfirmedAt.Value.ToUniversalTime(), note.AccountingCurrency!, note.ConversionRate, note.GrandTotalAccounting.Value),
             note.Id.ToString());
-        await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+        await _unit.CommitCheckedAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>A page of credit notes, newest first (PRD CN11).</summary>

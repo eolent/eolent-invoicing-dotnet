@@ -15,6 +15,11 @@ namespace Eolent.Invoicing.Contracts;
 /// <param name="TotalAccounting">Base plus VAT in the accounting currency.</param>
 public sealed record InvoiceVatInfo(decimal RatePercent, decimal Base, decimal Vat, decimal Total, decimal BaseAccounting, decimal VatAccounting, decimal TotalAccounting);
 
+/// <summary>One instalment of an issued invoice.</summary>
+/// <param name="DueDate">The day it is due.</param>
+/// <param name="Amount">The amount in the invoice currency.</param>
+public sealed record InvoiceInstalmentInfo(DateOnly DueDate, decimal Amount);
+
 /// <summary>
 /// A confirmed invoice as another module sees it (PRD K1): what tax reporting and cash planning need. The parties are the <see cref="Snapshot"/> taken at confirmation, not the live Parties records. The legacy identifier is never part of it.
 /// </summary>
@@ -63,6 +68,12 @@ public sealed record InvoiceInfo(
 
     /// <summary>That sum in the accounting currency.</summary>
     public decimal CreditedTotalAccounting { get; init; }
+
+    /// <summary>Where the invoice came from (PRD O5); null for one made in Invoicing.</summary>
+    public InvoiceSource? Source { get; init; }
+
+    /// <summary>The instalments the invoice is paid in, by date (PRD IP2); empty for one paid at once. Credit notes do not change them.</summary>
+    public IReadOnlyList<InvoiceInstalmentInfo> Instalments { get; init; } = [];
 }
 
 /// <summary>The lookups other modules use for issued invoices (ADR 0009, rule 2; PRD K1). A draft is never returned.</summary>

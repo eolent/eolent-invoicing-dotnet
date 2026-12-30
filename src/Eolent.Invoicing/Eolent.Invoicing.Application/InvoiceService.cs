@@ -59,6 +59,16 @@ public sealed record BankSnapshot(string Name, string? Iban, string? Swift, stri
 /// <param name="Bank">The bank account, or null.</param>
 public sealed record InvoiceSnapshot(PartySnapshot Seller, PartySnapshot Customer, BankSnapshot? Bank);
 
+/// <summary>A customer's credit position (PRD CL3).</summary>
+/// <param name="CustomerCompanyId">The customer.</param>
+/// <param name="CreditLimit">The limit; null when the customer has none, and then the amounts are null too.</param>
+/// <param name="Currency">The currency of the limit and of the amounts.</param>
+/// <param name="OpenAmount">What is outstanding on unpaid and partly paid invoices of all sellers.</param>
+/// <param name="UnknownAmount">The confirmed invoices with no payment state, grand total plus credited total.</param>
+/// <param name="OtherCurrencies">Whether there are invoices in other currencies, which are not counted.</param>
+/// <param name="Exceeded">Whether the open amount, plus the draft asked about, is above the limit.</param>
+public sealed record CreditPosition(Guid CustomerCompanyId, decimal? CreditLimit, string? Currency, decimal? OpenAmount, decimal? UnknownAmount, bool OtherCurrencies, bool Exceeded);
+
 /// <summary>The use cases of invoices (PRD I1 to I10) and the lookup other modules use (K1).</summary>
 public sealed class InvoiceService : IInvoiceLookup
 {
@@ -118,11 +128,22 @@ public sealed class InvoiceService : IInvoiceLookup
     public async Task<Invoice> CreateAsync(CreateInvoice request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        var invoice = await BuildDraftAsync(request, cancellationToken).ConfigureAwait(false);
+        _store.Add(invoice);
+        Publish(Created, invoice);
+        await _unit.CommitCheckedAsync(cancellationToken).ConfigureAwait(false);
+        return invoice;
+    }
+
+    // A new draft by the rules of a creation, not yet tracked by the store.
+    internal async Task<Invoice> BuildDraftAsync(CreateInvoice request, CancellationToken cancellationToken)
+    {
         new CreateInvoiceValidator().Validate(request).ThrowIfInvalid();
         var (seller, _) = await RequireSellerAsync(request.SellerId!.Value, cancellationToken).ConfigureAwait(false);
         await RequireCustomerAsync(request.CustomerCompanyId!.Value, cancellationToken).ConfigureAwait(false);
         var issue = request.IssueDate!.Value;
-        var term = request.PaymentTermDays ?? seller.DefaultPaymentTermDays;
+        // The customer's own term comes before the seller's (PRD CL1).
+        var term = request.PaymentTermDays ?? (await _catalog.GetSettingsAsync(request.CustomerCompanyId.Value, cancellationToken).ConfigureAwait(false))?.PaymentTermDays ?? seller.DefaultPaymentTermDays;
         var now = _time.GetUtcNow();
         var invoice = new Invoice
         {
@@ -137,6 +158,7 @@ public sealed class InvoiceService : IInvoiceLookup
             PrintLanguage = request.PrintLanguage ?? seller.DefaultPrintLanguage,
             IsReverseCharge = request.IsReverseCharge,
             Note = PartyNote(request.Note),
+            DiscountPercent = request.DiscountPercent ?? 0m,
             PaymentMethod = request.PaymentMethod ?? seller.DefaultPaymentMethod,
             PaidAtConfirmation = request.PaidAtConfirmation,
             CreatedAt = now,
@@ -146,9 +168,6 @@ public sealed class InvoiceService : IInvoiceLookup
         invoice.ConversionRate = Rate(invoice.Currency, seller, request.ConversionRate);
         invoice.AccountingCurrency = seller.AccountingCurrency;
         invoice.BankAccountId = CheckBankAccount(seller, request.BankAccountId);
-        _store.Add(invoice);
-        Publish(Created, invoice);
-        await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
         return invoice;
     }
 
@@ -181,6 +200,19 @@ public sealed class InvoiceService : IInvoiceLookup
         var issue = patch.Has("issueDate") ? patch.Date("issueDate") ?? throw new EolentValidationException([ValidationItem.Required("issueDate")]) : invoice.IssueDate;
         var taxPoint = patch.Has("taxPointDate") ? patch.Date("taxPointDate") ?? throw new EolentValidationException([ValidationItem.Required("taxPointDate")]) : invoice.TaxPointDate;
         var due = patch.Has("dueDate") ? patch.Date("dueDate") ?? throw new EolentValidationException([ValidationItem.Required("dueDate")]) : invoice.DueDate;
+        if (invoice.Instalments.Count > 0)
+        {
+            if (due != invoice.DueDate)
+            {
+                throw new EolentValidationException([new ValidationItem("Invoicing.Invoice.DueDateFromInstalments", "dueDate")]);
+            }
+
+            if (invoice.Instalments.Min(static i => i.DueDate) < issue)
+            {
+                throw new EolentValidationException([new ValidationItem("Invoicing.Invoice.InstalmentBeforeIssueDate", "issueDate")]);
+            }
+        }
+
         var term = patch.Has("paymentTermDays") ? patch.WholeNumber("paymentTermDays") : invoice.PaymentTermDays;
         if (term is null or < 0 or > 3650)
         {
@@ -208,6 +240,12 @@ public sealed class InvoiceService : IInvoiceLookup
         var paidAtConfirmation = patch.Has("paidAtConfirmation") ? patch.Get("paidAtConfirmation") == "true" : invoice.PaidAtConfirmation;
         RequirePayableAtConfirmation(method!, paidAtConfirmation);
         var bank = patch.Has("bankAccountId") ? CheckBankAccount(seller, patch.Id("bankAccountId")) : invoice.BankAccountId;
+        var discount = patch.Has("discountPercent") ? patch.Number("discountPercent") ?? 0m : invoice.DiscountPercent;
+        if (!InvoicingRules.IsDiscount(discount))
+        {
+            throw new EolentValidationException([ValidationItem.Invalid("discountPercent")]);
+        }
+
         var rateIsSet = patch.Has("conversionRate") || currency != invoice.Currency;
         var rate = rateIsSet ? Rate(currency, seller, patch.Has("conversionRate") ? patch.Number("conversionRate") : null) : invoice.ConversionRate;
         if (patch.Has("taxPointDate") || patch.Has("issueDate"))
@@ -232,6 +270,7 @@ public sealed class InvoiceService : IInvoiceLookup
         invoice.PaymentMethod = method!;
         invoice.PaidAtConfirmation = paidAtConfirmation;
         invoice.Note = PartyNote(note);
+        invoice.DiscountPercent = discount;
         invoice.ConversionRate = rate;
         invoice.AccountingCurrency = rateIsSet ? seller.AccountingCurrency : invoice.AccountingCurrency;
         foreach (var (line, unitPrice) in prices)
@@ -242,6 +281,83 @@ public sealed class InvoiceService : IInvoiceLookup
         await TouchAsync(invoice, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>The fewest and the most instalments of an invoice (PRD IP1).</summary>
+    public const int MinInstalments = 2;
+
+    /// <summary>The most instalments of an invoice.</summary>
+    public const int MaxInstalments = 60;
+
+    /// <summary>
+    /// Sets the instalments of a draft as a whole (PRD IP1); an empty list removes them. While it has them its due date is the last of them. Their sum is checked at confirmation (IP2), not here.
+    /// </summary>
+    public async Task SetInstalmentsAsync(Invoice invoice, IReadOnlyList<InstalmentRequest> instalments, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(invoice);
+        ArgumentNullException.ThrowIfNull(instalments);
+        RequireDraft(invoice);
+        CheckInstalments(invoice.IssueDate, instalments);
+
+        // A row of a day that stays is kept and takes the new amount.
+        var byDay = invoice.Instalments.ToDictionary(static i => i.DueDate);
+        foreach (var gone in invoice.Instalments.Where(i => instalments.All(r => r.DueDate != i.DueDate)).ToList())
+        {
+            invoice.Instalments.Remove(gone);
+            _store.RemoveInstalment(gone);
+        }
+
+        foreach (var request in instalments)
+        {
+            if (byDay.TryGetValue(request.DueDate!.Value, out var kept))
+            {
+                kept.Amount = request.Amount!.Value;
+                continue;
+            }
+
+            var added = new InvoiceInstalment { Id = _ids.NewId(), InvoiceId = invoice.Id, DueDate = request.DueDate.Value, Amount = request.Amount!.Value };
+            invoice.Instalments.Add(added);
+            _store.AddInstalment(added);
+        }
+
+        invoice.DueDate = instalments.Count > 0 ? instalments[^1].DueDate!.Value : invoice.IssueDate.AddDays(invoice.PaymentTermDays);
+        await TouchAsync(invoice, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static void CheckInstalments(DateOnly issue, IReadOnlyList<InstalmentRequest> instalments)
+    {
+        if (instalments.Count == 0)
+        {
+            return;
+        }
+
+        if (instalments.Count is < MinInstalments or > MaxInstalments)
+        {
+            throw new EolentValidationException([ValidationItem.Invalid("instalments")]);
+        }
+
+        DateOnly? previous = null;
+        for (var index = 0; index < instalments.Count; index++)
+        {
+            var field = FormattableString.Invariant($"instalments[{index}].");
+            if (instalments[index] is not { DueDate: { } day, Amount: { } amount })
+            {
+                throw new EolentValidationException([ValidationItem.Required(field + (instalments[index]?.DueDate is null ? "dueDate" : "amount"))]);
+            }
+
+            if (amount <= 0m || amount > 999_999_999_999.99m || decimal.Round(amount, 2) != amount)
+            {
+                throw new EolentValidationException([ValidationItem.Invalid(field + "amount")]);
+            }
+
+            // The days rise, and none is before the issue date.
+            if (day < issue || day <= previous)
+            {
+                throw new EolentValidationException([ValidationItem.Invalid(field + "dueDate")]);
+            }
+
+            previous = day;
+        }
+    }
+
     /// <summary>Deletes a draft with its lines. A confirmed invoice is never deleted (PRD I5).</summary>
     public async Task DeleteDraftAsync(Invoice invoice, CancellationToken cancellationToken)
     {
@@ -249,7 +365,7 @@ public sealed class InvoiceService : IInvoiceLookup
         RequireDraft(invoice);
         _store.Remove(invoice);
         Publish(Deleted, invoice);
-        await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+        await _unit.CommitCheckedAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Adds a line to a draft (PRD I2).</summary>
@@ -258,10 +374,25 @@ public sealed class InvoiceService : IInvoiceLookup
         ArgumentNullException.ThrowIfNull(invoice);
         ArgumentNullException.ThrowIfNull(request);
         RequireDraft(invoice);
+        var line = await BuildLineAsync(invoice, request, false, cancellationToken).ConfigureAwait(false);
+        invoice.Lines.Add(line);
+        _store.AddLine(line);
+        await TouchAsync(invoice, cancellationToken).ConfigureAwait(false);
+        return line;
+    }
+
+    // A new line of a draft by the rules of an added line. With agreed, the unit price is the caller's and no price list is asked for it.
+    internal async Task<InvoiceLine> BuildLineAsync(Invoice invoice, CreateLine request, bool agreed, CancellationToken cancellationToken)
+    {
         new CreateLineValidator().Validate(request).ThrowIfInvalid();
         var rate = await RequireRateAsync(request.TaxRateId!.Value, invoice.TaxPointDate, cancellationToken).ConfigureAwait(false);
         var price = await PriceAsync(invoice, request.ProductId, true, cancellationToken).ConfigureAwait(false);
-        if (price is null && request.UnitPrice is null && request.LineTotal is null)
+        if (agreed)
+        {
+            price = null;
+        }
+
+        if (price is null && request.UnitPrice is null && (agreed || request.LineTotal is null))
         {
             throw new EolentValidationException([new ValidationItem("Invoicing.Line.PriceRequired", "unitPrice")]);
         }
@@ -277,12 +408,12 @@ public sealed class InvoiceService : IInvoiceLookup
             UnitPrice = price?.UnitPrice ?? request.UnitPrice,
             TaxRateId = rate.Id,
             TaxRatePercent = rate.RatePercent,
+            AgreedPrice = agreed,
+            DiscountPercent = request.DiscountPercent ?? 0m,
             CreatedAt = _time.GetUtcNow(),
         };
-        line.LineTotal = line.UnitPrice is { } unitPrice ? InvoiceCalculator.LineTotal(line.Quantity, unitPrice) : request.LineTotal!.Value;
-        invoice.Lines.Add(line);
-        _store.AddLine(line);
-        await TouchAsync(invoice, cancellationToken).ConfigureAwait(false);
+        RequireDiscountable(line.UnitPrice, line.DiscountPercent);
+        line.LineTotal = line.UnitPrice is { } unitPrice ? InvoiceCalculator.LineTotal(line.Quantity, unitPrice, line.DiscountPercent) : request.LineTotal!.Value;
         return line;
     }
 
@@ -316,6 +447,24 @@ public sealed class InvoiceService : IInvoiceLookup
         }
 
 
+        var lineDiscount = patch.Has("discountPercent") ? patch.Number("discountPercent") ?? 0m : line.DiscountPercent;
+        if (!InvoicingRules.IsDiscount(lineDiscount))
+        {
+            throw new EolentValidationException([ValidationItem.Invalid("discountPercent")]);
+        }
+
+        // A line whose total is typed has no discount: a typed total takes an earlier one away, and a discount asked for with it is refused (PRD DC1).
+        var totalOnly = typedTotal is not null ? !patch.Has("unitPrice") || unitPrice is null : unitPrice is null;
+        if (totalOnly)
+        {
+            if (patch.Has("discountPercent"))
+            {
+                RequireDiscountable(null, lineDiscount);
+            }
+
+            lineDiscount = 0m;
+        }
+
         // Clearing the price needs a total to take its place (checked before anything is changed, so a refusal leaves the line as it was).
         if (patch.Has("unitPrice") && unitPrice is null && typedTotal is null && line.UnitPrice is not null)
         {
@@ -324,6 +473,11 @@ public sealed class InvoiceService : IInvoiceLookup
 
         var rate = rateId == line.TaxRateId && !patch.Has("taxRateId") ? null : await RequireRateAsync(rateId, invoice.TaxPointDate, cancellationToken).ConfigureAwait(false);
         var previousProduct = line.ProductId;
+        // A user who changes the price of a line with an agreed price gives up the agreement (PRD O4); another quantity keeps it.
+        var replacedByTotal = typedTotal is not null && (!patch.Has("unitPrice") || unitPrice is null);
+        var agreed = line.AgreedPrice && !replacedByTotal && unitPrice == line.UnitPrice && product == previousProduct;
+        line.AgreedPrice = agreed;
+        line.DiscountPercent = lineDiscount;
         line.Narration = narration.Trim();
         line.Quantity = quantity.Value;
         line.ProductId = product;
@@ -334,25 +488,24 @@ public sealed class InvoiceService : IInvoiceLookup
         }
 
         // A typed total replaces the price when the patch gives no price or clears it: the line has no unit price any more.
-        if (typedTotal is not null && (!patch.Has("unitPrice") || unitPrice is null))
+        if (replacedByTotal)
         {
             line.UnitPrice = null;
-            line.LineTotal = typedTotal.Value;
+            line.LineTotal = typedTotal!.Value;
         }
         else
         {
             line.UnitPrice = unitPrice;
             if (unitPrice is { } price)
             {
-                line.LineTotal = InvoiceCalculator.LineTotal(line.Quantity, price);
+                line.LineTotal = InvoiceCalculator.LineTotal(line.Quantity, price, line.DiscountPercent);
             }
         }
 
         // A price of a price list wins over what the client sent (PRD P4): the client cannot override it.
-        if (await PriceAsync(invoice, line.ProductId, patch.Has("productId") && product != previousProduct, cancellationToken).ConfigureAwait(false) is { } resolved)
+        if (!agreed && await PriceAsync(invoice, line.ProductId, patch.Has("productId") && product != previousProduct, cancellationToken).ConfigureAwait(false) is { } resolved)
         {
-            line.UnitPrice = resolved.UnitPrice;
-            line.LineTotal = InvoiceCalculator.LineTotal(line.Quantity, resolved.UnitPrice);
+            Price(line, resolved.UnitPrice);
         }
 
         await TouchAsync(invoice, cancellationToken).ConfigureAwait(false);
@@ -411,9 +564,24 @@ public sealed class InvoiceService : IInvoiceLookup
         var totals = invoice.Calculate();
 
         // No invoice charges less than nothing (PRD I3b): no rate may sum below zero, so the grand total cannot either. Something already invoiced is given back with a credit note.
-        if (totals.Rows.Any(static r => r.Base < 0m))
+        // The sum of the lines of a rate counts as well as its base: a discount of 100 percent would hide a negative one (DC3).
+        if (totals.Rows.Any(static r => r.Base < 0m || r.Base + r.Discount < 0m))
         {
             throw new EolentValidationException([new ValidationItem("Invoicing.Invoice.NegativeRate", "lines")]);
+        }
+
+        // An invoice in instalments asks for all of its total, on the days of the schedule and not on delivery (PRD IP2).
+        if (invoice.Instalments.Count > 0)
+        {
+            if (invoice.PaidAtConfirmation || invoice.PaymentMethod == PaymentMethods.CashOnDelivery)
+            {
+                throw new EolentValidationException([new ValidationItem("Invoicing.Invoice.InstalmentsNotAllowed", "instalments")]);
+            }
+
+            if (invoice.Instalments.Sum(static i => i.Amount) != totals.GrandTotal)
+            {
+                throw new EolentValidationException([new ValidationItem("Invoicing.Invoice.InstalmentsDoNotAddUp", "instalments")]);
+            }
         }
 
         foreach (var old in invoice.VatRows.ToList())
@@ -429,6 +597,7 @@ public sealed class InvoiceService : IInvoiceLookup
                 Id = _ids.NewId(),
                 InvoiceId = invoice.Id,
                 RatePercent = row.RatePercent,
+                Discount = row.Discount,
                 Base = row.Base,
                 Vat = row.Vat,
                 Total = row.Total,
@@ -461,7 +630,7 @@ public sealed class InvoiceService : IInvoiceLookup
         // The event carries the document number (PRD K2), which exists only once the data layer has taken it inside the save: the event is built then and saved in the same transaction as the invoice, so
         // there is no moment in which the invoice is confirmed and the event lost.
         _outbox.PublishAfterNumbering(Confirmed, () => new InvoiceConfirmedData(invoice.Id, invoice.SellerId, invoice.CustomerCompanyId, invoice.DocumentNumber!, invoice.GrandTotal.Value, invoice.Currency, invoice.ConfirmedAt.Value.ToUniversalTime(), invoice.AccountingCurrency, invoice.ConversionRate, invoice.GrandTotalAccounting.Value, invoice.PaymentMethod, invoice.PaidAtConfirmation), invoice.Id.ToString());
-        await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+        await _unit.CommitCheckedAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Copies an invoice, confirmed or not, into a new draft (PRD I6): the header with today's dates and the lines, no number.</summary>
@@ -486,6 +655,7 @@ public sealed class InvoiceService : IInvoiceLookup
             IsReverseCharge = source.IsReverseCharge,
             BankAccountId = source.BankAccountId is { } bank && seller.BankAccounts.Any(a => a.Id == bank) ? bank : null,
             Note = source.Note,
+            DiscountPercent = source.DiscountPercent,
             PaymentMethod = source.PaymentMethod,
             PaidAtConfirmation = source.PaidAtConfirmation,
             ConversionRate = source.ConversionRate,
@@ -516,6 +686,7 @@ public sealed class InvoiceService : IInvoiceLookup
                 Narration = line.Narration,
                 Quantity = line.Quantity,
                 UnitPrice = line.UnitPrice,
+                DiscountPercent = line.DiscountPercent,
                 TaxRateId = line.TaxRateId,
                 TaxRatePercent = line.TaxRatePercent,
                 LineTotal = line.LineTotal,
@@ -530,9 +701,51 @@ public sealed class InvoiceService : IInvoiceLookup
             _store.AddLine(added);
         }
 
+        // The amounts as they are, the days moved as far as the issue date moved (PRD IP2).
+        var moved = copy.IssueDate.DayNumber - source.IssueDate.DayNumber;
+        foreach (var instalment in source.Instalments.OrderBy(static i => i.DueDate))
+        {
+            var added = new InvoiceInstalment { Id = _ids.NewId(), InvoiceId = copy.Id, DueDate = instalment.DueDate.AddDays(moved), Amount = instalment.Amount };
+            copy.Instalments.Add(added);
+            _store.AddInstalment(added);
+            copy.DueDate = added.DueDate;
+        }
+
         Publish(Created, copy);
-        await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+        await _unit.CommitCheckedAsync(cancellationToken).ConfigureAwait(false);
         return copy;
+    }
+
+    /// <summary>
+    /// A customer's credit position (PRD CL3): a warning, never a refusal (CL2). <paramref name="draftId"/> names a draft of the customer whose total is added when it is in the currency of the limit. An unknown
+    /// company, and an invoice that is not the customer's, are not found.
+    /// </summary>
+    public async Task<CreditPosition> GetCreditPositionAsync(Guid customerCompanyId, Guid? draftId, CancellationToken cancellationToken)
+    {
+        if (await _companies.GetAsync(customerCompanyId, cancellationToken).ConfigureAwait(false) is null)
+        {
+            throw EolentException.NotFound();
+        }
+
+        Invoice? draft = null;
+        if (draftId is { } id)
+        {
+            draft = await _store.GetAsync(id, cancellationToken).ConfigureAwait(false);
+            if (draft?.CustomerCompanyId != customerCompanyId)
+            {
+                throw EolentException.NotFound();
+            }
+        }
+
+        var settings = await _catalog.GetSettingsAsync(customerCompanyId, cancellationToken).ConfigureAwait(false);
+        if (settings is not { CreditLimit: { } limit, CreditCurrency: { } currency })
+        {
+            return new CreditPosition(customerCompanyId, null, null, null, null, false, false);
+        }
+
+        var figures = await _store.GetCreditFiguresAsync(customerCompanyId, currency, cancellationToken).ConfigureAwait(false);
+        var adds = draft is { IsDraft: true } && draft.Currency == currency ? draft.Calculate().GrandTotal : 0m;
+        return new CreditPosition(customerCompanyId, limit, currency, figures.Open, figures.Unknown, figures.OtherCurrencies, figures.Open + adds > limit);
     }
 
     /// <summary>A page of invoices (PRD I10).</summary>
@@ -609,13 +822,15 @@ public sealed class InvoiceService : IInvoiceLookup
             {
                 CreditedTotal = i.CreditedTotal,
                 CreditedTotalAccounting = i.CreditedTotalAccounting,
+                Instalments = [.. i.Instalments.OrderBy(static r => r.DueDate).Select(static r => new InvoiceInstalmentInfo(r.DueDate, r.Amount))],
+                Source = i.SourceModule is null ? null : new InvoiceSource(i.SourceModule, i.SourceType!, i.SourceId!, i.SourceLabel),
             }),
         ];
     }
 
     // The price list price of an active product for the invoice's customer on its tax point date (PRD P4); null when the line has no product or no price applies.
     // A product that is deactivated or missing cannot be chosen for a line (<paramref name="chosen"/>); a line that already has one keeps working: it is re-priced only while the product is active.
-    private async Task<ResolvedPrice?> PriceAsync(Invoice invoice, Guid? productId, bool chosen, CancellationToken cancellationToken)
+    internal async Task<ResolvedPrice?> PriceAsync(Invoice invoice, Guid? productId, bool chosen, CancellationToken cancellationToken)
     {
         if (productId is not { } id)
         {
@@ -642,8 +857,14 @@ public sealed class InvoiceService : IInvoiceLookup
     // The new unit price of every line a price applies to under the new header (PRD P4). A line without one keeps its price, but a change of the currency is refused when the price came from a price list.
     private async Task<List<(InvoiceLine Line, decimal UnitPrice)>> RepriceAsync(Invoice invoice, Guid customer, DateOnly day, string currency, CancellationToken cancellationToken)
     {
+        // An agreed price is in the currency it was agreed in.
+        if (currency != invoice.Currency && invoice.Lines.Any(static l => l.AgreedPrice))
+        {
+            throw new EolentValidationException([new ValidationItem("Invoicing.Line.PriceRequired", "currency")]);
+        }
+
         var prices = new List<(InvoiceLine Line, decimal UnitPrice)>();
-        foreach (var line in invoice.Lines)
+        foreach (var line in invoice.Lines.Where(static l => !l.AgreedPrice))
         {
             if (await ActivePriceAsync(customer, line.ProductId, day, currency, cancellationToken).ConfigureAwait(false) is { } price)
             {
@@ -663,7 +884,15 @@ public sealed class InvoiceService : IInvoiceLookup
     private static void Price(InvoiceLine line, decimal unitPrice)
     {
         line.UnitPrice = unitPrice;
-        line.LineTotal = InvoiceCalculator.LineTotal(line.Quantity, unitPrice);
+        line.LineTotal = InvoiceCalculator.LineTotal(line.Quantity, unitPrice, line.DiscountPercent);
+    }
+
+    private static void RequireDiscountable(decimal? unitPrice, decimal discountPercent)
+    {
+        if (unitPrice is null && discountPercent != 0m)
+        {
+            throw new EolentValidationException([ValidationItem.Invalid("discountPercent")]);
+        }
     }
 
     // Every tax rate is valid on the tax point date (PRD I3; a deactivated one was chosen while it was active), and every price is the one that applies now (P4).
@@ -677,7 +906,7 @@ public sealed class InvoiceService : IInvoiceLookup
             }
         }
 
-        foreach (var line in invoice.Lines)
+        foreach (var line in invoice.Lines.Where(static l => !l.AgreedPrice))
         {
             if (await ActivePriceAsync(invoice.CustomerCompanyId, line.ProductId, invoice.TaxPointDate, invoice.Currency, cancellationToken).ConfigureAwait(false) is { } price && price.UnitPrice != line.UnitPrice)
             {
@@ -795,7 +1024,7 @@ public sealed class InvoiceService : IInvoiceLookup
     {
         invoice.UpdatedAt = _time.GetUtcNow();
         Publish(Updated, invoice);
-        await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+        await _unit.CommitCheckedAsync(cancellationToken).ConfigureAwait(false);
     }
 
     private void Publish(string type, Invoice invoice) => _outbox.Publish(type, new InvoiceEventData(invoice.Id, invoice.SellerId), invoice.Id.ToString());

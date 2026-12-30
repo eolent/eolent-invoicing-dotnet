@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
@@ -454,5 +455,264 @@ public sealed class HttpTests : IDisposable
         }
 
         Assert.DoesNotContain(token, await _host.OutboxAndRowsAsText(), StringComparison.Ordinal);
+    }
+
+    private async Task<string> ConfirmedAsync(HttpClient client, World world, decimal total, string issue)
+    {
+        var (id, tag) = await DraftAsync(client, world, issue);
+        tag = await AddLineAsync(client, id, tag, world.Standard, total, Guid.NewGuid().ToString());
+        await ExpectAsync(await client.SendAsync(Request(HttpMethod.Post, $"/api/v1/invoices/{id}/confirm", ifMatch: tag, key: Guid.NewGuid().ToString())), HttpStatusCode.OK);
+        return id;
+    }
+
+    private async Task<string[]> IdsAsync(HttpClient client, string query)
+    {
+        var page = await InvoicingHost.ReadAsync(await ExpectAsync(await client.GetAsync("/api/v1/invoices?" + query), HttpStatusCode.OK));
+        return [.. page.GetProperty("items").EnumerateArray().Select(static i => i.GetProperty("id").GetString()!)];
+    }
+
+    [Fact]
+    [Trait("requirement", "L1")]
+    [Trait("requirement", "L2")]
+    [Trait("requirement", "L3")]
+    [Trait("requirement", "L4")]
+    public async Task The_list_finds_unpaid_and_overdue_invoices_and_shows_what_is_outstanding()
+    {
+        var client = _host.Client(InvoicingHost.Admin);
+        var world = await SetUpAsync(client);
+        // Due 14 days after the issue date.
+        var unpaid = await ConfirmedAsync(client, world, 100m, "2026-10-01");
+        var partly = await ConfirmedAsync(client, world, 200m, "2026-11-01");
+        var paid = await ConfirmedAsync(client, world, 300m, "2026-10-05");
+        var unknown = await ConfirmedAsync(client, world, 400m, "2026-12-01");
+        var (draft, _) = await DraftAsync(client, world, "2026-10-01");
+        await _host.PayAsync(Guid.Parse(unpaid), "unpaid", 0m);
+        await _host.PayAsync(Guid.Parse(partly), "partlyPaid", 42m);
+        await _host.PayAsync(Guid.Parse(paid), "paid", 400m);
+
+        async Task<JsonElement> OutstandingAsync(string id) => (await InvoicingHost.ReadAsync(await client.GetAsync($"/api/v1/invoices/{id}"))).GetProperty("outstanding");
+        Assert.Equal(121m, (await OutstandingAsync(unpaid)).GetDecimal());
+        Assert.Equal(200m, (await OutstandingAsync(partly)).GetDecimal());
+        Assert.Equal(0m, (await OutstandingAsync(paid)).GetDecimal());
+        Assert.Equal(JsonValueKind.Null, (await OutstandingAsync(unknown)).ValueKind);
+        Assert.Equal(JsonValueKind.Null, (await OutstandingAsync(draft)).ValueKind);
+
+        Assert.Equal([unpaid], await IdsAsync(client, "filter[paymentState]=unpaid"));
+        Assert.Equal([unknown], await IdsAsync(client, "filter[paymentState]=unknown"));
+        Assert.Equal([unknown, partly], await IdsAsync(client, "filter[paymentState]=partlyPaid,unknown"));
+        Assert.Equal([partly, unpaid], await IdsAsync(client, "filter[unpaid]=true"));
+        Assert.Equal([unpaid], await IdsAsync(client, "filter[overdue]=true&asOf=2026-11-15"));
+        Assert.Equal([partly, unpaid], await IdsAsync(client, "filter[overdue]=true&asOf=2026-11-16"));
+        // Due on 2026-10-15: not overdue on that day.
+        Assert.Empty(await IdsAsync(client, "filter[overdue]=true&asOf=2026-10-15"));
+        // Without asOf it is today (the clock of the host is the real one).
+        Assert.Contains(unpaid, await IdsAsync(client, "filter[overdue]=true"));
+        Assert.Equal([unpaid, paid, partly, unknown], await IdsAsync(client, "sort=dueDate&filter[status]=confirmed"));
+        Assert.Equal([unknown, partly, paid, unpaid], await IdsAsync(client, "sort=-dueDate&filter[status]=confirmed"));
+        Assert.Equal([paid, partly], await IdsAsync(client, "sort=dueDate&filter[dueDate][gt]=2026-10-15&filter[dueDate][lt]=2026-12-15"));
+        Assert.Equal([unpaid, paid], await IdsAsync(client, "sort=dueDate&filter[dueDate][lte]=2026-10-19"));
+
+        // A page after the other by the due date; the draft, due 2026-10-15 too, is in the list when no filter asks about payment.
+        var seen = new List<string>();
+        var url = "/api/v1/invoices?sort=dueDate&limit=2&includeTotal=true";
+        var next = url;
+        while (next is not null)
+        {
+            var page = await InvoicingHost.ReadAsync(await ExpectAsync(await client.GetAsync(next), HttpStatusCode.OK));
+            Assert.Equal(5, page.GetProperty("totalCount").GetInt32());
+            seen.AddRange(page.GetProperty("items").EnumerateArray().Select(static i => i.GetProperty("id").GetString()!));
+            next = page.GetProperty("nextCursor").GetString() is { } cursor ? url + "&cursor=" + Uri.EscapeDataString(cursor) : null;
+        }
+
+        Assert.Equal(5, seen.Distinct().Count());
+        Assert.Equal([paid, partly, unknown], seen.Skip(2));
+
+        foreach (var wrong in new[] { "filter[paymentState]=late", "filter[unpaid]=false", "filter[overdue]=1", "asOf=tomorrow", "filter[dueDate][lt]=soon", "filter[dueDate]=2026-12-01,2026-12-02", "sort=dueDate,createdAt", "sort=createdAt" })
+        {
+            await ExpectAsync(await client.GetAsync("/api/v1/invoices?" + wrong), HttpStatusCode.BadRequest);
+        }
+    }
+
+    [Fact]
+    [Trait("requirement", "DC1")]
+    [Trait("requirement", "DC2")]
+    [Trait("requirement", "DC3")]
+    [Trait("requirement", "DC4")]
+    [Trait("requirement", "DC5")]
+    [Trait("requirement", "DC6")]
+    public async Task Discounts_are_set_shown_printed_duplicated_and_credited()
+    {
+        var client = _host.Client(InvoicingHost.Admin);
+        var world = await SetUpAsync(client);
+        var (id, tag) = await DraftAsync(client, world);
+        var url = $"/api/v1/invoices/{id}";
+        async Task<string> SendAsync(HttpMethod method, string path, object body, HttpStatusCode status = HttpStatusCode.OK)
+        {
+            var type = method == HttpMethod.Patch ? "application/merge-patch+json" : "application/json";
+            var response = await ExpectAsync(await client.SendAsync(Request(method, path, body, tag, Guid.NewGuid().ToString(), type)), status);
+            return status is HttpStatusCode.OK or HttpStatusCode.Created ? tag = response.Headers.ETag!.Tag : await response.Content.ReadAsStringAsync();
+        }
+
+        await SendAsync(HttpMethod.Post, url + "/lines", new { taxRateId = world.Standard, narration = "Chairs", quantity = 3, unitPrice = 33.33m, discountPercent = 10 }, HttpStatusCode.Created);
+        await SendAsync(HttpMethod.Post, url + "/lines", new { taxRateId = world.Reduced, narration = "Delivery", lineTotal = 50 }, HttpStatusCode.Created);
+        Assert.Contains("discountPercent", await SendAsync(HttpMethod.Post, url + "/lines", new { taxRateId = world.Reduced, narration = "Typed", lineTotal = 5, discountPercent = 1 }, HttpStatusCode.BadRequest), StringComparison.Ordinal);
+        foreach (var wrong in new[] { -1m, 100.01m, 1.005m })
+        {
+            await SendAsync(HttpMethod.Patch, url, new { discountPercent = wrong }, HttpStatusCode.BadRequest);
+        }
+
+        await SendAsync(HttpMethod.Patch, url, new { discountPercent = 5 });
+
+        var preview = await InvoicingHost.ReadAsync(await client.GetAsync(url + "/preview"));
+        // 3 x 33.33 less 10 % = 89.99; less 5 % = 85.49; 50 less 5 % = 47.50.
+        Assert.Equal((139.99m, 132.99m), (preview.GetProperty("subtotal").GetDecimal(), preview.GetProperty("totalLines").GetDecimal()));
+        Assert.Equal([2.50m, 4.50m], preview.GetProperty("vatRows").EnumerateArray().Select(static r => r.GetProperty("discount").GetDecimal()));
+
+        await SendAsync(HttpMethod.Post, url + "/confirm", new { });
+        var invoice = await InvoicingHost.ReadAsync(await client.GetAsync(url));
+        Assert.Equal((5m, 139.99m, 132.99m), (invoice.GetProperty("discountPercent").GetDecimal(), invoice.GetProperty("subtotal").GetDecimal(), invoice.GetProperty("totalLines").GetDecimal()));
+        var line = invoice.GetProperty("lines")[0];
+        Assert.Equal((33.33m, 10m, 10.00m, 89.99m), (line.GetProperty("unitPrice").GetDecimal(), line.GetProperty("discountPercent").GetDecimal(), line.GetProperty("discountAmount").GetDecimal(), line.GetProperty("lineTotal").GetDecimal()));
+
+        var printed = await (await client.GetAsync(url + "/print")).Content.ReadAsStringAsync();
+        foreach (var text in new[] { "Sleva %", "Mezisoučet: 139.99", "Sleva na fakturu: 5 %", "-4.50", "85.49" })
+        {
+            Assert.Contains(text, printed, StringComparison.Ordinal);
+        }
+
+        var copy = await InvoicingHost.ReadAsync(await ExpectAsync(await client.SendAsync(Request(HttpMethod.Post, url + "/duplicate", key: "d")), HttpStatusCode.Created));
+        Assert.Equal((5m, 10m, 89.99m), (copy.GetProperty("discountPercent").GetDecimal(), copy.GetProperty("lines")[0].GetProperty("discountPercent").GetDecimal(), copy.GetProperty("lines")[0].GetProperty("lineTotal").GetDecimal()));
+
+        var note = await InvoicingHost.ReadAsync(await ExpectAsync(await client.SendAsync(Request(HttpMethod.Post, url + "/credit-notes", new { taxPointDate = "2026-11-24", reason = "Returned" }, key: "cn")), HttpStatusCode.Created));
+        Assert.Equal((5m, 10m, -132.99m), (note.GetProperty("discountPercent").GetDecimal(), note.GetProperty("lines")[0].GetProperty("discountPercent").GetDecimal(), note.GetProperty("totalLines").GetDecimal()));
+        Assert.Equal(-invoice.GetProperty("grandTotal").GetDecimal(), note.GetProperty("grandTotal").GetDecimal());
+        Assert.Equal([-2.50m, -4.50m], note.GetProperty("vatRows").EnumerateArray().Select(static r => r.GetProperty("discount").GetDecimal()));
+
+        // A typed total takes the discount of the line away.
+        (id, tag) = (copy.GetProperty("id").GetString()!, "\"" + copy.GetProperty("version").GetString() + "\"");
+        var lineId = copy.GetProperty("lines")[0].GetProperty("id").GetString();
+        await SendAsync(HttpMethod.Patch, $"/api/v1/invoices/{id}/lines/{lineId}", new { lineTotal = 70 });
+        var changed = (await InvoicingHost.ReadAsync(await client.GetAsync($"/api/v1/invoices/{id}"))).GetProperty("lines")[0];
+        Assert.Equal((0m, 70m, 0m), (changed.GetProperty("discountPercent").GetDecimal(), changed.GetProperty("lineTotal").GetDecimal(), changed.GetProperty("discountAmount").GetDecimal()));
+    }
+
+    [Fact]
+    [Trait("requirement", "CL1")]
+    [Trait("requirement", "CL2")]
+    [Trait("requirement", "CL3")]
+    public async Task A_customers_term_and_limit_are_set_and_kept_and_the_credit_position_is_asked_for()
+    {
+        var client = _host.Client(InvoicingHost.Admin);
+        var world = await SetUpAsync(client);
+        var url = $"/api/v1/customers/{world.Customer}/invoicing-settings";
+        var position = $"/api/v1/customers/{world.Customer}/credit-position";
+        string? tag = null;
+        async Task<JsonElement> PutAsync(object body)
+        {
+            var response = await ExpectAsync(await client.SendAsync(Request(HttpMethod.Put, url, body, tag)), HttpStatusCode.OK);
+            tag = response.Headers.ETag!.Tag;
+            return await InvoicingHost.ReadAsync(response);
+        }
+
+        await PutAsync(new { paymentTermDays = 30, creditLimit = 1000.50m, creditCurrency = "CZK" });
+        // A client that does not know the term and the limit changes neither.
+        var kept = await PutAsync(new { invoicingEmail = "billing@example.test" });
+        Assert.Equal((30, 1000.50m, "CZK"), (kept.GetProperty("paymentTermDays").GetInt32(), kept.GetProperty("creditLimit").GetDecimal(), kept.GetProperty("creditCurrency").GetString()));
+        foreach (var wrong in new object[] { new { paymentTermDays = -1 }, new { paymentTermDays = 3651 }, new { creditLimit = -0.01m }, new { creditLimit = 1.005m }, new { creditCurrency = "czk" }, new { creditLimit = (decimal?)null }, new { creditCurrency = (string?)null } })
+        {
+            await ExpectAsync(await client.SendAsync(Request(HttpMethod.Put, url, wrong, tag)), HttpStatusCode.BadRequest);
+        }
+
+        var (draft, _) = await DraftAsync(client, world);
+        Assert.Equal("2026-12-24", (await InvoicingHost.ReadAsync(await client.GetAsync($"/api/v1/invoices/{draft}"))).GetProperty("dueDate").GetString());
+        var answer = await InvoicingHost.ReadAsync(await ExpectAsync(await client.GetAsync(position + "?draftId=" + draft), HttpStatusCode.OK));
+        Assert.Equal((1000.50m, "CZK", 0m, 0m, false, false), (answer.GetProperty("creditLimit").GetDecimal(), answer.GetProperty("currency").GetString(), answer.GetProperty("openAmount").GetDecimal(), answer.GetProperty("unknownAmount").GetDecimal(), answer.GetProperty("otherCurrencies").GetBoolean(), answer.GetProperty("exceeded").GetBoolean()));
+
+        await ExpectAsync(await client.GetAsync(position + "?draftId=" + Guid.NewGuid()), HttpStatusCode.NotFound);
+        await ExpectAsync(await client.GetAsync(position + "?draftId=x"), HttpStatusCode.BadRequest);
+        await ExpectAsync(await client.GetAsync($"/api/v1/customers/{Guid.NewGuid()}/credit-position"), HttpStatusCode.NotFound);
+        await ExpectAsync(await _host.Client(InvoicingHost.CreditWriter).GetAsync(position), HttpStatusCode.Forbidden);
+
+        var cleared = await PutAsync(new { creditLimit = (decimal?)null, creditCurrency = (string?)null, paymentTermDays = (int?)null });
+        Assert.Equal(JsonValueKind.Null, cleared.GetProperty("creditLimit").ValueKind);
+        Assert.Equal(JsonValueKind.Null, (await InvoicingHost.ReadAsync(await client.GetAsync(position))).GetProperty("openAmount").ValueKind);
+    }
+
+    [Fact]
+    [Trait("requirement", "IP1")]
+    [Trait("requirement", "IP2")]
+    [Trait("requirement", "IP3")]
+    [Trait("requirement", "IP4")]
+    public async Task Instalments_are_set_over_HTTP_shown_printed_and_reduced_by_a_credit_note()
+    {
+        var client = _host.Client(InvoicingHost.Admin);
+        var world = await SetUpAsync(client);
+        var (id, tag) = await DraftAsync(client, world);
+        var url = $"/api/v1/invoices/{id}";
+        tag = await AddLineAsync(client, id, tag, world.Standard, 100m, "l");
+        async Task<string> SendAsync(HttpMethod method, string path, object body, HttpStatusCode status = HttpStatusCode.OK)
+        {
+            var type = method == HttpMethod.Patch ? "application/merge-patch+json" : "application/json";
+            var response = await ExpectAsync(await client.SendAsync(Request(method, path, body, tag, Guid.NewGuid().ToString(), type)), status);
+            return status is HttpStatusCode.OK or HttpStatusCode.Created ? tag = response.Headers.ETag!.Tag : await response.Content.ReadAsStringAsync();
+        }
+
+        static object Set(params (string Date, decimal Amount)[] rows) => new { instalments = rows.Select(static r => new { dueDate = r.Date, amount = r.Amount }).ToArray() };
+        foreach (var wrong in new[]
+        {
+            Set(("2026-12-01", 121m)),
+            Set(("2026-12-01", 60m), ("2026-12-01", 61m)),
+            Set(("2027-01-01", 60m), ("2026-12-01", 61m)),
+            Set(("2026-11-23", 60m), ("2026-12-01", 61m)),
+            Set(("2026-12-01", 0m), ("2027-01-01", 121m)),
+            Set(("2026-12-01", 0.005m), ("2027-01-01", 121m)),
+            Set([.. Enumerable.Range(0, 61).Select(static n => (new DateOnly(2026, 12, 1).AddDays(n).ToString("O", System.Globalization.CultureInfo.InvariantCulture), 1m))]),
+            new { },
+        })
+        {
+            await SendAsync(HttpMethod.Put, url + "/instalments", wrong, HttpStatusCode.BadRequest);
+        }
+
+        // A wrong day of the question is refused before anything is saved.
+        await SendAsync(HttpMethod.Put, url + "/instalments?asOf=tomorrow", Set(("2026-12-01", 60m), ("2027-01-01", 61m)), HttpStatusCode.BadRequest);
+        Assert.Equal(0, (await InvoicingHost.ReadAsync(await client.GetAsync(url))).GetProperty("instalments").GetArrayLength());
+
+        await SendAsync(HttpMethod.Put, url + "/instalments", Set(("2026-12-01", 60m), ("2027-01-01", 61m)));
+        Assert.Contains("Invoicing.Invoice.DueDateFromInstalments", await SendAsync(HttpMethod.Patch, url, new { dueDate = "2027-02-01" }, HttpStatusCode.BadRequest), StringComparison.Ordinal);
+        Assert.Contains("Invoicing.Invoice.InstalmentBeforeIssueDate", await SendAsync(HttpMethod.Patch, url, new { issueDate = "2026-12-02" }, HttpStatusCode.BadRequest), StringComparison.Ordinal);
+        await SendAsync(HttpMethod.Patch, url, new { paymentMethod = "cashOnDelivery" });
+        Assert.Contains("Invoicing.Invoice.InstalmentsNotAllowed", await SendAsync(HttpMethod.Post, url + "/confirm", new { }, HttpStatusCode.BadRequest), StringComparison.Ordinal);
+        await SendAsync(HttpMethod.Patch, url, new { paymentMethod = "bankTransfer" });
+
+        // Removed: the due date is the term again.
+        await SendAsync(HttpMethod.Put, url + "/instalments", Set());
+        var draft = await InvoicingHost.ReadAsync(await client.GetAsync(url));
+        Assert.Equal(("2026-12-08", 0), (draft.GetProperty("dueDate").GetString(), draft.GetProperty("instalments").GetArrayLength()));
+
+        await SendAsync(HttpMethod.Put, url + "/instalments", Set(("2026-12-01", 60m), ("2027-01-01", 61m)));
+        await SendAsync(HttpMethod.Post, url + "/confirm", new { });
+        await _host.PayAsync(Guid.Parse(id), "partlyPaid", 20m);
+        var invoice = await InvoicingHost.ReadAsync(await client.GetAsync(url + "?asOf=2026-12-02"));
+        Assert.Equal((2, "2027-01-01", 40m, "2026-12-01"), (invoice.GetProperty("instalments").GetArrayLength(), invoice.GetProperty("dueDate").GetString(), invoice.GetProperty("amountDue").GetDecimal(), invoice.GetProperty("instalments")[0].GetProperty("dueDate").GetString()));
+        Assert.Equal("2027-01-01", invoice.GetProperty("nextDueDate").GetString());
+        Assert.Equal([id], await IdsAsync(client, "filter[overdue]=true&asOf=2026-12-02"));
+        var listed = await InvoicingHost.ReadAsync(await client.GetAsync("/api/v1/invoices?asOf=2026-12-02"));
+        Assert.Equal(40m, listed.GetProperty("items")[0].GetProperty("amountDue").GetDecimal());
+
+        var printed = await (await client.GetAsync(url + "/print")).Content.ReadAsStringAsync();
+        Assert.Contains(WebUtility.HtmlEncode("Splátky"), printed, StringComparison.Ordinal);
+        Assert.Contains("<tr><td>2027-01-01</td><td class=\"n\">61.00</td></tr>", printed, StringComparison.Ordinal);
+
+        // 24.20 credited comes off the latest instalment; the stored schedule stays.
+        var standard = 21;
+        var created = await ExpectAsync(await client.SendAsync(Request(HttpMethod.Post, url + "/credit-notes", new { taxPointDate = "2026-11-24", reason = "Allowance", lines = new[] { new { ratePercent = standard, narration = "Allowance", amount = 70 } } }, key: "cn")), HttpStatusCode.Created);
+        var note = (await InvoicingHost.ReadAsync(created)).GetProperty("id").GetString();
+        var company = (await InvoicingHost.ReadAsync(await client.GetAsync(url))).GetProperty("sellerId").GetString();
+        var seller = await client.GetAsync($"/api/v1/sellers/{company}");
+        await ExpectAsync(await client.SendAsync(Request(HttpMethod.Post, $"/api/v1/sellers/{company}/series", new { format = "CN{yyyy}{counter:000}", firstCounter = 1, documentType = "creditNote" }, seller.Headers.ETag!.Tag, "s")), HttpStatusCode.Created);
+        await ExpectAsync(await client.SendAsync(Request(HttpMethod.Post, $"/api/v1/credit-notes/{note}/confirm", ifMatch: created.Headers.ETag!.Tag, key: "cnc")), HttpStatusCode.OK);
+        var credited = await InvoicingHost.ReadAsync(await client.GetAsync(url + "?asOf=2027-01-02"));
+        // 121 less 84.70 is 36.30, all on the first instalment; 20 is paid.
+        Assert.Equal((16.30m, 2, JsonValueKind.Null), (credited.GetProperty("amountDue").GetDecimal(), credited.GetProperty("instalments").GetArrayLength(), credited.GetProperty("nextDueDate").ValueKind));
     }
 }

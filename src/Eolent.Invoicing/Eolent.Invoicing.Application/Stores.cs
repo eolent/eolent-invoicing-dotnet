@@ -9,9 +9,32 @@ namespace Eolent.Invoicing.Application;
 /// <summary>The position after which the next page starts: the last item of the previous page.</summary>
 /// <param name="CreatedAt">When the last item was created.</param>
 /// <param name="Id">Its identifier, which breaks ties.</param>
-public sealed record InvoicePosition(DateTimeOffset CreatedAt, Guid Id);
+public sealed record InvoicePosition(DateTimeOffset CreatedAt, Guid Id)
+{
+    /// <summary>The due date of the last item, when the list is sorted by it.</summary>
+    public DateOnly DueDate { get; init; }
+}
 
-/// <summary>A page of invoices, newest first.</summary>
+/// <summary>What a customer's confirmed invoices add up to (PRD CL3).</summary>
+/// <param name="Open">What is outstanding on unpaid and partly paid invoices in the currency.</param>
+/// <param name="Unknown">Grand total plus credited total of invoices in the currency with no payment state.</param>
+/// <param name="OtherCurrencies">Whether there are confirmed invoices in other currencies.</param>
+public sealed record CreditFigures(decimal Open, decimal Unknown, bool OtherCurrencies);
+
+/// <summary>The order of an invoice list.</summary>
+public enum InvoiceOrder
+{
+    /// <summary>Newest first.</summary>
+    Newest,
+
+    /// <summary>By the due date, the earliest first.</summary>
+    DueDate,
+
+    /// <summary>By the due date, the latest first.</summary>
+    DueDateDescending,
+}
+
+/// <summary>A page of invoices.</summary>
 /// <param name="Items">The items of the page.</param>
 /// <param name="HasMore">Whether more items follow.</param>
 public sealed record InvoicePage(IReadOnlyList<Invoice> Items, bool HasMore);
@@ -36,6 +59,24 @@ public sealed record InvoiceFilter(Guid? SellerId, Guid? CustomerCompanyId, stri
 
     /// <summary>With a tax point date on or before.</summary>
     public DateOnly? TaxPointTo { get; init; }
+
+    /// <summary>Only confirmed invoices with one of these payment states; <c>unknown</c> is one without a state (PRD L1). Empty for any.</summary>
+    public IReadOnlyList<string> PaymentStates { get; init; } = [];
+
+    /// <summary>Only confirmed invoices due on or after.</summary>
+    public DateOnly? DueFrom { get; init; }
+
+    /// <summary>Only confirmed invoices due on or before.</summary>
+    public DateOnly? DueTo { get; init; }
+
+    /// <summary>Only unpaid invoices (PRD L3).</summary>
+    public bool Unpaid { get; init; }
+
+    /// <summary>Only invoices that are overdue on this day (PRD L3).</summary>
+    public DateOnly? OverdueOn { get; init; }
+
+    /// <summary>The order of the list.</summary>
+    public InvoiceOrder Order { get; init; }
 }
 
 /// <summary>The persistence the invoice use cases need.</summary>
@@ -43,6 +84,12 @@ public interface IInvoiceStore
 {
     /// <summary>One tracked invoice with its lines and VAT rows, or null. A credit note is not found by it.</summary>
     Task<Invoice?> GetAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>The invoice of a source key, also one added in this unit of work and not saved yet; null when there is none.</summary>
+    Task<Invoice?> FindBySourceAsync(string sourceKey, CancellationToken cancellationToken);
+
+    /// <summary>What a customer's confirmed invoices add up to in a currency (PRD CL3).</summary>
+    Task<CreditFigures> GetCreditFiguresAsync(Guid customerCompanyId, string currency, CancellationToken cancellationToken);
 
     /// <summary>One tracked credit note with its lines and VAT rows, or null. An invoice is not found by it.</summary>
     Task<Invoice?> GetCreditNoteAsync(Guid id, CancellationToken cancellationToken);
@@ -65,7 +112,7 @@ public interface IInvoiceStore
     /// <summary>The tracked confirmed invoices of the seller that have no accounting currency of their own.</summary>
     Task<IReadOnlyList<Invoice>> ListConfirmedWithoutAccountingCurrencyAsync(Guid sellerId, CancellationToken cancellationToken);
 
-    /// <summary>A page of invoices, newest first, without lines.</summary>
+    /// <summary>A page of invoices in the order of the filter, without lines.</summary>
     Task<InvoicePage> ListAsync(int limit, InvoicePosition? after, InvoiceFilter filter, CancellationToken cancellationToken);
 
     /// <summary>How many invoices match.</summary>
@@ -91,6 +138,12 @@ public interface IInvoiceStore
 
     /// <summary>Stops a line from existing.</summary>
     void RemoveLine(InvoiceLine line);
+
+    /// <summary>Starts tracking a new instalment.</summary>
+    void AddInstalment(InvoiceInstalment instalment);
+
+    /// <summary>Removes an instalment.</summary>
+    void RemoveInstalment(InvoiceInstalment instalment);
 
     /// <summary>Starts tracking a new VAT row.</summary>
     void AddVatRow(InvoiceVatRow row);
@@ -125,6 +178,11 @@ public interface ISellerStore
 
     /// <summary>Starts tracking a new series.</summary>
     void AddSeries(NumberSeries series);
+
+    /// <summary>
+    /// Runs work that commits more than once in one database transaction, so that it is saved whole or not at all (PRD S3). For writes where the first must be in the database before the second, because a unique index is checked at each statement.
+    /// </summary>
+    Task WholeAsync(Func<Task> work, CancellationToken cancellationToken);
 }
 
 /// <summary>The persistence the tax rate use cases need.</summary>
