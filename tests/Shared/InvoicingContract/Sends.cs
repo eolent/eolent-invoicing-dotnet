@@ -143,6 +143,33 @@ public abstract partial class InvoicingDataContract
 
     [Fact]
     [Trait("requirement", "PD4")]
+    public async Task The_longest_list_of_recipients_is_stored_whole_and_each_of_them_is_found()
+    {
+        // Ten addresses of 254 characters, the most the mail module takes: the column of the trace holds them all.
+        static string Address(int i)
+        {
+            var domain = $".{new string('b', 60)}.{new string('c', 60)}.{new string('d', 50)}.test";
+            var local = new string('a', 50) + $"{i}@";
+            return local + new string('e', 254 - local.Length - domain.Length) + domain;
+        }
+
+        var catcher = new Catcher();
+        await using var host = await MailHostAsync(catcher);
+        using var tenant = AmbientTenantContext.Use(TenantA);
+        var (seller, rate) = await SetUpAsync(host);
+        var (id, _) = await ConfirmOneAsync(host, seller, rate, new DateOnly(2026, 11, 24));
+        var longest = Enumerable.Range(0, InvoiceSendService.MaxRecipients).Select(static i => Address(i)).ToArray();
+
+        await SendAsync(host, id, longest);
+
+        Assert.Equal(longest, Assert.Single(await SendsAsync(host, id)).RecipientList());
+        Assert.Single(await SendsAsync(host, recipient: longest[0]));
+        Assert.Single(await SendsAsync(host, recipient: longest[^1]));
+        Assert.Empty(await SendsAsync(host, recipient: longest[0][1..]));
+    }
+
+    [Fact]
+    [Trait("requirement", "PD4")]
     public async Task A_message_the_relay_refuses_leaves_the_trace_failed_with_the_reason()
     {
         var catcher = new Catcher { Answer = MailSendResult.Permanently(MailFailure.Rejected) };
