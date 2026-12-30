@@ -81,7 +81,8 @@ public sealed class MigrationService : IInvoicingMigration
         }
 
         await RequireFreeLegacyIdAsync(legacyId, DocumentTypes.Invoice, cancellationToken).ConfigureAwait(false);
-        if (string.IsNullOrWhiteSpace(creditNote.DocumentNumber) || creditNote.DocumentNumber.Length > 255 || string.IsNullOrWhiteSpace(creditNote.Reason) || creditNote.Reason.Length > CreateCreditNoteValidator.MaxReason || creditNote.GrandTotal >= 0m || creditNote.GrandTotalAccounting > 0m)
+        if (string.IsNullOrWhiteSpace(creditNote.DocumentNumber) || creditNote.DocumentNumber.Length > 255 || string.IsNullOrWhiteSpace(creditNote.Reason) || creditNote.Reason.Length > CreateCreditNoteValidator.MaxReason || creditNote.GrandTotal >= 0m || creditNote.GrandTotalAccounting > 0m
+            || !Fits([creditNote.TotalLines, creditNote.GrandTotal, creditNote.TotalLinesAccounting, creditNote.GrandTotalAccounting], creditNote.Lines, creditNote.VatRows))
         {
             throw new EolentValidationException([ValidationItem.Invalid("/creditNote")]);
         }
@@ -97,6 +98,12 @@ public sealed class MigrationService : IInvoicingMigration
         if (await _invoices.DocumentNumberExistsAsync(invoice.SellerId, creditNote.DocumentNumber, cancellationToken).ConfigureAwait(false))
         {
             throw new EolentValidationException([new ValidationItem("Invoicing.Legacy.NumberExists", "/documentNumber")]);
+        }
+
+        // The invoice keeps what all its credit notes took off, so that sum has to fit too.
+        if (!AmountLimits.Holds(invoice.CreditedTotal + creditNote.GrandTotal) || !AmountLimits.Holds(invoice.CreditedTotalAccounting + creditNote.GrandTotalAccounting))
+        {
+            throw new EolentValidationException([ValidationItem.Invalid("/creditNote")]);
         }
 
         await RequireRatesAsync(creditNote.Lines, cancellationToken).ConfigureAwait(false);
@@ -156,7 +163,8 @@ public sealed class MigrationService : IInvoicingMigration
         }
 
         await RequireFreeLegacyIdAsync(legacyId, DocumentTypes.CreditNote, cancellationToken).ConfigureAwait(false);
-        if (string.IsNullOrWhiteSpace(invoice.DocumentNumber) || invoice.DocumentNumber.Length > 255 || !InvoicingRules.IsCurrency(invoice.Currency) || invoice.ConversionRate <= 0m)
+        if (string.IsNullOrWhiteSpace(invoice.DocumentNumber) || invoice.DocumentNumber.Length > 255 || !InvoicingRules.IsCurrency(invoice.Currency) || invoice.ConversionRate <= 0m || invoice.ConversionRate > AmountLimits.ConversionRate
+            || !Fits([invoice.TotalLines, invoice.GrandTotal, invoice.TotalLinesAccounting, invoice.GrandTotalAccounting], invoice.Lines, invoice.VatRows))
         {
             throw new EolentValidationException([ValidationItem.Invalid("/invoice")]);
         }
@@ -386,6 +394,14 @@ public sealed class MigrationService : IInvoicingMigration
             }
         }
     }
+
+    // Whether every figure of an old document fits where it is stored.
+    private static bool Fits(decimal[] totals, IReadOnlyList<LegacyLine> lines, IReadOnlyList<LegacyVatRow> rows)
+        => totals.All(AmountLimits.Holds)
+            && lines.All(static l => Math.Abs(l.Quantity) <= AmountLimits.Quantity && AmountLimits.Holds(l.LineTotal) && Math.Abs(l.TaxRatePercent) <= AmountLimits.RatePercent)
+            && rows.All(static r => Math.Abs(r.RatePercent) <= AmountLimits.RatePercent
+                && AmountLimits.Holds(r.Base) && AmountLimits.Holds(r.Vat) && AmountLimits.Holds(r.Base + r.Vat)
+                && AmountLimits.Holds(r.BaseAccounting) && AmountLimits.Holds(r.VatAccounting) && AmountLimits.Holds(r.BaseAccounting + r.VatAccounting));
 
     private static string Percent(decimal rate) => rate.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
 
