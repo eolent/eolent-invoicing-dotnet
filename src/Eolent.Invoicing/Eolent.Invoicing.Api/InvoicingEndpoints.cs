@@ -593,7 +593,7 @@ public static class InvoicingEndpoints
         object? Single(string name) => !request.Equal.TryGetValue(name, out var values) ? null
             : values.Count == 1 ? values[0] : throw new EolentValidationException([ValidationItem.InvalidParameter("filter[" + name + "]")]);
         Guid? One(string name) => (Guid?)Single(name);
-        string? Text(string name) => Convert.ToString(Single(name), CultureInfo.InvariantCulture) is { Length: > 0 } text ? text : null;
+        string? Text(string name) => Single(name) is { } value ? Convert.ToString(value, CultureInfo.InvariantCulture) : null;
         DateOnly? Day(string name) => !request.Equal.ContainsKey(name)
             ? null
             : DateOnly.TryParseExact(Text(name), "O", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day : throw new EolentValidationException([ValidationItem.InvalidParameter("filter[" + name + "]")]);
