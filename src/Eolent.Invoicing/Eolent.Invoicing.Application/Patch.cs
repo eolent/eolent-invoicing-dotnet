@@ -54,7 +54,7 @@ public sealed class Patch
                     patch._values[name] = value.GetRawText();
                     break;
                 default:
-                    patch._problems.Add(ValidationItem.Invalid(name));
+                    patch._problems.Add(ValidationItem.Invalid("/" + name));
                     break;
             }
         }
@@ -128,5 +128,5 @@ public sealed class Patch
         }
     }
 
-    private static EolentValidationException Invalid(string name) => new([ValidationItem.Invalid(name)]);
+    private static EolentValidationException Invalid(string name) => new([ValidationItem.Invalid("/" + name)]);
 }

@@ -133,7 +133,7 @@ public abstract partial class InvoicingDataContract
         {
             var bad = Order(seller, rate, "1", new SourcedInvoiceLine("Goods", 1m, rate, 10m), new SourcedInvoiceLine("Goods", 1m, Guid.NewGuid(), 10m));
             var error = await Assert.ThrowsAsync<EolentValidationException>(() => scope.ServiceProvider.GetRequiredService<ISourcedInvoices>().CreateDraftAsync(bad, CancellationToken.None));
-            Assert.Equal(("Invoicing.Line.TaxRateNotFound", "lines[1].taxRateId"), (error.Items.Single().Code, error.Items.Single().BodyPath));
+            Assert.Equal(("Invoicing.Line.TaxRateNotFound", "/lines/1/taxRateId"), (error.Items.Single().Code, error.Items.Single().BodyPath));
             await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().CommitAsync(CancellationToken.None);
         }
 
@@ -173,7 +173,7 @@ public abstract partial class InvoicingDataContract
         async Task RefusedAsync(SourcedInvoiceLine line, string code, string field)
         {
             var error = await Assert.ThrowsAsync<EolentValidationException>(() => OrderAsync(host, Order(seller, rate, "P", line)));
-            Assert.Equal((code, "lines[0]." + field), (error.Items.Single().Code, error.Items.Single().BodyPath));
+            Assert.Equal((code, "/lines/0/" + field), (error.Items.Single().Code, error.Items.Single().BodyPath));
         }
 
         await RefusedAsync(new SourcedInvoiceLine("W", 3m, rate, 75m, ProductId: product), "Invoicing.Line.PriceDiffers", "unitPrice");
