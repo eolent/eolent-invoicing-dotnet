@@ -94,6 +94,9 @@ public static class AmountLimits
     /// <summary>The largest conversion rate.</summary>
     public const decimal ConversionRate = 999_999_999_999.999999m;
 
+    /// <summary>The largest VAT rate in percent that a stored line or VAT row holds, in either direction.</summary>
+    public const decimal RatePercent = 999.99m;
+
     /// <summary>Whether an amount is not too large.</summary>
     public static bool Holds(decimal amount) => Math.Abs(amount) <= Amount;
 

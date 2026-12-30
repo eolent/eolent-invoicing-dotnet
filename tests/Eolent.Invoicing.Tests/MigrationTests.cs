@@ -276,6 +276,48 @@ public sealed class MigrationTests
     }
 
     [Fact]
+    [Trait("requirement", "G2")]
+    [Trait("requirement", "G5")]
+    public async Task An_old_document_with_a_figure_too_large_to_store_is_not_loaded()
+    {
+        var f = new ServiceTests.Fixture();
+        var service = Service(f);
+        const decimal large = AmountLimits.Amount + 0.01m;
+        var good = Legacy(f);
+        var line = good.Lines[0];
+        var row = good.VatRows[0];
+        foreach (var invoice in new[]
+        {
+            good with { ConversionRate = AmountLimits.ConversionRate + 0.000001m },
+            good with { TotalLines = large },
+            good with { GrandTotal = large },
+            good with { TotalLinesAccounting = -large },
+            good with { GrandTotalAccounting = large },
+            good with { Lines = [line with { Quantity = AmountLimits.Quantity + 0.0001m }] },
+            good with { Lines = [line with { LineTotal = large }] },
+            good with { Lines = [line with { TaxRatePercent = 1000m }] },
+            good with { VatRows = [row with { RatePercent = 1000m }] },
+            good with { VatRows = [row with { Base = AmountLimits.Amount, Vat = 0.01m }] },
+            good with { VatRows = [row with { BaseAccounting = decimal.MaxValue }] },
+        })
+        {
+            var refused = await Assert.ThrowsAsync<EolentValidationException>(() => service.ImportInvoiceAsync(invoice, CancellationToken.None));
+            Assert.Equal("Eolent.Validation.Invalid", Assert.Single(refused.Items).Code);
+        }
+
+        Assert.Empty(f.Invoices.Rows);
+        await service.ImportInvoiceAsync(good, CancellationToken.None);
+        var note = await Assert.ThrowsAsync<EolentValidationException>(() => service.ImportCreditNoteAsync(Note(f) with { TotalLines = -large }, CancellationToken.None));
+        Assert.Equal("Eolent.Validation.Invalid", Assert.Single(note.Items).Code);
+
+        // Two credit notes that each fit, and together do not.
+        await service.ImportCreditNoteAsync(Note(f) with { GrandTotal = -AmountLimits.Amount }, CancellationToken.None);
+        var both = await Assert.ThrowsAsync<EolentValidationException>(() => service.ImportCreditNoteAsync(Note(f, "erp:cn2", "CN002"), CancellationToken.None));
+        Assert.Equal("Eolent.Validation.Invalid", Assert.Single(both.Items).Code);
+        Assert.Equal(2, f.Invoices.Rows.Count);
+    }
+
+    [Fact]
     [Trait("requirement", "G5")]
     [Trait("requirement", "I3b")]
     public async Task The_check_lists_credit_notes_over_the_limit_and_negative_old_invoices()
