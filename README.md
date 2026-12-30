@@ -1,6 +1,6 @@
 # Eolent.Invoicing
 
-The **Invoicing** add-on module of [Eolent](https://github.com/eolent/eolent): sales invoices with sellers, bank accounts and number series, tax rates and VAT per rate, gap-free numbers from the platform's sequence, a frozen snapshot of the parties on a confirmed invoice, credit notes that never take back more than was invoiced, discounts, payment in instalments, unpaid and overdue views, a customer's payment term and credit limit, draft invoices for records of other modules, a catalog with price lists, a print page, a PDF made by the server, and a migration path for invoices from an older system.
+The **Invoicing** add-on module of [Eolent](https://github.com/eolent/eolent): sales invoices with sellers, bank accounts and number series, tax rates and VAT per rate, gap-free numbers from the platform's sequence, a frozen snapshot of the parties on a confirmed invoice, credit notes that never take back more than was invoiced, discounts, payment in instalments, unpaid and overdue views, a customer's payment term and credit limit, draft invoices for records of other modules, a catalog with price lists, a print page, a PDF made by the server, sending by e-mail, and a migration path for invoices from an older system.
 
 It is an add-on, not part of the kernel: it lives in its own repository, has the version of the kernel it is released with, and is built on the released packages of the kernel (`Eolent.Kernel*`, from [eolent-dotnet](https://github.com/eolent/eolent-dotnet)) and of [Parties](https://github.com/eolent/eolent-parties-dotnet), whose companies are the sellers and customers (hub ADR 0013). It uses Parties only through `Eolent.Parties.Contracts` (hub ADR 0009).
 
@@ -68,6 +68,23 @@ builder.Services.AddEolentInvoicingPdf();
 - **No text shaping.** Right-to-left scripts and scripts whose letters change their form or order (for example Arabic, Hebrew, the Indic scripts, Thai) are refused like a missing character, also with a font that has them.
 - **Linux.** The package brings `SkiaSharp.NativeAssets.Linux.NoDependencies`: `libSkiaSharp.so` for glibc and musl (x64, arm64 and others), which needs no system library such as fontconfig. Publish for your runtime as usual. Do not also reference `SkiaSharp.NativeAssets.Linux`: both ship a file of the same name.
 - **Notices.** The package's `THIRD-PARTY-NOTICES.md` lists what you redistribute with it, and the two acknowledgements (FreeType, Independent JPEG Group) that an application's documentation gives.
+
+## Sending by e-mail
+
+`POST /api/v1/invoices/{invoiceId}/actions/send` and `POST /api/v1/credit-notes/{creditNoteId}/actions/send` e-mail a confirmed document with its PDF. They need the **mail module** (`Eolent.Mail`, optional) and the PDF package; without one the answer is `409 Invoicing.Send.NotAvailable` or `409 Invoicing.Pdf.NotAvailable`.
+
+```csharp
+modules.AddModule(new PartiesModule()).AddModule(new InvoicingModule()).AddModule(new MailModule());   // inside AddEolent
+builder.Services.AddEolentInvoicingPdf();
+```
+
+Set the mail module up as its guide says (the relay `Mail.Smtp.*` and `Mail.Sender.Address`), and add a migration: it brings `eolent_mail_messages`, and Invoicing brings `invoicing_invoice_send`.
+
+- **The request** needs an `Idempotency-Key` header. The body is optional: `recipients` (one to ten addresses; without it the customer's invoicing e-mail) and `message` (at most 2000 characters, put before the standard text). The answer is `202` with the trace.
+- **The e-mail** has a subject and a standard text in the print language of the document (today English and Czech, as for print), replies go to the general e-mail of the seller's company as it was at confirmation, and the sender is the one of the mail settings.
+- **Traces.** `GET .../sends` shows when, by whom, to whom, the SHA-256 of the attached file and the status `queued`, `sent` (the relay accepted it, which is not proof of delivery) or `failed` with the reason.
+- **Addresses.** Erasing the customer in Parties removes them from the traces of its documents. For an address of another person: `GET /api/v1/invoice-sends?filter[recipient]=` and `POST /api/v1/invoice-sends/{sendId}/actions/forget-recipients` (`Invoicing.Invoices.ForgetRecipients`). Neither removes a message that the mail module still holds to send, nor the stored answer of an `Idempotency-Key`, which lives 24 hours.
+- **Permissions** to grant: `Invoicing.Invoices.Send`, `Invoicing.CreditNotes.Send` and `Invoicing.Invoices.ForgetRecipients`. Whoever may send chooses the recipients, so grant it as you grant reading.
 
 ## Packages
 

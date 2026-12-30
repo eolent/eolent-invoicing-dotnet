@@ -81,10 +81,10 @@ public sealed class PdfParityTests
             Assert.Equal(PageWords(InvoicePrint.Render(document)), DocumentWords(InvoicePdfContent.Of(document)));
         }
 
-        // The two documents together show every word the print pages have, so no part of either page is left out of the comparison. Not here: the other payment methods (a document has one) and "number", a label that neither the page nor the PDF uses.
+        // The two documents together show every word the print pages have, so no part of either page is left out of the comparison. Not here: the other payment methods (a document has one), the words of the e-mail (PD3) and "number", a label that neither the page nor the PDF uses.
         var shown = string.Join(' ', DocumentWords(InvoicePdfContent.Of(invoice)).Concat(DocumentWords(InvoicePdfContent.Of(note))));
         var unused = InvoicePrintLabels.Tables[language]
-            .Where(l => l.Key != "number" && !l.Key.StartsWith("method.", StringComparison.Ordinal) && !shown.Contains(string.Join(' ', Words(l.Value)), StringComparison.Ordinal))
+            .Where(l => l.Key != "number" && !l.Key.Contains("mail.", StringComparison.Ordinal) && !l.Key.StartsWith("method.", StringComparison.Ordinal) && !shown.Contains(string.Join(' ', Words(l.Value)), StringComparison.Ordinal))
             .Select(static l => l.Key);
         Assert.Empty(unused);
     }

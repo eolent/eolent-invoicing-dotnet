@@ -23,6 +23,8 @@
     <PackageVersion Include="Eolent.Kernel.Testing" Version="$(EolentKernelVersion)" />
     <PackageVersion Include="Eolent.Kernel.Testing.Data.PostgreSql" Version="$(EolentKernelVersion)" />
     <PackageVersion Include="Eolent.Kernel.Testing.Data.SqlServer" Version="$(EolentKernelVersion)" />
+    <!-- The mail module, for the tests of sending documents (PRD PD3); the module itself uses the kernel's mail sender only. -->
+    <PackageVersion Include="Eolent.Mail" Version="$(EolentKernelVersion)" />
     <PackageVersion Include="Eolent.Parties" Version="$(EolentPartiesVersion)" />
     <PackageVersion Include="Eolent.Parties.Contracts" Version="$(EolentPartiesVersion)" />
   </ItemGroup>

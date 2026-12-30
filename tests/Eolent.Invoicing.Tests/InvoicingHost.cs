@@ -88,7 +88,8 @@ public sealed class InvoicingHost : IAsyncDisposable
     public void Suspend(Guid tenantId) => _tenants.Suspend(tenantId);
 
     /// <param name="pdf">Whether the application adds the PDF package (PRD PD1).</param>
-    public InvoicingHost(bool pdf = true)
+    /// <param name="mail">Whether the application has a mail sender (PD3): one that records what it is given.</param>
+    public InvoicingHost(bool pdf = true, bool mail = true)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
@@ -99,6 +100,11 @@ public sealed class InvoicingHost : IAsyncDisposable
         builder.Logging.AddProvider(new CaptureAll(Logs));
         builder.Configuration["Parties:TombstoneSecret"] = "test-secret-of-the-installation";
         builder.Services.AddEolent(modules => modules.AddModule(new PartiesModule()).AddModule(new InvoicingModule { AcceptsPaymentState = true }));
+        if (mail)
+        {
+            builder.Services.AddSingleton<Eolent.Kernel.Mail.IMailSender>(Mail);
+        }
+
         if (pdf)
         {
             builder.Services.AddEolentInvoicingPdf();
@@ -140,6 +146,21 @@ public sealed class InvoicingHost : IAsyncDisposable
     }
 
     public List<string> Errors { get; } = [];
+
+    /// <summary>What the module gave the mail sender.</summary>
+    public RecordingSender Mail { get; } = new();
+
+    public sealed class RecordingSender : Eolent.Kernel.Mail.IMailSender
+    {
+        public List<Eolent.Kernel.Mail.MailMessage> Queued { get; } = [];
+
+        public Task<Eolent.Kernel.Mail.MailQueueResult> QueueAsync(Eolent.Kernel.Mail.MailMessage message, CancellationToken cancellationToken)
+        {
+            message.Validate();
+            Queued.Add(message);
+            return Task.FromResult(Eolent.Kernel.Mail.MailQueueResult.Queued);
+        }
+    }
 
     /// <summary>When true the print link store fails on every read, like a dropped database connection.</summary>
     public bool BreakPrintLinkReads { get; set; }
