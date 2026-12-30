@@ -101,7 +101,7 @@ public sealed class TaxRateService
     {
         if (await _store.FindByNameAsync(rate.Name, cancellationToken).ConfigureAwait(false) is { } existing && existing != rate.Id)
         {
-            throw new EolentValidationException([new ValidationItem("Invoicing.TaxRate.NameExists", "name", null, new Dictionary<string, object?> { ["existingId"] = existing })]);
+            throw new EolentValidationException([new ValidationItem("Invoicing.TaxRate.NameExists", "/name", null, new Dictionary<string, object?> { ["existingId"] = existing })]);
         }
     }
 }

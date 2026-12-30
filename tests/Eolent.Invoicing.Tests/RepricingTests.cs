@@ -94,7 +94,7 @@ public sealed class RepricingTests
         var shop = await ShopAsync();
         var (invoice, line) = await shop.DraftAsync();
         var item = await RefusedAsync(() => shop.F.Invoicing.UpdateAsync(invoice, PatchOf("""{ "currency": "EUR", "conversionRate": 25, "note": "x" }"""), CancellationToken.None));
-        Assert.Equal(("Invoicing.Line.PriceRequired", "currency"), item);
+        Assert.Equal(("Invoicing.Line.PriceRequired", "/currency"), item);
         Assert.Equal(("CZK", 1m, null, 10m, 20m), (invoice.Currency, invoice.ConversionRate, invoice.Note, line.UnitPrice, line.LineTotal));
     }
 
@@ -119,7 +119,7 @@ public sealed class RepricingTests
         var (invoice, line) = await shop.DraftAsync();
         await PriceListAsync(shop, "October", "CZK", 11m, new DateOnly(2026, 10, 1));
         var item = await RefusedAsync(() => shop.F.Invoicing.ConfirmAsync(invoice, CancellationToken.None));
-        Assert.Equal(("Invoicing.Line.PriceChanged", "lines"), item);
+        Assert.Equal(("Invoicing.Line.PriceChanged", "/lines"), item);
         Assert.Equal((InvoiceStatuses.Draft, 10m), (invoice.Status, line.UnitPrice));
         Assert.Empty(invoice.VatRows);
         Assert.Empty(shop.F.Sequences.Rows);
@@ -134,7 +134,7 @@ public sealed class RepricingTests
         await f.Invoicing.AddLineAsync(invoice, new CreateLine(f.Standard.Id, "A", LineTotal: 10m), CancellationToken.None);
         f.Standard.ValidTo = new DateOnly(2026, 6, 30);
         var item = await RefusedAsync(() => f.Invoicing.ConfirmAsync(invoice, CancellationToken.None));
-        Assert.Equal(("Invoicing.Line.TaxRateNotValid", "lines"), item);
+        Assert.Equal(("Invoicing.Line.TaxRateNotValid", "/lines"), item);
         Assert.Empty(f.Sequences.Rows);
         f.Standard.ValidTo = null;
         await f.RateService.DeactivateAsync(f.Standard, CancellationToken.None);
@@ -153,7 +153,7 @@ public sealed class RepricingTests
         await f.Invoicing.AddLineAsync(invoice, new CreateLine(f.Standard.Id, "A", LineTotal: 10m), CancellationToken.None);
         CompanyInfo company = f.Companies.Rows[ServiceTests.Fixture.SellerCompany];
         f.Companies.Rows[ServiceTests.Fixture.SellerCompany] = company with { Status = status, IsErased = erased };
-        var expected = ("Invoicing.Invoice.SellerNotActive", (string?)"sellerId");
+        var expected = ("Invoicing.Invoice.SellerNotActive", (string?)"/sellerId");
         Assert.Equal(expected, await RefusedAsync(() => f.DraftAsync()));
         Assert.Equal(expected, await RefusedAsync(() => f.Invoicing.DuplicateAsync(invoice, CancellationToken.None)));
         Assert.Equal(expected, await RefusedAsync(() => f.Invoicing.ConfirmAsync(invoice, CancellationToken.None)));

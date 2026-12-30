@@ -27,7 +27,7 @@ public sealed class NegativeInvoiceTests
 
         var refused = await Assert.ThrowsAsync<EolentValidationException>(() => f.Invoicing.ConfirmAsync(invoice, CancellationToken.None));
 
-        Assert.Equal(("Invoicing.Invoice.NegativeRate", "lines"), (refused.Items.Single().Code, refused.Items.Single().BodyPath));
+        Assert.Equal(("Invoicing.Invoice.NegativeRate", "/lines"), (refused.Items.Single().Code, refused.Items.Single().BodyPath));
         Assert.True(invoice.IsDraft);
         Assert.Null(invoice.DocumentNumber);
         Assert.Empty(invoice.VatRows);

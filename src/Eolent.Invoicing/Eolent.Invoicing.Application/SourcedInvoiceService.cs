@@ -58,7 +58,7 @@ public sealed class SourcedInvoiceService : ISourcedInvoices
 
         if (request.Lines is null || request.Lines.Count == 0)
         {
-            throw new EolentValidationException([new ValidationItem("Invoicing.Invoice.NoLines", "lines")]);
+            throw new EolentValidationException([new ValidationItem("Invoicing.Invoice.NoLines", "/lines")]);
         }
 
         var header = new CreateInvoice(
@@ -119,26 +119,26 @@ public sealed class SourcedInvoiceService : ISourcedInvoices
     {
         if (source is null)
         {
-            throw new EolentValidationException([ValidationItem.Required("source")]);
+            throw new EolentValidationException([ValidationItem.Required("/source")]);
         }
 
-        foreach (var (field, value) in new[] { ("source.module", source.Module), ("source.type", source.Type), ("source.id", source.Id) })
+        foreach (var (field, value) in new[] { ("module", source.Module), ("type", source.Type), ("id", source.Id) })
         {
             if (string.IsNullOrWhiteSpace(value) || value.Length > 100)
             {
-                throw new EolentValidationException([ValidationItem.Invalid(field)]);
+                throw new EolentValidationException([ValidationItem.Invalid("/source/" + field)]);
             }
         }
 
-        return source.Label?.Length > 255 ? throw new EolentValidationException([ValidationItem.Invalid("source.label")]) : source;
+        return source.Label?.Length > 255 ? throw new EolentValidationException([ValidationItem.Invalid("/source/label")]) : source;
     }
 
     private async Task<InvoiceLine> LineAsync(Invoice invoice, SourcedInvoiceLine? given, int index, CancellationToken cancellationToken)
     {
-        var field = FormattableString.Invariant($"lines[{index}]");
+        var linePointer = FormattableString.Invariant($"/lines/{index}");
         if (given is null)
         {
-            throw new EolentValidationException([ValidationItem.Required(field)]);
+            throw new EolentValidationException([ValidationItem.Required(linePointer)]);
         }
 
         try
@@ -150,14 +150,14 @@ public sealed class SourcedInvoiceService : ISourcedInvoices
             if ((given.UnitPrice is { } price && price != line.UnitPrice) || (given.LineTotal is { } total && total != line.LineTotal))
             {
                 var priced = !given.AgreedPrice && await _invoices.PriceAsync(invoice, given.ProductId, false, cancellationToken).ConfigureAwait(false) is not null;
-                throw new EolentValidationException([priced ? new ValidationItem("Invoicing.Line.PriceDiffers", given.UnitPrice is null ? "lineTotal" : "unitPrice") : ValidationItem.Invalid("lineTotal")]);
+                throw new EolentValidationException([priced ? new ValidationItem("Invoicing.Line.PriceDiffers", given.UnitPrice is null ? "/lineTotal" : "/unitPrice") : ValidationItem.Invalid("/lineTotal")]);
             }
 
             return line;
         }
         catch (EolentValidationException error)
         {
-            throw new EolentValidationException([.. error.Items.Select(i => new ValidationItem(i.Code, field + "." + i.BodyPath))]);
+            throw new EolentValidationException([.. error.Items.Select(i => new ValidationItem(i.Code, linePointer + i.BodyPath))]);
         }
     }
 }
