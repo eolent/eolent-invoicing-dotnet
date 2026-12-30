@@ -540,6 +540,12 @@ public sealed class EfInvoiceStore : IInvoiceStore
     }
 
     /// <inheritdoc />
+    public async Task<IReadOnlyList<Guid>> ListAwaitingPaymentStateAsync(int limit, Guid? after, CancellationToken cancellationToken)
+        => await _context.Set<Invoice>()
+            .Where(i => i.DocumentType == DocumentTypes.Invoice && i.Status == InvoiceStatuses.Confirmed && i.PaymentState == null && i.PaymentStateVersion == 0 && (after == null || i.Id > after))
+            .OrderBy(static i => i.Id).Take(limit).Select(static i => i.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    /// <inheritdoc />
     public async Task<Guid?> FindByLegacyIdAsync(string legacyId, string documentType, CancellationToken cancellationToken)
         => await _context.Set<Invoice>().AsNoTracking().Where(i => i.LegacyId == legacyId && i.DocumentType == documentType).Select(static i => (Guid?)i.Id).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
 

@@ -70,6 +70,14 @@ public sealed class MigrationService : IInvoicingMigration
     }
 
     /// <inheritdoc />
+    public async Task<IReadOnlyList<Guid>> ListAwaitingPaymentStateAsync(int limit, Guid? after, CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
+        await _guard.RequireAsync(cancellationToken).ConfigureAwait(false);
+        return await _invoices.ListAwaitingPaymentStateAsync(limit, after, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
     public async Task<Guid> ImportCreditNoteAsync(LegacyCreditNote creditNote, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(creditNote);

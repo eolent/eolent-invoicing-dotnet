@@ -10,6 +10,7 @@ using Eolent.Invoicing.Domain;
 using Eolent.Kernel.Errors;
 using Eolent.Kernel.Identifiers;
 using Eolent.Kernel.Loading;
+using Eolent.Kernel.Modules;
 using Eolent.Kernel.Numbering;
 using Eolent.Kernel.Persistence;
 using Eolent.Kernel.Validation;
@@ -30,12 +31,13 @@ public sealed class InvoicingLoading
     public static IReadOnlyList<string> SellerMarks { get; } = ["Invoicing.Seller.CompanyNotActive"];
 
     /// <summary>The rules an invoice or a credit note may be loaded against.</summary>
-    public static IReadOnlyList<string> InvoiceMarks { get; } = ["Invoicing.Legacy.SnapshotOfToday", "Invoicing.Legacy.TotalsDiffer", "Invoicing.Legacy.CreditExceedsInvoice"];
+    public static IReadOnlyList<string> InvoiceMarks { get; } = ["Invoicing.Legacy.SnapshotOfToday", "Invoicing.Legacy.TotalsDiffer", "Invoicing.Legacy.CreditExceedsInvoice", "Invoicing.Legacy.PaymentUnknown"];
 
     private const int Page = 200;
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { NumberHandling = JsonNumberHandling.AllowReadingFromString };
 
+    private readonly bool _keepsPayments;
     private readonly ISellerStore _sellers;
     private readonly ITaxRateStore _rates;
     private readonly IInvoiceStore _invoices;
@@ -48,7 +50,7 @@ public sealed class InvoicingLoading
 
     /// <summary>Creates the loading operations.</summary>
     public InvoicingLoading(
-        ISellerStore sellers, ITaxRateStore rates, IInvoiceStore invoices, ICompanyLookup companies, MigrationService migration, ISequenceAdmin sequences, IIdGenerator ids, IUnitOfWork unit, TimeProvider time)
+        ISellerStore sellers, ITaxRateStore rates, IInvoiceStore invoices, ICompanyLookup companies, MigrationService migration, ISequenceAdmin sequences, IIdGenerator ids, IUnitOfWork unit, TimeProvider time, IModuleCatalog modules)
     {
         ArgumentNullException.ThrowIfNull(sellers);
         ArgumentNullException.ThrowIfNull(rates);
@@ -59,6 +61,8 @@ public sealed class InvoicingLoading
         ArgumentNullException.ThrowIfNull(ids);
         ArgumentNullException.ThrowIfNull(unit);
         ArgumentNullException.ThrowIfNull(time);
+        ArgumentNullException.ThrowIfNull(modules);
+        _keepsPayments = modules.Find("payments") is not null;
         _sellers = sellers;
         _rates = rates;
         _invoices = invoices;
@@ -155,7 +159,7 @@ public sealed class InvoicingLoading
     }
 
     /// <summary>Loads a confirmed invoice or credit note.</summary>
-    public async Task<Guid> CreateDocumentAsync(LoadInvoice request, string legacyId, Action<string, string?> mark, CancellationToken cancellationToken)
+    public async Task<Guid> CreateDocumentAsync(LoadInvoice request, string legacyId, bool loadsPayments, Action<string, string?> mark, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(mark);
@@ -252,6 +256,20 @@ public sealed class InvoicingLoading
         if (corrected is not null && -corrected.CreditedTotal > corrected.GrandTotal)
         {
             mark("Invoicing.Legacy.CreditExceedsInvoice", "grandTotal");
+        }
+
+        // What an invoice still owes is only known where the old system says what was paid. There Payments tells it at the end of the load; elsewhere the state stays unknown, and the load says so.
+        if (!creditNote && _keepsPayments)
+        {
+            if (request.PaymentsKnown ?? loadsPayments)
+            {
+                document.PaymentStateVersion = 0;
+                await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+            }
+            else
+            {
+                mark("Invoicing.Legacy.PaymentUnknown", "paymentState");
+            }
         }
 
         await RaiseSeriesOfAsync(document.SellerId, [(document.DocumentType, document.IssueDate.Year, [document.DocumentNumber ?? string.Empty])], cancellationToken).ConfigureAwait(false);

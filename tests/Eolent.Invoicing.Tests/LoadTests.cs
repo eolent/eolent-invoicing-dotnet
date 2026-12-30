@@ -141,6 +141,7 @@ public abstract class LoadContract : IDisposable
     [Trait("requirement", "G4")]
     [Trait("requirement", "G5")]
     [Trait("requirement", "G6")]
+    [Trait("requirement", "G9")]
     public async Task Old_invoices_are_written_as_they_are_with_the_printed_parties_marks_for_the_doubtful_and_a_second_run_changes_nothing()
     {
         await using var host = await HostAsync();

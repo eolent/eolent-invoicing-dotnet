@@ -21,6 +21,8 @@ public sealed class ServiceTests
 {
     internal sealed class Invoices : IInvoiceStore
     {
+        public Task<IReadOnlyList<Guid>> ListAwaitingPaymentStateAsync(int limit, Guid? after, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<Guid>>([]);
+
         public List<Invoice> Rows { get; } = [];
 
         public Task<Invoice?> GetAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(Rows.SingleOrDefault(r => r.Id == id && !r.IsCreditNote));

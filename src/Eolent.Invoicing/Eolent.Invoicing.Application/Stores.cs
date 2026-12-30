@@ -121,6 +121,9 @@ public interface IInvoiceStore
     /// <summary>The id of the document of this type loaded from the old system with this legacy identifier, or null.</summary>
     Task<Guid?> FindByLegacyIdAsync(string legacyId, string documentType, CancellationToken cancellationToken);
 
+    /// <summary>The confirmed invoices that wait for their first payment state (<see cref="Invoice.PaymentStateVersion"/> 0 and no state), by id.</summary>
+    Task<IReadOnlyList<Guid>> ListAwaitingPaymentStateAsync(int limit, Guid? after, CancellationToken cancellationToken);
+
     /// <summary>Whether the seller has an invoice with this document number (PRD N3).</summary>
     Task<bool> DocumentNumberExistsAsync(Guid sellerId, string documentNumber, CancellationToken cancellationToken);
 

@@ -42,7 +42,7 @@ public static class InvoicingLoadWriters
             Entity = "Invoice",
             RecordType = typeof(Invoice),
             MayMark = InvoicingLoading.InvoiceMarks,
-            Create = static (s, request, record, ct) => Loading(s).CreateDocumentAsync(request, record.LegacyId, record.Mark, ct),
+            Create = static (s, request, record, ct) => Loading(s).CreateDocumentAsync(request, record.LegacyId, record.Loads("Payments.Payment"), record.Mark, ct),
             Rebuild = static (s, ct) => Loading(s).RaiseSeriesAsync(ct),
         });
         return services;
