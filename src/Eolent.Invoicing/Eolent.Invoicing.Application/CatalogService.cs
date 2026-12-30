@@ -79,7 +79,7 @@ public sealed class CatalogService
 
         if (await _store.CountActiveProductsOfUnitAsync(unit.Id, cancellationToken).ConfigureAwait(false) > 0)
         {
-            throw new EolentValidationException([new ValidationItem("Invoicing.Unit.InUse", "unitId")]);
+            throw new EolentValidationException([new ValidationItem("Invoicing.Unit.InUse", "/unitId")]);
         }
 
         unit.Status = MasterStatuses.Deactivated;
@@ -205,7 +205,7 @@ public sealed class CatalogService
 
         if (await _store.GroupIsUsedAsync(group.Id, cancellationToken).ConfigureAwait(false))
         {
-            throw new EolentValidationException([new ValidationItem("Invoicing.CustomerGroup.InUse", "groupId")]);
+            throw new EolentValidationException([new ValidationItem("Invoicing.CustomerGroup.InUse", "/groupId")]);
         }
 
         group.Status = MasterStatuses.Deactivated;
@@ -243,18 +243,18 @@ public sealed class CatalogService
         var company = await _companies.GetAsync(customerCompanyId, cancellationToken).ConfigureAwait(false) ?? throw EolentException.NotFound();
         if (company.IsErased)
         {
-            throw new EolentValidationException([new ValidationItem("Invoicing.Invoice.CustomerNotActive", "customerCompanyId")]);
+            throw new EolentValidationException([new ValidationItem("Invoicing.Invoice.CustomerNotActive", "/customerCompanyId")]);
         }
 
         var address = string.IsNullOrWhiteSpace(email) ? null : email.Trim();
         if (address is not null && (address.Length > 320 || !address.Contains('@', StringComparison.Ordinal)))
         {
-            throw new EolentValidationException([ValidationItem.Invalid("invoicingEmail")]);
+            throw new EolentValidationException([ValidationItem.Invalid("/invoicingEmail")]);
         }
 
         if (groupId is { } id && (await _store.GetGroupAsync(id, cancellationToken).ConfigureAwait(false) is not { IsActive: true }))
         {
-            throw new EolentValidationException([new ValidationItem("Invoicing.CustomerGroup.NotFound", "customerGroupId")]);
+            throw new EolentValidationException([new ValidationItem("Invoicing.CustomerGroup.NotFound", "/customerGroupId")]);
         }
 
         var settings = await _store.GetSettingsAsync(customerCompanyId, cancellationToken).ConfigureAwait(false);
@@ -277,23 +277,23 @@ public sealed class CatalogService
     {
         if (terms.PaymentTermDays is < 0 or > 3650)
         {
-            throw new EolentValidationException([ValidationItem.Invalid("paymentTermDays")]);
+            throw new EolentValidationException([ValidationItem.Invalid("/paymentTermDays")]);
         }
 
         if (terms.CreditLimit is { } limit && (limit < 0m || limit > 999_999_999_999.99m || decimal.Round(limit, 2) != limit))
         {
-            throw new EolentValidationException([ValidationItem.Invalid("creditLimit")]);
+            throw new EolentValidationException([ValidationItem.Invalid("/creditLimit")]);
         }
 
         if (terms.CreditCurrency is not null && !InvoicingRules.IsCurrency(terms.CreditCurrency))
         {
-            throw new EolentValidationException([ValidationItem.Invalid("creditCurrency")]);
+            throw new EolentValidationException([ValidationItem.Invalid("/creditCurrency")]);
         }
 
         // A limit is an amount in a currency: both or neither.
         if (terms.CreditLimit is null != terms.CreditCurrency is null)
         {
-            throw new EolentValidationException([ValidationItem.Required(terms.CreditLimit is null ? "creditLimit" : "creditCurrency")]);
+            throw new EolentValidationException([ValidationItem.Required(terms.CreditLimit is null ? "/creditLimit" : "/creditCurrency")]);
         }
     }
 
@@ -355,7 +355,7 @@ public sealed class CatalogService
         ArgumentNullException.ThrowIfNull(list);
         if (await _store.PriceListHasPricesAsync(list.Id, cancellationToken).ConfigureAwait(false))
         {
-            throw new EolentValidationException([new ValidationItem("Invoicing.PriceList.HasPrices", "priceListId")]);
+            throw new EolentValidationException([new ValidationItem("Invoicing.PriceList.HasPrices", "/priceListId")]);
         }
 
         _store.Remove(list);
@@ -372,7 +372,7 @@ public sealed class CatalogService
         var code = CheckPrice(unitPrice, currency);
         if (productId is null || await _store.GetProductAsync(productId.Value, cancellationToken).ConfigureAwait(false) is null)
         {
-            throw new EolentValidationException([new ValidationItem("Invoicing.Price.ProductNotFound", "productId")]);
+            throw new EolentValidationException([new ValidationItem("Invoicing.Price.ProductNotFound", "/productId")]);
         }
 
         await RefuseAsync(await _store.FindPriceAsync(priceListId, productId.Value, code ?? ProductPrice.AnyCurrency, cancellationToken).ConfigureAwait(false), null, "Invoicing.Price.Exists").ConfigureAwait(false);
@@ -427,25 +427,40 @@ public sealed class CatalogService
         return PriceResolver.Resolve(await _store.ListPricesOfProductAsync(productId, cancellationToken).ConfigureAwait(false), group, day, currency);
     }
 
+    // --- what a request alone can tell (the import checks it also for a row that it skips) -------------------------------------------------------------------
+
+    /// <summary>The checks of a new product that need no data: the name and the SKU.</summary>
+    public static void CheckProductText(string? name, string? sku)
+    {
+        _ = Name(name, 255);
+        _ = Sku(sku);
+    }
+
+    /// <summary>The SKU as it is stored: trimmed, or null when blank.</summary>
+    public static string? StoredSku(string? sku) => string.IsNullOrWhiteSpace(sku) ? null : sku.Trim();
+
+    /// <summary>The checks of a new price that need no data: the amount and the currency.</summary>
+    public static void CheckPriceValues(decimal? unitPrice, string? currency) => _ = CheckPrice(unitPrice, currency);
+
     // --- helpers -----------------------------------------------------------------------------------------------------------------------------------------
 
     private static string Name(string? name, int max)
     {
         var text = name?.Trim();
-        return string.IsNullOrEmpty(text) || text.Length > max ? throw new EolentValidationException([ValidationItem.Invalid("name")]) : text;
+        return string.IsNullOrEmpty(text) || text.Length > max ? throw new EolentValidationException([ValidationItem.Invalid("/name")]) : text;
     }
 
     private static string? Sku(string? sku)
     {
         var text = sku?.Trim();
-        return string.IsNullOrEmpty(text) ? null : text.Length > 100 ? throw new EolentValidationException([ValidationItem.Invalid("sku")]) : text;
+        return string.IsNullOrEmpty(text) ? null : text.Length > 100 ? throw new EolentValidationException([ValidationItem.Invalid("/sku")]) : text;
     }
 
     private static string? CheckPrice(decimal? amount, string? currency)
     {
         if (amount is null or < 0m || decimal.Round(amount.Value, 2) != amount)
         {
-            throw new EolentValidationException([ValidationItem.Invalid("unitPrice")]);
+            throw new EolentValidationException([ValidationItem.Invalid("/unitPrice")]);
         }
 
         if (string.IsNullOrWhiteSpace(currency))
@@ -453,27 +468,27 @@ public sealed class CatalogService
             return null;
         }
 
-        return InvoicingRules.IsCurrency(currency) ? currency : throw new EolentValidationException([ValidationItem.Invalid("currency")]);
+        return InvoicingRules.IsCurrency(currency) ? currency : throw new EolentValidationException([ValidationItem.Invalid("/currency")]);
     }
 
     private static void CheckPeriod(DateOnly? from, DateOnly? to)
     {
         if (from is not null && to is not null && from > to)
         {
-            throw new EolentValidationException([ValidationItem.Invalid("validTo")]);
+            throw new EolentValidationException([ValidationItem.Invalid("/validTo")]);
         }
     }
 
     private static Task RefuseAsync(Guid? existing, Guid? self, string code)
         => existing is { } other && other != self
-            ? throw new EolentValidationException([new ValidationItem(code, "name", null, new Dictionary<string, object?> { ["existingId"] = other })])
+            ? throw new EolentValidationException([new ValidationItem(code, "/name", null, new Dictionary<string, object?> { ["existingId"] = other })])
             : Task.CompletedTask;
 
     private async Task RequireUnitAsync(Guid? unitId, CancellationToken cancellationToken)
     {
         if (unitId is null || await _store.GetUnitAsync(unitId.Value, cancellationToken).ConfigureAwait(false) is not { IsActive: true })
         {
-            throw new EolentValidationException([new ValidationItem("Invoicing.Product.UnitNotActive", "unitId")]);
+            throw new EolentValidationException([new ValidationItem("Invoicing.Product.UnitNotActive", "/unitId")]);
         }
     }
 
@@ -481,7 +496,7 @@ public sealed class CatalogService
     {
         if (groupId is null || await _store.GetGroupAsync(groupId.Value, cancellationToken).ConfigureAwait(false) is not { IsActive: true })
         {
-            throw new EolentValidationException([new ValidationItem("Invoicing.CustomerGroup.NotFound", "customerGroupId")]);
+            throw new EolentValidationException([new ValidationItem("Invoicing.CustomerGroup.NotFound", "/customerGroupId")]);
         }
     }
 }
