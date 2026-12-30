@@ -258,15 +258,17 @@ public sealed class InvoicingLoading
             mark("Invoicing.Legacy.CreditExceedsInvoice", "grandTotal");
         }
 
-        // What an invoice still owes is only known where the old system says what was paid. There Payments tells it at the end of the load; elsewhere the state stays unknown, and the load says so.
+        // What an invoice still owes is only known where the old system says what was paid. There Payments tells it at the end of the load that loads its payments; until then, and elsewhere, the state stays unknown, and
+        // the load says so. Such an invoice waits, so that a later load of the payments settles it; one the old system says nothing about never does.
         if (!creditNote && _keepsPayments)
         {
-            if (request.PaymentsKnown ?? loadsPayments)
+            if (request.PaymentsKnown != false)
             {
                 document.PaymentStateVersion = 0;
                 await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
             }
-            else
+
+            if (!(request.PaymentsKnown ?? loadsPayments))
             {
                 mark("Invoicing.Legacy.PaymentUnknown", "paymentState");
             }
