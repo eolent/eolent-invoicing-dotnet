@@ -246,6 +246,13 @@ public sealed class HttpTests : IDisposable
         object Line(decimal quantity, decimal unitPrice) => new { taxRateId = world.Standard, narration = "Work", quantity, unitPrice };
         Assert.Equal(Invalid + "/quantity", await RefusedAsync(HttpMethod.Post, url + "/lines", Line(10_000_000_000m, 1m), tag));
         Assert.Equal(Invalid + "/unitPrice", await RefusedAsync(HttpMethod.Post, url + "/lines", Line(1m, -Largest - 0.01m), tag));
+        // The ends of the type: a decimal has a sign and a magnitude, so the absolute value of the smallest one is the largest.
+        foreach (var end in new[] { decimal.MinValue, decimal.MaxValue })
+        {
+            Assert.Equal(Invalid + "/unitPrice", await RefusedAsync(HttpMethod.Post, url + "/lines", Line(1m, end), tag));
+            Assert.Equal(Invalid + "/quantity", await RefusedAsync(HttpMethod.Post, url + "/lines", Line(end, 1m), tag));
+        }
+
         Assert.Equal(Invalid + "/lineTotal", await RefusedAsync(HttpMethod.Post, url + "/lines", new { taxRateId = world.Standard, narration = "Typed", lineTotal = Largest + 0.01m }, tag));
         Assert.Equal(Invalid + "/lineTotal", await RefusedAsync(HttpMethod.Post, url + "/lines", Line(2m, Largest), tag));
 
@@ -257,6 +264,7 @@ public sealed class HttpTests : IDisposable
         Assert.Equal(Invalid + "/quantity", await RefusedAsync(HttpMethod.Patch, $"{url}/lines/{line}", new { quantity = 10_000_000_000m }, tag));
         // Of a price and a total sent together, the refusal names the one that is wrong.
         Assert.Equal(Invalid + "/unitPrice", await RefusedAsync(HttpMethod.Patch, $"{url}/lines/{line}", new { unitPrice = Largest + 0.01m, lineTotal = 1m }, tag));
+        Assert.Equal(Invalid + "/quantity", await RefusedAsync(HttpMethod.Patch, $"{url}/lines/{line}", new { quantity = decimal.MinValue }, tag));
         Assert.Equal(Invalid + "/lineTotal", await RefusedAsync(HttpMethod.Patch, $"{url}/lines/{line}", new { unitPrice = 1m, lineTotal = Largest + 0.01m }, tag));
         Assert.Equal(Invalid + "/lines", await RefusedAsync(HttpMethod.Post, url + "/confirm", new { }, tag));
 
