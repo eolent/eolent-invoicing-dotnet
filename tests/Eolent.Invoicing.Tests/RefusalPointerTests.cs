@@ -101,6 +101,7 @@ public sealed partial class RefusalPointerTests
     [GeneratedRegex(@"new ValidationItem\(|ValidationItem\.(?:Invalid|Required)\(")]
     private static partial Regex Refusal();
 
+    // A name that ends in "Pointer" passes by its name on purpose: its value is checked where the same file assigns it, and a caller in another file is read as a refusal of its own.
     [GeneratedRegex(@"^(?:""/|\$""/|FormattableString\.Invariant\(\$""/|\w*Pointer\b)")]
     private static partial Regex Pointer();
 
