@@ -715,4 +715,26 @@ public sealed class HttpTests : IDisposable
         // 121 less 84.70 is 36.30, all on the first instalment; 20 is paid.
         Assert.Equal((16.30m, 2, JsonValueKind.Null), (credited.GetProperty("amountDue").GetDecimal(), credited.GetProperty("instalments").GetArrayLength(), credited.GetProperty("nextDueDate").ValueKind));
     }
+
+    [Fact]
+    [Trait("requirement", "S2")]
+    [Trait("requirement", "T1")]
+    public async Task A_refused_value_names_its_field_so_a_form_can_show_it_there()
+    {
+        var client = _host.Client(InvoicingHost.Admin);
+        var company = (await PostAsync(client, "/api/v1/companies", new { name = "Pointed", kind = "legalEntity" })).Id;
+        var (seller, tag) = await PostAsync(client, "/api/v1/sellers", new { companyId = company, defaultCurrency = "CZK" });
+        var (rate, rateTag) = await PostAsync(client, "/api/v1/tax-rates", new { name = "Standard", ratePercent = 21 });
+
+        async Task PointsAtAsync(string pointer, HttpRequestMessage request)
+        {
+            var response = await ExpectAsync(await client.SendAsync(request), HttpStatusCode.BadRequest);
+            var errors = (await InvoicingHost.ReadAsync(response)).GetProperty("errors").EnumerateArray().ToList();
+            Assert.Contains(errors, e => e.TryGetProperty("pointer", out var at) && at.GetString() == pointer);
+        }
+
+        await PointsAtAsync("/iban", Request(HttpMethod.Post, $"/api/v1/sellers/{seller}/bank-accounts", new { name = "Main" }, tag, "p1"));
+        await PointsAtAsync("/validTo", Request(HttpMethod.Post, "/api/v1/tax-rates", new { name = "Old", ratePercent = 10, validFrom = "2026-02-01", validTo = "2026-01-01" }, key: "p2"));
+        await PointsAtAsync("/validTo", Request(HttpMethod.Patch, $"/api/v1/tax-rates/{rate}", new { validFrom = "2026-02-01", validTo = "2026-01-01" }, rateTag, contentType: "application/merge-patch+json"));
+    }
 }

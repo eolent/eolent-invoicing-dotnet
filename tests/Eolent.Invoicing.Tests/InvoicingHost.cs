@@ -8,6 +8,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Eolent.Invoicing.Api;
+using Eolent.Invoicing.Pdf;
 using Eolent.Kernel.AspNetCore;
 using Eolent.Kernel.Authorization;
 using Eolent.Kernel.Data;
@@ -86,7 +87,8 @@ public sealed class InvoicingHost : IAsyncDisposable
     /// <summary>Suspends a tenant: every request in it, and every print link of it, is refused from now on.</summary>
     public void Suspend(Guid tenantId) => _tenants.Suspend(tenantId);
 
-    public InvoicingHost()
+    /// <param name="pdf">Whether the application adds the PDF package (PRD PD1).</param>
+    public InvoicingHost(bool pdf = true)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
@@ -97,6 +99,11 @@ public sealed class InvoicingHost : IAsyncDisposable
         builder.Logging.AddProvider(new CaptureAll(Logs));
         builder.Configuration["Parties:TombstoneSecret"] = "test-secret-of-the-installation";
         builder.Services.AddEolent(modules => modules.AddModule(new PartiesModule()).AddModule(new InvoicingModule { AcceptsPaymentState = true }));
+        if (pdf)
+        {
+            builder.Services.AddEolentInvoicingPdf();
+        }
+
         builder.Services.AddEolentTenancy();
         builder.Services.AddSingleton<ITenantDirectory>(_tenants);
         builder.Services.AddEolentAuthorization(options => options.HostPrincipalsMayHoldTenantPermissions = true);

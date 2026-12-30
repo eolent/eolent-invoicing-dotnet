@@ -127,6 +127,11 @@ public static class CreditNoteEndpoints
             .RequirePermission("Invoicing.CreditNotes.Read")
             .EolentOperation(InvoicingEndpoints.Module, "invoicingCreditNotesPrint", Tenancy.TenantScoped, "Invoice", "The printable credit note as an HTML page. A draft is not printed: 409.")
             .Produces(StatusCodes.Status200OK, contentType: "text/html");
+        endpoints.MapGet("/api/v1/credit-notes/{creditNoteId}/pdf", (Func<string, HttpContext, CreditNoteService, Task<IResult>>)PdfAsync)
+            .RequirePermission("Invoicing.CreditNotes.Read")
+            .EolentOperation(InvoicingEndpoints.Module, "invoicingCreditNotesPdf", Tenancy.TenantScoped, "Invoice", "The confirmed credit note as a PDF file made by the server, with the refusals of the PDF of an invoice.")
+            .Produces(StatusCodes.Status200OK, contentType: "application/pdf")
+            .ProducesProblem(StatusCodes.Status409Conflict);
         endpoints.MapPost("/api/v1/credit-notes/{creditNoteId}/print-link", (Func<string, HttpContext, CreditNoteService, PrintLinkService, Task<IResult>>)CreatePrintLinkAsync)
             .RequirePermission("Invoicing.CreditNotes.Read")
             .EolentOperation(InvoicingEndpoints.Module, "invoicingCreditNotesPrintLinkCreate", Tenancy.TenantScoped, "Invoice", "A print link of a confirmed credit note: a URL on this API that opens the printable page once, within one minute, without any other credential. A draft is not printed: 409.")
@@ -137,6 +142,12 @@ public static class CreditNoteEndpoints
     {
         var note = await service.GetRequiredAsync(ParseId(creditNoteId), context.RequestAborted).ConfigureAwait(false);
         return note.IsDraft ? throw EolentException.Of("Invoicing.CreditNote.NotConfirmed", 409) : Results.Content(InvoicePrint.Render(note), "text/html; charset=utf-8");
+    }
+
+    private static async Task<IResult> PdfAsync(string creditNoteId, HttpContext context, CreditNoteService service)
+    {
+        var note = await service.GetRequiredAsync(ParseId(creditNoteId), context.RequestAborted).ConfigureAwait(false);
+        return note.IsDraft ? throw EolentException.Of("Invoicing.CreditNote.NotConfirmed", 409) : InvoicePdfResponse.Of(note, context);
     }
 
     private static async Task<IResult> CreatePrintLinkAsync(string creditNoteId, HttpContext context, CreditNoteService service, PrintLinkService links)

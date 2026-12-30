@@ -9,12 +9,14 @@
     <PackageReference Include="Microsoft.AspNetCore.TestHost" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="PdfPig" />
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Eolent.Invoicing\Eolent.Invoicing\Eolent.Invoicing.csproj" />
+    <ProjectReference Include="..\..\src\Eolent.Invoicing\Eolent.Invoicing.Pdf\Eolent.Invoicing.Pdf.csproj" />
     <!-- The Parties module from its package (eolent-parties-dotnet): the tests host both modules, as an application does. -->
     <PackageReference Include="Eolent.Parties" />
     <!-- The kernel's test-only packages (NuGet development dependencies, hub ADR 0013): the test token issuer, and a real PostgreSQL and SQL Server in Docker for the data contract. -->

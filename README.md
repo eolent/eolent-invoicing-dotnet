@@ -1,6 +1,6 @@
 # Eolent.Invoicing
 
-The **Invoicing** add-on module of [Eolent](https://github.com/eolent/eolent): sales invoices with sellers, bank accounts and number series, tax rates and VAT per rate, gap-free numbers from the platform's sequence, a frozen snapshot of the parties on a confirmed invoice, credit notes that never take back more than was invoiced, discounts, payment in instalments, unpaid and overdue views, a customer's payment term and credit limit, draft invoices for records of other modules, a catalog with price lists, a print page, and a migration path for invoices from an older system.
+The **Invoicing** add-on module of [Eolent](https://github.com/eolent/eolent): sales invoices with sellers, bank accounts and number series, tax rates and VAT per rate, gap-free numbers from the platform's sequence, a frozen snapshot of the parties on a confirmed invoice, credit notes that never take back more than was invoiced, discounts, payment in instalments, unpaid and overdue views, a customer's payment term and credit limit, draft invoices for records of other modules, a catalog with price lists, a print page, a PDF made by the server, and a migration path for invoices from an older system.
 
 It is an add-on, not part of the kernel: it lives in its own repository, has the version of the kernel it is released with, and is built on the released packages of the kernel (`Eolent.Kernel*`, from [eolent-dotnet](https://github.com/eolent/eolent-dotnet)) and of [Parties](https://github.com/eolent/eolent-parties-dotnet), whose companies are the sellers and customers (hub ADR 0013). It uses Parties only through `Eolent.Parties.Contracts` (hub ADR 0009).
 
@@ -47,12 +47,35 @@ The modules register their own models, and the application's context takes them 
 | `0.2.0-alpha.1` | `>=0.2.0-alpha.1 <0.3.0` | `>=0.2.0-alpha.1 <0.3.0` |
 | `0.1.0-alpha.1` | `0.1.0-alpha.1`, `0.1.0-alpha.2` (published from eolent-dotnet, before the split) | `0.1.0-alpha.1` |
 
+## PDF of invoices and credit notes
+
+`GET /api/v1/invoices/{invoiceId}/pdf` and `GET /api/v1/credit-notes/{creditNoteId}/pdf` answer a PDF made by the server, with what the print page shows, in the same language. It needs the optional package (without it the operations answer `409 Invoicing.Pdf.NotAvailable`):
+
+```csharp
+// PackageReference Eolent.Invoicing.Pdf
+using Eolent.Invoicing.Pdf;
+
+builder.Services.AddEolentInvoicingPdf();
+```
+
+- **Fonts.** Noto Sans (Latin, Greek, Cyrillic) is in the package and embedded as a subset. A document with a character that no font has is refused (`409 Invoicing.Pdf.CharacterNotSupported`, naming the code point). Add font files for other characters, for example Japanese or Chinese, by configuration or in code (`options.FontFiles`); they are used in this order:
+
+  ```json
+  { "Invoicing": { "Pdf": { "FontFiles": [ "fonts/MyFont-Regular.ttf" ] } } }
+  ```
+
+  A TrueType font (`.ttf` with TrueType outlines) is embedded as a subset. An OpenType font with CFF outlines or a collection (`.ttc`) is embedded as SkiaSharp embeds it, which can make each PDF as large as the font.
+- **No text shaping.** Right-to-left scripts and scripts whose letters change their form or order (for example Arabic, Hebrew, the Indic scripts, Thai) are refused like a missing character, also with a font that has them.
+- **Linux.** The package brings `SkiaSharp.NativeAssets.Linux.NoDependencies`: `libSkiaSharp.so` for glibc and musl (x64, arm64 and others), which needs no system library such as fontconfig. Publish for your runtime as usual. Do not also reference `SkiaSharp.NativeAssets.Linux`: both ship a file of the same name.
+- **Notices.** The package's `THIRD-PARTY-NOTICES.md` lists what you redistribute with it, and the two acknowledgements (FreeType, Independent JPEG Group) that an application's documentation gives.
+
 ## Packages
 
 | Package | Holds |
 |---|---|
 | `Eolent.Invoicing` | the module: references the layers below; an application installs this one |
-| `Eolent.Invoicing.Contracts` | what other modules may use: the lookups, the events and the migration contract |
+| `Eolent.Invoicing.Contracts` | what other modules may use: the lookups, the events, the migration contract and the interface of the PDF renderer |
+| `Eolent.Invoicing.Pdf` | optional: the PDF of invoices and credit notes (below) |
 | `Eolent.Invoicing.Domain`, `.Application`, `.Infrastructure`, `.Api` | the layers (hub ADR 0004) |
 
 ## The contract
