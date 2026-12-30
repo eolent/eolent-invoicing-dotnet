@@ -486,6 +486,13 @@ public sealed class InvoiceService : IInvoiceLookup
             _ = LineAmount(quantity.Value, typed, lineDiscount);
         }
 
+        // A price of a price list wins over what the client sent (PRD P4): the client cannot override it.
+        var listed = agreed ? null : await PriceAsync(invoice, product, patch.Has("productId") && product != previousProduct, cancellationToken).ConfigureAwait(false);
+        if (listed is not null)
+        {
+            _ = LineAmount(quantity.Value, listed.UnitPrice, lineDiscount);
+        }
+
         line.AgreedPrice = agreed;
         line.DiscountPercent = lineDiscount;
         line.Narration = narration.Trim();
@@ -512,10 +519,9 @@ public sealed class InvoiceService : IInvoiceLookup
             }
         }
 
-        // A price of a price list wins over what the client sent (PRD P4): the client cannot override it.
-        if (!agreed && await PriceAsync(invoice, line.ProductId, patch.Has("productId") && product != previousProduct, cancellationToken).ConfigureAwait(false) is { } resolved)
+        if (listed is not null)
         {
-            Price(line, resolved.UnitPrice);
+            Price(line, listed.UnitPrice);
         }
 
         await TouchAsync(invoice, cancellationToken).ConfigureAwait(false);

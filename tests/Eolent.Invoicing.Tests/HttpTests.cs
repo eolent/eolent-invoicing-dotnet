@@ -279,6 +279,10 @@ public sealed class HttpTests : IDisposable
         listedTag = (await ExpectAsync(await client.SendAsync(Request(HttpMethod.Post, $"/api/v1/invoices/{listed}/lines", new { taxRateId = world.Standard, narration = "Work", quantity = 2m, unitPrice = 1m, productId = product }, listedTag, "listed")), HttpStatusCode.Created)).Headers.ETag!.Tag;
         await ExpectAsync(await client.SendAsync(Request(HttpMethod.Put, $"/api/v1/customers/{world.Customer}/invoicing-settings", new { customerGroupId = group })), HttpStatusCode.OK);
         Assert.Equal(Invalid + "/lines", await RefusedAsync(HttpMethod.Patch, $"/api/v1/invoices/{listed}", new { taxPointDate = "2026-11-25" }, listedTag));
+
+        // The same price comes with a change of the line itself, though the price that is stored there is small.
+        var own = (await InvoicingHost.ReadAsync(await client.GetAsync($"/api/v1/invoices/{listed}"))).GetProperty("lines")[0].GetProperty("id").GetString();
+        Assert.Equal(Invalid + "/lineTotal", await RefusedAsync(HttpMethod.Patch, $"/api/v1/invoices/{listed}/lines/{own}", new { quantity = 3 }, listedTag));
     }
 
     [Fact]
