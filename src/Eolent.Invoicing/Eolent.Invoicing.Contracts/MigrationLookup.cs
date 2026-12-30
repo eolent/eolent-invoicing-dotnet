@@ -12,7 +12,19 @@ namespace Eolent.Invoicing.Contracts;
 /// <param name="LineTotal">The stored total of the line.</param>
 /// <param name="TaxRateId">The tax rate in this module (a loaded one).</param>
 /// <param name="TaxRatePercent">The rate in percent the line was taxed at.</param>
-public sealed record LegacyLine(int Position, string Narration, decimal Quantity, decimal LineTotal, Guid TaxRateId, decimal TaxRatePercent);
+public sealed record LegacyLine(int Position, string Narration, decimal Quantity, decimal LineTotal, Guid TaxRateId, decimal TaxRatePercent)
+{
+    /// <summary>The price of one unit, kept to two decimals; the line total stays the stored one, whether or not the price gives it. Null for a line that had a total only.</summary>
+    public decimal? UnitPrice { get; init; }
+
+    /// <summary>The product in this module (a loaded one), or null.</summary>
+    public Guid? ProductId { get; init; }
+}
+
+/// <summary>One instalment of an invoice of the old system (PRD IP1).</summary>
+/// <param name="DueDate">The day it is due; unique within the invoice.</param>
+/// <param name="Amount">The amount in the invoice currency, greater than zero.</param>
+public sealed record LegacyInstalment(DateOnly DueDate, decimal Amount);
 
 /// <summary>One row of the VAT summary the old system stored (PRD G3): kept as it is.</summary>
 /// <param name="RatePercent">The rate.</param>
@@ -86,6 +98,9 @@ public sealed record LegacyInvoice(
 
     /// <summary>The payment method; a bank transfer when null.</summary>
     public string? PaymentMethod { get; init; }
+
+    /// <summary>The instalments the invoice is paid in (PRD IP1), kept as they are; empty for an invoice paid at once.</summary>
+    public IReadOnlyList<LegacyInstalment> Instalments { get; init; } = [];
 }
 
 /// <summary>

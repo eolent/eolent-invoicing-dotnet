@@ -22,7 +22,7 @@ namespace Eolent.Invoicing.Application;
 public sealed record LoadedTotal(string SellerLegacyId, int Year, string Currency, decimal GrandTotal);
 
 /// <summary>
-/// The loading operations of the module (hub spec/load.md section 5): sellers, tax rates, invoices and credit notes of an old system are written as they are. A rule that the database does not enforce is marked instead of
+/// The loading operations of the module (hub spec/load.md section 5): sellers, tax rates, units, products, invoices and credit notes of an old system are written as they are. A rule that the database does not enforce is marked instead of
 /// refused; old figures are never recalculated. They run only inside a load.
 /// </summary>
 public sealed class InvoicingLoading
@@ -31,7 +31,10 @@ public sealed class InvoicingLoading
     public static IReadOnlyList<string> SellerMarks { get; } = ["Invoicing.Seller.CompanyNotActive"];
 
     /// <summary>The rules an invoice or a credit note may be loaded against.</summary>
-    public static IReadOnlyList<string> InvoiceMarks { get; } = ["Invoicing.Legacy.SnapshotOfToday", "Invoicing.Legacy.TotalsDiffer", "Invoicing.Legacy.CreditExceedsInvoice", "Invoicing.Legacy.PaymentUnknown"];
+    public static IReadOnlyList<string> InvoiceMarks { get; } = ["Invoicing.Legacy.SnapshotOfToday", "Invoicing.Legacy.TotalsDiffer", "Invoicing.Legacy.CreditExceedsInvoice", "Invoicing.Legacy.PaymentUnknown", "Invoicing.Legacy.UnitPriceDiffers", "Invoicing.Legacy.InstalmentsDiffer"];
+
+    /// <summary>The rules a product may be loaded against.</summary>
+    public static IReadOnlyList<string> ProductMarks { get; } = ["Invoicing.Product.UnitNotActive"];
 
     private const int Page = 200;
 
@@ -40,6 +43,7 @@ public sealed class InvoicingLoading
     private readonly bool _keepsPayments;
     private readonly ISellerStore _sellers;
     private readonly ITaxRateStore _rates;
+    private readonly ICatalogStore _catalog;
     private readonly IInvoiceStore _invoices;
     private readonly ICompanyLookup _companies;
     private readonly MigrationService _migration;
@@ -50,10 +54,11 @@ public sealed class InvoicingLoading
 
     /// <summary>Creates the loading operations.</summary>
     public InvoicingLoading(
-        ISellerStore sellers, ITaxRateStore rates, IInvoiceStore invoices, ICompanyLookup companies, MigrationService migration, ISequenceAdmin sequences, IIdGenerator ids, IUnitOfWork unit, TimeProvider time, IModuleCatalog modules)
+        ISellerStore sellers, ITaxRateStore rates, ICatalogStore catalog, IInvoiceStore invoices, ICompanyLookup companies, MigrationService migration, ISequenceAdmin sequences, IIdGenerator ids, IUnitOfWork unit, TimeProvider time, IModuleCatalog modules)
     {
         ArgumentNullException.ThrowIfNull(sellers);
         ArgumentNullException.ThrowIfNull(rates);
+        ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(invoices);
         ArgumentNullException.ThrowIfNull(companies);
         ArgumentNullException.ThrowIfNull(migration);
@@ -65,6 +70,7 @@ public sealed class InvoicingLoading
         _keepsPayments = modules.Find("payments") is not null;
         _sellers = sellers;
         _rates = rates;
+        _catalog = catalog;
         _invoices = invoices;
         _companies = companies;
         _migration = migration;
@@ -158,6 +164,69 @@ public sealed class InvoicingLoading
         return id;
     }
 
+    /// <summary>Loads a unit of measurement.</summary>
+    public async Task<Guid> CreateUnitAsync(LoadUnit request, string legacyId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        CheckLoad(legacyId);
+        var name = Text(request.Name, 100, "name") ?? throw Refused("Eolent.Validation.Required", "name");
+        if (await _catalog.FindUnitByNameAsync(name, cancellationToken).ConfigureAwait(false) is not null)
+        {
+            throw Refused("Invoicing.Unit.NameExists", "name");
+        }
+
+        var now = _time.GetUtcNow();
+        var unit = new Unit
+        {
+            Id = _ids.NewId(),
+            Name = name,
+            Status = request.Deactivated ? MasterStatuses.Deactivated : MasterStatuses.Active,
+            LegacyId = legacyId,
+            CreatedAt = request.CreatedAt?.ToUniversalTime() ?? now,
+            UpdatedAt = now,
+        };
+        _catalog.Add(unit);
+        await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return unit.Id;
+    }
+
+    /// <summary>Loads a product.</summary>
+    public async Task<Guid> CreateProductAsync(LoadProduct request, string legacyId, Action<string, string?> mark, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(mark);
+        CheckLoad(legacyId);
+        var name = Text(request.Name, 255, "name") ?? throw Refused("Eolent.Validation.Required", "name");
+        var sku = Text(request.Sku, 100, "sku");
+        var unitId = request.UnitId ?? throw Refused("Eolent.Validation.Required", "unitId");
+        var unit = await _catalog.GetUnitAsync(unitId, cancellationToken).ConfigureAwait(false) ?? throw Refused("Invoicing.Legacy.UnitNotLoaded", "unitId");
+        if (sku is not null && await _catalog.FindProductBySkuAsync(sku, cancellationToken).ConfigureAwait(false) is not null)
+        {
+            throw Refused("Invoicing.Product.SkuExists", "sku");
+        }
+
+        var now = _time.GetUtcNow();
+        var product = new Product
+        {
+            Id = _ids.NewId(),
+            Name = name,
+            Sku = sku,
+            UnitId = unit.Id,
+            Status = request.Deactivated ? MasterStatuses.Deactivated : MasterStatuses.Active,
+            LegacyId = legacyId,
+            CreatedAt = request.CreatedAt?.ToUniversalTime() ?? now,
+            UpdatedAt = now,
+        };
+        _catalog.Add(product);
+        if (product.IsActive && !unit.IsActive)
+        {
+            mark("Invoicing.Product.UnitNotActive", "unitId");
+        }
+
+        await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return product.Id;
+    }
+
     /// <summary>Loads a confirmed invoice or credit note.</summary>
     public async Task<Guid> CreateDocumentAsync(LoadInvoice request, string legacyId, bool loadsPayments, Action<string, string?> mark, CancellationToken cancellationToken)
     {
@@ -188,6 +257,11 @@ public sealed class InvoicingLoading
         {
             throw Refused("Eolent.Validation.Invalid", "paymentMethod");
         }
+
+        // A credit note has no instalments (PRD IP3).
+        var instalments = string.IsNullOrWhiteSpace(request.Instalments) ? []
+            : creditNote ? throw Refused("Eolent.Validation.Invalid", "instalments")
+            : Instalments(request.Instalments);
 
         Guid id;
         Invoice? corrected = null;
@@ -220,17 +294,19 @@ public sealed class InvoicingLoading
             var home = string.Equals(currency, owner.AccountingCurrency, StringComparison.Ordinal);
             var conversion = request.ConversionRate ?? (home ? 1m : throw Refused("Eolent.Validation.Required", "conversionRate"));
             var accounting = Accounting(request, home, totalLines, total);
+            var due = instalments.Count > 0 ? instalments.Max(static i => i.DueDate) : request.DueDate ?? issued.AddDays(request.PaymentTermDays ?? 0);
             var lines = await LinesAsync(request.Lines, cancellationToken).ConfigureAwait(false);
             var rows = Rows(request.VatRows, home);
             var invoice = new LegacyInvoice(
-                legacyId, sellerId, customerId, request.DocumentNumber ?? string.Empty, currency, issued, request.TaxPointDate ?? issued, request.DueDate ?? issued.AddDays(request.PaymentTermDays ?? 0),
-                request.PaymentTermDays ?? (request.DueDate is { } due ? Math.Max(0, due.DayNumber - issued.DayNumber) : 0), conversion, request.IsReverseCharge, request.PrintLanguage,
+                legacyId, sellerId, customerId, request.DocumentNumber ?? string.Empty, currency, issued, request.TaxPointDate ?? issued, due,
+                request.PaymentTermDays ?? (request.DueDate is { } given ? Math.Max(0, given.DayNumber - issued.DayNumber) : 0), conversion, request.IsReverseCharge, request.PrintLanguage,
                 totalLines, total, accounting.Lines, accounting.Total, lines, rows)
             {
                 PrintedSeller = seller,
                 PrintedCustomer = customer,
                 PaymentMethod = method ?? owner.DefaultPaymentMethod,
                 Note = request.Note,
+                Instalments = instalments,
             };
             id = await _migration.ImportInvoiceAsync(invoice, cancellationToken).ConfigureAwait(false);
         }
@@ -251,6 +327,21 @@ public sealed class InvoicingLoading
         foreach (var difference in MigrationService.Differences(document))
         {
             mark("Invoicing.Legacy.TotalsDiffer", difference.Field);
+        }
+
+        if (document.Lines.Any(static l => l.UnitPrice is { } price && InvoiceCalculator.LineTotal(l.Quantity, price) != l.LineTotal))
+        {
+            mark("Invoicing.Legacy.UnitPriceDiffers", "lines");
+        }
+
+        // What confirming would refuse (PRD IP1, IP2), and a due date of the old document that is not the last instalment's, which the invoice takes.
+        if (instalments.Count > 0
+            && (instalments.Count is < InvoiceService.MinInstalments or > InvoiceService.MaxInstalments
+                || document.Instalments.Sum(static i => i.Amount) != Math.Round(total, 2, MidpointRounding.AwayFromZero)
+                || instalments.Any(i => i.DueDate < issued)
+                || (request.DueDate is { } oldDue && oldDue != document.DueDate)))
+        {
+            mark("Invoicing.Legacy.InstalmentsDiffer", "instalments");
         }
 
         if (corrected is not null && -corrected.CreditedTotal > corrected.GrandTotal)
@@ -402,7 +493,9 @@ public sealed class InvoicingLoading
         => (request.TotalLinesAccounting ?? (home ? totalLines : throw Refused("Eolent.Validation.Required", "totalLinesAccounting")),
             request.GrandTotalAccounting ?? (home ? total : throw Refused("Eolent.Validation.Required", "grandTotalAccounting")));
 
-    private sealed record Line(int? Position, string? Narration, decimal? Quantity, decimal? LineTotal, string? TaxRate, decimal? TaxRatePercent);
+    private sealed record Line(int? Position, string? Narration, decimal? Quantity, decimal? LineTotal, string? TaxRate, decimal? TaxRatePercent, string? Product, decimal? UnitPrice);
+
+    private sealed record Instalment(DateOnly? DueDate, decimal? Amount);
 
     private sealed record Row(decimal? RatePercent, decimal? Base, decimal? Vat, decimal? BaseAccounting, decimal? VatAccounting);
 
@@ -428,6 +521,7 @@ public sealed class InvoicingLoading
     {
         var lines = new List<LegacyLine>();
         var rates = new Dictionary<string, TaxRate>(StringComparer.Ordinal);
+        var products = new Dictionary<string, Guid>(StringComparer.Ordinal);
         foreach (var line in Parse<Line>(json, "lines"))
         {
             if (line.TaxRate is null || line.LineTotal is not { } total)
@@ -445,10 +539,35 @@ public sealed class InvoicingLoading
                 rates[line.TaxRate] = rate = await _rates.FindByLegacyIdAsync(line.TaxRate, cancellationToken).ConfigureAwait(false) ?? throw Refused("Invoicing.Legacy.TaxRateNotLoaded", "lines");
             }
 
-            lines.Add(new LegacyLine(line.Position ?? lines.Count + 1, line.Narration ?? string.Empty, line.Quantity ?? 1m, total, rate.Id, line.TaxRatePercent ?? rate.RatePercent));
+            Guid? productId = null;
+            if (!string.IsNullOrWhiteSpace(line.Product))
+            {
+                if (!products.TryGetValue(line.Product, out var found))
+                {
+                    products[line.Product] = found = await _catalog.FindProductByLegacyIdAsync(line.Product, cancellationToken).ConfigureAwait(false) ?? throw Refused("Invoicing.Legacy.ProductNotLoaded", "lines");
+                }
+
+                productId = found;
+            }
+
+            lines.Add(new LegacyLine(line.Position ?? lines.Count + 1, line.Narration ?? string.Empty, line.Quantity ?? 1m, total, rate.Id, line.TaxRatePercent ?? rate.RatePercent)
+            {
+                UnitPrice = line.UnitPrice,
+                ProductId = productId,
+            });
         }
 
         return lines;
+    }
+
+    private static List<LegacyInstalment> Instalments(string json)
+        => [.. Parse<Instalment>(json, "instalments").Select(static i => i is { DueDate: { } day, Amount: { } amount } ? new LegacyInstalment(day, amount) : throw Refused("Eolent.Validation.Required", "instalments"))];
+
+    // A text as it is stored: trimmed, null when blank; too long for its column refuses the row.
+    private static string? Text(string? value, int max, string field)
+    {
+        var text = value?.Trim();
+        return string.IsNullOrEmpty(text) ? null : text.Length > max ? throw Refused("Eolent.Validation.TooLong", field) : text;
     }
 
     private static List<LegacyVatRow> Rows(string? json, bool home)

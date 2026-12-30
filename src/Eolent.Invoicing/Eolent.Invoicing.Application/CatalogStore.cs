@@ -27,6 +27,9 @@ public interface ICatalogStore
     /// <summary>The products by name; the deactivated ones only with <paramref name="includeDeactivated"/>; the text is part of the name or the SKU when given.</summary>
     Task<IReadOnlyList<Product>> ListProductsAsync(bool includeDeactivated, string? text, int limit, CancellationToken cancellationToken);
 
+    /// <summary>The id of the product loaded with this legacy identifier (PRD G1), or null.</summary>
+    Task<Guid?> FindProductByLegacyIdAsync(string legacyId, CancellationToken cancellationToken);
+
     /// <summary>The id of the product with this SKU, or null.</summary>
     Task<Guid?> FindProductBySkuAsync(string sku, CancellationToken cancellationToken);
 

@@ -41,11 +41,13 @@ public abstract class LoadContract : IDisposable
               "fields": { "companyId": { "ref": "Parties.Company", "column": "firm" }, "defaultCurrency": { "value": "CZK" }, "invoiceNumberFormat": { "value": "{yyyy}{counter:0000}" },
                 "creditNoteNumberFormat": { "value": "CN{counter:000}" }, "iban": { "column": "iban" } } },
             { "target": "Invoicing.TaxRate", "from": "rates", "key": ["id"], "fields": { "name": { "column": "name" }, "ratePercent": { "column": "percent" } } },
+            { "target": "Invoicing.Unit", "from": "units", "key": ["id"], "fields": { "name": { "column": "name" }, "deactivated": { "column": "closed" } } },
+            { "target": "Invoicing.Product", "from": "goods", "key": ["id"], "fields": { "name": { "column": "name" }, "sku": { "column": "code" }, "unitId": { "ref": "Invoicing.Unit", "column": "unit" } } },
             { "target": "Invoicing.Invoice", "from": "bills", "key": ["id"],
               "fields": {
                 "sellerId": { "ref": "Invoicing.Seller", "column": "seller" }, "customerCompanyId": { "ref": "Parties.Company", "column": "buyer" }, "documentNumber": { "column": "no" },
                 "issueDate": { "column": "issued" }, "dueDate": { "column": "due" }, "totalLines": { "column": "net" }, "grandTotal": { "column": "total" }, "lines": { "column": "lines" }, "vatRows": { "column": "vat" },
-                "customerName": { "column": "printedName" }, "customerTaxNumber": { "column": "printedTax" }, "customerAddressLine1": { "column": "printedAddress" },
+                "instalments": { "column": "parts" }, "customerName": { "column": "printedName" }, "customerTaxNumber": { "column": "printedTax" }, "customerAddressLine1": { "column": "printedAddress" },
                 "sellerName": { "column": "printedSeller" } } },
             { "target": "Invoicing.Invoice", "from": "credits", "alias": "credits", "key": ["id"],
               "fields": {
@@ -110,6 +112,8 @@ public abstract class LoadContract : IDisposable
         Write("firms", new { id = 1, name = "Our Shop", reg = "111", street = "Long 1", city = "Brno" }, new { id = 2, name = "Buyer today", reg = "222", street = "New 2", city = "Praha" });
         Write("sellers", new { id = 1, firm = 1, iban = "CZ65 0800 0000 1920 0014 5399" });
         Write("rates", new { id = 1, name = "Basic", percent = 21 });
+        Write("units", new { id = 1, name = "pcs", closed = false });
+        Write("goods", new { id = 1, name = "Bolt", code = "B-1", unit = 1 });
         Write("bills",
             Bill(1, "20240007", "2024-03-05", 100m, 21m, printedName: "Buyer as printed", printedTax: "CZ-OLD-9", printedAddress: "Old 7, Olomouc", printedSeller: "Our Shop as printed"),
             Bill(2, "20250003", "2025-01-10", 200m, 42m),
@@ -119,6 +123,27 @@ public abstract class LoadContract : IDisposable
             Bill(6, "manual-1", "2025-01-14", 1m, 0.21m, printedTax: "CZ1"));
         Write("credits", Credit(1, 1, "CN004", 10m, 2.1m), Credit(2, 2, "CN005", 500m, 105m), Credit(3, 5, "CN006", 1m, 0.21m));
     }
+
+    // An invoice of 100 + 21 with one line of these fields, and its instalments.
+    private static object Detailed(int id, string no, object line, string? due = null, params (string Day, decimal Amount)[] parts)
+        => new
+        {
+            id,
+            seller = 1,
+            buyer = 2,
+            no,
+            issued = "2025-03-01",
+            due,
+            net = 100m,
+            total = 121m,
+            currency = "CZK",
+            lines = JsonSerializer.Serialize(new[] { line }),
+            vat = Vat(100m, 21m),
+            parts = parts.Length == 0 ? null : JsonSerializer.Serialize(parts.Select(static p => new { dueDate = p.Day, amount = p.Amount })),
+        };
+
+    private static object Sold(decimal quantity, decimal? unitPrice, string? product = "old:goods:1")
+        => new { narration = "Bolts", quantity, unitPrice, product, lineTotal = 100m, taxRate = "old:rates:1" };
 
     private Task<LoadResult> RunAsync(IServiceProvider host) => LoadRunner.RunAsync(host, new LoadRequest { Mapping = LoadMapping.Parse(Mapping), Source = new FolderLoadSource(_folder), TenantId = Tenant, Key = Key });
 
@@ -198,6 +223,51 @@ public abstract class LoadContract : IDisposable
         Assert.Equal(5, (await DocumentsAsync(host)).Count);
         Assert.Equal(-12.1m, (await DocumentsAsync(host)).Single(static d => d.LegacyId == "old:bills:1").CreditedTotal);
         Assert.Equal((7L, 4L, 5L), await LastAsync());
+    }
+
+    [Fact]
+    [Trait("requirement", "G2")]
+    [Trait("requirement", "G3")]
+    [Trait("requirement", "G10")]
+    [Trait("requirement", "G11")]
+    public async Task Lines_bring_their_product_quantity_and_price_and_an_invoice_its_instalments_and_no_amount_is_computed_again()
+    {
+        await using var host = await HostAsync();
+        WriteSample();
+        Write("units", new { id = 1, name = "pcs", closed = false }, new { id = 2, name = "box", closed = true });
+        Write("goods", new { id = 1, name = "Bolt", code = "B-1", unit = 1 }, new { id = 2, name = "Nut", code = "N-1", unit = 2 }, new { id = 3, name = "Bolt again", code = "B-1", unit = 1 });
+        Write("bills",
+            Detailed(10, "A1", Sold(4m, 25m), due: "2025-04-01", parts: [("2025-03-15", 60.5m), ("2025-04-01", 60.5m)]),
+            Detailed(11, "A2", Sold(3m, 33.333m)),
+            Detailed(12, "A3", Sold(1m, null, product: "old:goods:2"), due: "2025-03-20", parts: [("2025-03-15", 60m), ("2025-04-15", 60m)]),
+            Detailed(13, "A4", Sold(1m, 100m, product: "old:goods:9")),
+            Detailed(14, "A5", Sold(1m, 100m), parts: [("2025-03-15", 60m), ("2025-03-15", 61m)]),
+            Detailed(15, "A6", Sold(1m, 100m), parts: [("2025-03-15", 121m), ("2025-04-15", 0m)]));
+        Write("credits");
+
+        var result = await RunAsync(host);
+
+        Assert.Equal(
+            Sorted(["old:bills:13 Invoicing.Legacy.ProductNotLoaded", "old:bills:14 Eolent.Validation.Invalid", "old:bills:15 Eolent.Validation.Invalid", "old:goods:3 Invoicing.Product.SkuExists"]),
+            Sorted(result.Rejected.Select(static r => $"{r.LegacyId} {r.Code}")));
+        Assert.Equal(
+            Sorted(["old:bills:11 Invoicing.Legacy.UnitPriceDiffers lines", "old:bills:12 Invoicing.Legacy.InstalmentsDiffer instalments", "old:goods:2 Invoicing.Product.UnitNotActive unitId"]),
+            Sorted(result.Marked.Where(static m => m.Code != "Invoicing.Legacy.SnapshotOfToday").Select(static m => $"{m.LegacyId} {m.Code} {m.Field}")));
+
+        var documents = await InScopeAsync(host, static services => services.GetRequiredService<Context>().Set<Invoice>().AsNoTracking().Include(static i => i.Lines).Include(static i => i.Instalments).ToDictionaryAsync(static d => d.LegacyId!));
+        var products = await InScopeAsync(host, static services => services.GetRequiredService<Context>().Set<Product>().AsNoTracking().ToDictionaryAsync(static p => p.LegacyId!));
+        Assert.Equal(["old:goods:1", "old:goods:2"], Sorted(products.Keys));
+        (decimal, decimal?, decimal, Guid?) Line(string bill) => documents[bill].Lines.Select(static l => (l.Quantity, l.UnitPrice, l.LineTotal, l.ProductId)).Single();
+        Assert.Equal((4m, 25m, 100m, products["old:goods:1"].Id), Line("old:bills:10"));
+        Assert.Equal((3m, 33.33m, 100m, products["old:goods:1"].Id), Line("old:bills:11"));
+        Assert.Equal((1m, null, 100m, products["old:goods:2"].Id), Line("old:bills:12"));
+        Assert.Equal(["2025-03-15 60.50", "2025-04-01 60.50"], documents["old:bills:10"].Instalments.OrderBy(static i => i.DueDate).Select(static i => string.Create(CultureInfo.InvariantCulture, $"{i.DueDate:yyyy-MM-dd} {i.Amount:0.00}")));
+        // The due date is the last instalment's, also where the old document said another.
+        Assert.Equal((new DateOnly(2025, 4, 1), new DateOnly(2025, 4, 15)), (documents["old:bills:10"].DueDate, documents["old:bills:12"].DueDate));
+
+        var second = await RunAsync(host);
+
+        Assert.All(second.Entries, static e => Assert.Equal((0, 0), (e.Created, e.Updated)));
     }
 
     [Fact]

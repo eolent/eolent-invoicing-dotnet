@@ -11,10 +11,17 @@ public sealed record LoadSeller(
 /// <summary>A tax rate of the old system.</summary>
 public sealed record LoadTaxRate(string? Name, decimal? RatePercent, DateOnly? ValidFrom = null, DateOnly? ValidTo = null, bool IsStandard = false, bool Deactivated = false, DateTimeOffset? CreatedAt = null);
 
+/// <summary>A unit of measurement of the old system.</summary>
+public sealed record LoadUnit(string? Name, bool Deactivated = false, DateTimeOffset? CreatedAt = null);
+
+/// <summary>A product of the old system; its unit is a loaded one.</summary>
+public sealed record LoadProduct(string? Name, Guid? UnitId, string? Sku = null, bool Deactivated = false, DateTimeOffset? CreatedAt = null);
+
 /// <summary>
 /// A confirmed invoice or credit note of the old system, with the figures it holds; nothing is recalculated. <see cref="Lines"/> and <see cref="VatRows"/> are JSON arrays in text, as one query of the old database gives
 /// them (<c>json_agg</c>, <c>FOR JSON</c>). A line has <c>position</c>, <c>narration</c>, <c>quantity</c>, <c>lineTotal</c>, <c>taxRate</c> (the legacy identifier of a loaded tax rate, <c>source:entry:key</c>) and may have
-/// <c>taxRatePercent</c>; a VAT row has <c>ratePercent</c>, <c>base</c>, <c>vat</c> and may have <c>baseAccounting</c> and <c>vatAccounting</c>. The <c>Seller…</c> and <c>Customer…</c> fields are the party as the old
+/// <c>taxRatePercent</c>, <c>product</c> (the legacy identifier of a loaded product) and <c>unitPrice</c> (kept to two decimals; where quantity times price does not give
+/// <c>lineTotal</c>, the total stays and the document is marked). <see cref="Instalments"/>, of an invoice only, is such an array too, each with <c>dueDate</c> and <c>amount</c>; a VAT row has <c>ratePercent</c>, <c>base</c>, <c>vat</c> and may have <c>baseAccounting</c> and <c>vatAccounting</c>. The <c>Seller…</c> and <c>Customer…</c> fields are the party as the old
 /// system printed it: with a name they are shown exactly, without one the party of today is taken and the document is marked. <see cref="PaymentsKnown"/> says whether the old system says what was paid of this invoice;
 /// without it the mapping says so by having payments or not. An invoice that nothing is known of has no payment state and is marked; it is never taken for unpaid.
 /// </summary>
@@ -26,4 +33,4 @@ public sealed record LoadInvoice(
     string? SellerName = null, string? SellerRegistrationNumber = null, string? SellerTaxNumber = null, string? SellerCountry = null, string? SellerEmail = null,
     string? SellerAddressLine1 = null, string? SellerAddressLine2 = null, string? SellerCity = null, string? SellerPostalCode = null,
     string? CustomerName = null, string? CustomerRegistrationNumber = null, string? CustomerTaxNumber = null, string? CustomerCountry = null, string? CustomerEmail = null,
-    string? CustomerAddressLine1 = null, string? CustomerAddressLine2 = null, string? CustomerCity = null, string? CustomerPostalCode = null);
+    string? CustomerAddressLine1 = null, string? CustomerAddressLine2 = null, string? CustomerCity = null, string? CustomerPostalCode = null, string? Instalments = null);

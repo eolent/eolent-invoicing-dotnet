@@ -184,6 +184,12 @@ public sealed class MigrationService : IInvoicingMigration
         }
 
         await RequireRatesAsync(invoice.Lines, cancellationToken).ConfigureAwait(false);
+        var instalments = invoice.Instalments.Select(static i => new LegacyInstalment(i.DueDate, Money(i.Amount))).ToList();
+        if (instalments.Any(static i => i.Amount <= 0m) || instalments.DistinctBy(static i => i.DueDate).Count() != instalments.Count)
+        {
+            throw new EolentValidationException([ValidationItem.Invalid("instalments")]);
+        }
+
         var now = _time.GetUtcNow();
         var loadedInvoice = new Invoice
         {
@@ -217,6 +223,12 @@ public sealed class MigrationService : IInvoicingMigration
         };
         _invoices.Add(loadedInvoice);
         AddStored(loadedInvoice, invoice.Lines, invoice.VatRows, now);
+        foreach (var instalment in instalments)
+        {
+            var added = new InvoiceInstalment { Id = _ids.NewId(), InvoiceId = loadedInvoice.Id, DueDate = instalment.DueDate, Amount = instalment.Amount };
+            loadedInvoice.Instalments.Add(added);
+            _invoices.AddInstalment(added);
+        }
         return await CommitLoadAsync(loadedInvoice, cancellationToken).ConfigureAwait(false);
     }
 
@@ -251,6 +263,8 @@ public sealed class MigrationService : IInvoicingMigration
                 Position = line.Position,
                 Narration = string.IsNullOrWhiteSpace(line.Narration) ? "-" : line.Narration.Trim(),
                 Quantity = line.Quantity,
+                UnitPrice = line.UnitPrice is { } price ? Money(price) : null,
+                ProductId = line.ProductId,
                 TaxRateId = line.TaxRateId,
                 TaxRatePercent = line.TaxRatePercent,
                 LineTotal = line.LineTotal,
@@ -402,6 +416,9 @@ public sealed class MigrationService : IInvoicingMigration
             }
         }
     }
+
+    // Stored amounts have two decimals (PRD G3); rounded here so that what is compared is what is stored.
+    private static decimal Money(decimal amount) => Math.Round(amount, 2, MidpointRounding.AwayFromZero);
 
     private static string Percent(decimal rate) => rate.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
 

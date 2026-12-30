@@ -36,6 +36,8 @@ internal sealed class MemoryCatalog : ICatalogStore
     public Task<IReadOnlyList<Product>> ListProductsAsync(bool includeDeactivated, string? text, int limit, CancellationToken cancellationToken)
         => Task.FromResult<IReadOnlyList<Product>>([.. Products.Where(p => (includeDeactivated || p.IsActive) && (text is null || p.Name.Contains(text, StringComparison.OrdinalIgnoreCase))).Take(limit)]);
 
+    public Task<Guid?> FindProductByLegacyIdAsync(string legacyId, CancellationToken cancellationToken) => Task.FromResult(Products.FirstOrDefault(r => r.LegacyId == legacyId)?.Id);
+
     public Task<Guid?> FindProductBySkuAsync(string sku, CancellationToken cancellationToken) => Task.FromResult(Products.FirstOrDefault(r => r.Sku == sku)?.Id);
 
     public Task<CustomerGroup?> GetGroupAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(Groups.SingleOrDefault(r => r.Id == id));

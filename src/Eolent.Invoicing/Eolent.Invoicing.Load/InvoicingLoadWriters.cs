@@ -11,7 +11,7 @@ namespace Eolent.Invoicing.Load;
 public static class InvoicingLoadWriters
 {
     /// <summary>
-    /// The writers of <c>Invoicing.Seller</c>, <c>Invoicing.TaxRate</c> and <c>Invoicing.Invoice</c> (credit notes are rows of the last one, with <c>documentType</c> <c>creditNote</c>). After a load the number series are raised
+    /// The writers of <c>Invoicing.Seller</c>, <c>Invoicing.TaxRate</c>, <c>Invoicing.Unit</c>, <c>Invoicing.Product</c> and <c>Invoicing.Invoice</c> (credit notes are rows of the last one, with <c>documentType</c> <c>creditNote</c>). After a load the number series are raised
     /// above the numbers that were loaded. Call it after <c>AddEolent</c>, <c>AddEolentLoad</c> and <c>AddPartiesLoadWriters</c>, in a load program only.
     /// </summary>
     public static IServiceCollection AddInvoicingLoadWriters(this IServiceCollection services)
@@ -35,6 +35,21 @@ public static class InvoicingLoadWriters
             Entity = "TaxRate",
             RecordType = typeof(TaxRate),
             Create = static (s, request, record, ct) => Loading(s).CreateTaxRateAsync(request, record.LegacyId, ct),
+        });
+        services.AddEolentLoadWriter(new LoadWriter<LoadUnit>
+        {
+            Module = "invoicing",
+            Entity = "Unit",
+            RecordType = typeof(Unit),
+            Create = static (s, request, record, ct) => Loading(s).CreateUnitAsync(request, record.LegacyId, ct),
+        });
+        services.AddEolentLoadWriter(new LoadWriter<LoadProduct>
+        {
+            Module = "invoicing",
+            Entity = "Product",
+            RecordType = typeof(Product),
+            MayMark = InvoicingLoading.ProductMarks,
+            Create = static (s, request, record, ct) => Loading(s).CreateProductAsync(request, record.LegacyId, record.Mark, ct),
         });
         services.AddEolentLoadWriter(new LoadWriter<LoadInvoice>
         {

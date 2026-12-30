@@ -576,7 +576,7 @@ public sealed class EfInvoiceStore : IInvoiceStore
     public void Discard(Invoice invoice)
     {
         ArgumentNullException.ThrowIfNull(invoice);
-        foreach (var entry in _context.ChangeTracker.Entries().Where(e => e.State == EntityState.Added && (e.Entity == invoice || e.Entity is InvoiceLine { } l && l.InvoiceId == invoice.Id || e.Entity is InvoiceVatRow { } r && r.InvoiceId == invoice.Id)).ToList())
+        foreach (var entry in _context.ChangeTracker.Entries().Where(e => e.State == EntityState.Added && (e.Entity == invoice || e.Entity is InvoiceLine { } l && l.InvoiceId == invoice.Id || e.Entity is InvoiceVatRow { } r && r.InvoiceId == invoice.Id || e.Entity is InvoiceInstalment { } x && x.InvoiceId == invoice.Id)).ToList())
         {
             entry.State = EntityState.Detached;
         }
@@ -808,6 +808,10 @@ public sealed class EfCatalogStore : ICatalogStore
 
         return await query.OrderBy(static p => p.Name).ThenBy(static p => p.Id).Take(limit).ToListAsync(cancellationToken).ConfigureAwait(false);
     }
+
+    /// <inheritdoc />
+    public async Task<Guid?> FindProductByLegacyIdAsync(string legacyId, CancellationToken cancellationToken)
+        => await _context.Set<Product>().AsNoTracking().Where(p => p.LegacyId == legacyId).Select(static p => (Guid?)p.Id).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
 
     /// <inheritdoc />
     public async Task<Guid?> FindProductBySkuAsync(string sku, CancellationToken cancellationToken)
