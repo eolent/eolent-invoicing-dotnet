@@ -527,7 +527,7 @@ public sealed class HttpTests : IDisposable
         Assert.Equal(5, seen.Distinct().Count());
         Assert.Equal([paid, partly, unknown], seen.Skip(2));
 
-        foreach (var wrong in new[] { "filter[paymentState]=late", "filter[unpaid]=false", "filter[overdue]=1", "asOf=tomorrow", "filter[dueDate][lt]=soon", "sort=dueDate,createdAt", "sort=createdAt" })
+        foreach (var wrong in new[] { "filter[paymentState]=late", "filter[unpaid]=false", "filter[overdue]=1", "asOf=tomorrow", "filter[dueDate][lt]=soon", "filter[dueDate]=2026-12-01,2026-12-02", "sort=dueDate,createdAt", "sort=createdAt" })
         {
             await ExpectAsync(await client.GetAsync("/api/v1/invoices?" + wrong), HttpStatusCode.BadRequest);
         }
@@ -672,6 +672,10 @@ public sealed class HttpTests : IDisposable
         {
             await SendAsync(HttpMethod.Put, url + "/instalments", wrong, HttpStatusCode.BadRequest);
         }
+
+        // A wrong day of the question is refused before anything is saved.
+        await SendAsync(HttpMethod.Put, url + "/instalments?asOf=tomorrow", Set(("2026-12-01", 60m), ("2027-01-01", 61m)), HttpStatusCode.BadRequest);
+        Assert.Equal(0, (await InvoicingHost.ReadAsync(await client.GetAsync(url))).GetProperty("instalments").GetArrayLength());
 
         await SendAsync(HttpMethod.Put, url + "/instalments", Set(("2026-12-01", 60m), ("2027-01-01", 61m)));
         Assert.Contains("Invoicing.Invoice.DueDateFromInstalments", await SendAsync(HttpMethod.Patch, url, new { dueDate = "2027-02-01" }, HttpStatusCode.BadRequest), StringComparison.Ordinal);

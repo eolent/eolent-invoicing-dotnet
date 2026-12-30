@@ -412,9 +412,10 @@ public static class InvoicingEndpoints
 
     private static async Task<IResult> CreateInvoiceAsync(HttpContext context, InvoiceService service)
     {
+        var asOf = AsOf(context);
         var invoice = await service.CreateAsync(await ReadBodyAsync<CreateInvoice>(context).ConfigureAwait(false), context.RequestAborted).ConfigureAwait(false);
         context.Response.SetETag(invoice);
-        return Results.Created($"/api/v1/invoices/{invoice.Id}", Show(invoice, AsOf(context)));
+        return Results.Created($"/api/v1/invoices/{invoice.Id}", Show(invoice, asOf));
     }
 
     private static async Task<IResult> GetInvoiceAsync(string invoiceId, HttpContext context, InvoiceService service)
@@ -426,6 +427,7 @@ public static class InvoicingEndpoints
 
     private static async Task<IResult> UpdateInvoiceAsync(string invoiceId, HttpContext context, InvoiceService service)
     {
+        var asOf = AsOf(context);
         var invoice = await service.GetRequiredAsync(ParseId(invoiceId), context.RequestAborted).ConfigureAwait(false);
 
         // The precondition comes before the body is looked at: a stale or missing If-Match is 412 or 428 whatever the body says.
@@ -433,7 +435,7 @@ public static class InvoicingEndpoints
         var patch = Patch.Read(await ReadPatchAsync(context).ConfigureAwait(false), InvoicePatchNames, InvoicePatchBooleans, InvoicePatchNumbers);
         await service.UpdateAsync(invoice, patch, context.RequestAborted).ConfigureAwait(false);
         context.Response.SetETag(invoice);
-        return Results.Ok(Show(invoice, AsOf(context)));
+        return Results.Ok(Show(invoice, asOf));
     }
 
     private static async Task<IResult> DeleteInvoiceAsync(string invoiceId, HttpContext context, InvoiceService service)
@@ -446,15 +448,17 @@ public static class InvoicingEndpoints
 
     private static async Task<IResult> ConfirmAsync(string invoiceId, HttpContext context, InvoiceService service)
     {
+        var asOf = AsOf(context);
         var invoice = await service.GetRequiredAsync(ParseId(invoiceId), context.RequestAborted).ConfigureAwait(false);
         context.Request.CheckIfMatch(invoice);
         await service.ConfirmAsync(invoice, context.RequestAborted).ConfigureAwait(false);
         context.Response.SetETag(invoice);
-        return Results.Ok(Show(invoice, AsOf(context)));
+        return Results.Ok(Show(invoice, asOf));
     }
 
     private static async Task<IResult> SetInstalmentsAsync(string invoiceId, HttpContext context, InvoiceService service)
     {
+        var asOf = AsOf(context);
         var invoice = await service.GetRequiredAsync(ParseId(invoiceId), context.RequestAborted).ConfigureAwait(false);
         context.Request.CheckIfMatch(invoice);
         InstalmentsBody? body;
@@ -469,7 +473,7 @@ public static class InvoicingEndpoints
 
         await service.SetInstalmentsAsync(invoice, body?.Instalments ?? throw new EolentValidationException([ValidationItem.Required("instalments")]), context.RequestAborted).ConfigureAwait(false);
         context.Response.SetETag(invoice);
-        return Results.Ok(Show(invoice, AsOf(context)));
+        return Results.Ok(Show(invoice, asOf));
     }
 
     private static async Task<IResult> PreviewAsync(string invoiceId, HttpContext context, InvoiceService service)
@@ -524,38 +528,42 @@ public static class InvoicingEndpoints
 
     private static async Task<IResult> DuplicateAsync(string invoiceId, HttpContext context, InvoiceService service)
     {
+        var asOf = AsOf(context);
         var source = await service.GetRequiredAsync(ParseId(invoiceId), context.RequestAborted).ConfigureAwait(false);
         var copy = await service.DuplicateAsync(source, context.RequestAborted).ConfigureAwait(false);
         context.Response.SetETag(copy);
-        return Results.Created($"/api/v1/invoices/{copy.Id}", Show(copy, AsOf(context)));
+        return Results.Created($"/api/v1/invoices/{copy.Id}", Show(copy, asOf));
     }
 
     private static async Task<IResult> AddLineAsync(string invoiceId, HttpContext context, InvoiceService service)
     {
+        var asOf = AsOf(context);
         var invoice = await service.GetRequiredAsync(ParseId(invoiceId), context.RequestAborted).ConfigureAwait(false);
         context.Request.CheckIfMatch(invoice);
         var line = await service.AddLineAsync(invoice, await ReadBodyAsync<CreateLine>(context).ConfigureAwait(false), context.RequestAborted).ConfigureAwait(false);
         context.Response.SetETag(invoice);
-        return Results.Created($"/api/v1/invoices/{invoice.Id}/lines/{line.Id}", Show(invoice, AsOf(context)));
+        return Results.Created($"/api/v1/invoices/{invoice.Id}/lines/{line.Id}", Show(invoice, asOf));
     }
 
     private static async Task<IResult> UpdateLineAsync(string invoiceId, string lineId, HttpContext context, InvoiceService service)
     {
+        var asOf = AsOf(context);
         var invoice = await service.GetRequiredAsync(ParseId(invoiceId), context.RequestAborted).ConfigureAwait(false);
         context.Request.CheckIfMatch(invoice);
         var patch = Patch.Read(await ReadPatchAsync(context).ConfigureAwait(false), LinePatchNames, null, LinePatchNumbers);
         await service.UpdateLineAsync(invoice, ParseId(lineId), patch, context.RequestAborted).ConfigureAwait(false);
         context.Response.SetETag(invoice);
-        return Results.Ok(Show(invoice, AsOf(context)));
+        return Results.Ok(Show(invoice, asOf));
     }
 
     private static async Task<IResult> DeleteLineAsync(string invoiceId, string lineId, HttpContext context, InvoiceService service)
     {
+        var asOf = AsOf(context);
         var invoice = await service.GetRequiredAsync(ParseId(invoiceId), context.RequestAborted).ConfigureAwait(false);
         context.Request.CheckIfMatch(invoice);
         await service.RemoveLineAsync(invoice, ParseId(lineId), context.RequestAborted).ConfigureAwait(false);
         context.Response.SetETag(invoice);
-        return Results.Ok(Show(invoice, AsOf(context)));
+        return Results.Ok(Show(invoice, asOf));
     }
 
     private static async Task<IResult> ListInvoicesAsync(HttpContext context, InvoiceService service, ListCursorCodec codec)
@@ -571,9 +579,9 @@ public static class InvoicingEndpoints
         var asOf = AsOf(context);
         Guid? One(string name) => request.Equal.TryGetValue(name, out var values) && values.Count == 1 && values[0] is Guid id ? id : null;
         string? Text(string name) => request.Equal.TryGetValue(name, out var values) && values.Count == 1 ? Convert.ToString(values[0], CultureInfo.InvariantCulture) : null;
-        DateOnly? Day(string name) => Text(name) is { } text
-            ? DateOnly.TryParseExact(text, "O", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day : throw new EolentValidationException([ValidationItem.InvalidParameter("filter[" + name + "]")])
-            : null;
+        DateOnly? Day(string name) => !request.Equal.ContainsKey(name)
+            ? null
+            : DateOnly.TryParseExact(Text(name), "O", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day : throw new EolentValidationException([ValidationItem.InvalidParameter("filter[" + name + "]")]);
         var status = Text("status");
         if (status is not (null or InvoiceStatuses.Draft or InvoiceStatuses.Confirmed))
         {
@@ -630,7 +638,7 @@ public static class InvoicingEndpoints
         return Results.Json(new InvoiceListResponse([.. page.Items.Select(i => Show(i, asOf, false))], next, total));
     }
 
-    // The day a question about overdue or due amounts is asked about (PRD L3): the client's, or today in UTC.
+    // The day a question about overdue or due amounts is asked about (PRD L3): the client's, or today in UTC. A write reads it first, so that a wrong one is refused before anything is saved.
     private static DateOnly AsOf(HttpContext context)
     {
         var text = context.Request.Query["asOf"];

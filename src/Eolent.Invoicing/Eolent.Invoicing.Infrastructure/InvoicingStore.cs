@@ -237,7 +237,7 @@ public sealed class InvoicingModel : IModuleModel
             invoice.HasIndex(static i => new { i.TenantId, i.CustomerCompanyId });
             invoice.HasIndex(static i => new { i.TenantId, i.TaxPointDate });
             invoice.HasIndex(static i => new { i.TenantId, i.CreatedAt });
-            invoice.HasIndex(static i => new { i.TenantId, i.DueDate });
+            invoice.HasIndex(static i => new { i.TenantId, i.DueDate }).HasFilter("\"Status\" = 'confirmed'");
             invoice.HasIndex(static i => new { i.TenantId, i.LegacyId }).IsUnique();
             invoice.ToTable(static t =>
             {
