@@ -100,6 +100,8 @@ public sealed class CreditNoteHttpTests : IDisposable
         Assert.Equal(0, (await ReadAsync(client, HttpMethod.Get, "/api/v1/credit-notes?filter[taxPointFrom]=2026-11-26", HttpStatusCode.OK)).Body.GetProperty("items").GetArrayLength());
         await SendAsync(client, HttpMethod.Get, "/api/v1/credit-notes?filter[status]=sent", HttpStatusCode.BadRequest);
         await SendAsync(client, HttpMethod.Get, "/api/v1/credit-notes?filter[status]=draft,confirmed", HttpStatusCode.BadRequest);
+        await SendAsync(client, HttpMethod.Get, "/api/v1/credit-notes?filter[status]=", HttpStatusCode.BadRequest);
+        await SendAsync(client, HttpMethod.Get, "/api/v1/credit-notes?filter[taxPointFrom]=", HttpStatusCode.BadRequest);
 
         // The invoice operations neither list nor find it.
         var id = confirmed.GetProperty("id").GetString();
