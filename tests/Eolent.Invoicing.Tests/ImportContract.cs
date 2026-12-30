@@ -23,6 +23,7 @@ public abstract class ImportContract
     protected abstract Action<DbContextOptionsBuilder> Database();
 
     [Fact]
+    [Trait("requirement", "IM1")]
     [Trait("requirement", "P1")]
     public async Task A_check_of_products_writes_nothing_and_an_existing_SKU_is_skipped()
     {
@@ -48,6 +49,7 @@ public abstract class ImportContract
     }
 
     [Fact]
+    [Trait("requirement", "IM1")]
     [Trait("requirement", "P1")]
     [Trait("requirement", "U1")]
     public async Task A_wrong_row_of_products_is_reported_with_its_column_and_nothing_is_created()
@@ -81,6 +83,7 @@ public abstract class ImportContract
     }
 
     [Fact]
+    [Trait("requirement", "IM1")]
     [Trait("requirement", "P3")]
     public async Task Prices_name_their_list_and_product_and_an_existing_price_is_skipped_and_not_changed()
     {
@@ -107,6 +110,7 @@ public abstract class ImportContract
     }
 
     [Fact]
+    [Trait("requirement", "IM1")]
     [Trait("requirement", "P3")]
     public async Task A_wrong_row_of_prices_is_reported_also_between_two_rows_of_one_request()
     {
@@ -141,6 +145,7 @@ public abstract class ImportContract
     }
 
     [Fact]
+    [Trait("requirement", "IM1")]
     [Trait("requirement", "X3")]
     public async Task An_import_needs_its_permission_and_names_nothing_to_a_caller_who_cannot_read_the_catalog()
     {
