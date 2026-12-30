@@ -78,6 +78,7 @@ public sealed class PdfParityTests
         foreach (var document in new[] { invoice, note })
         {
             document.PrintLanguage = language;
+            document.Snapshot = DocumentCopies.Write(DocumentCopies.Read(document.Snapshot!) with { Language = language });
             Assert.Equal(PageWords(InvoicePrint.Render(document)), DocumentWords(InvoicePdfContent.Of(document)));
         }
 

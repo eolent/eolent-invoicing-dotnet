@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Eolent.Invoicing.DataContract;
+using Eolent.Audit.Infrastructure;
+using Eolent.Files.Infrastructure;
 using Eolent.Invoicing.Infrastructure;
 using Eolent.Kernel.Data;
 using Eolent.Kernel.Data.PostgreSql;
@@ -41,7 +43,7 @@ public sealed class PostgreSqlFixture : IAsyncLifetime, IAsyncDisposable
     {
         var builder = new DbContextOptionsBuilder<SchemaContext>();
         builder.UseEolentPostgreSql(connectionString);
-        using var context = new SchemaContext(builder.Options, [new PartiesModel(), new InvoicingModel(), new MailModel()]);
+        using var context = new SchemaContext(builder.Options, [new PartiesModel(), new InvoicingModel(), new MailModel(), new FilesModel(), new AuditModel()]);
         context.Database.EnsureCreated();
     });
 }
@@ -68,7 +70,7 @@ public sealed class SqlServerFixture : IAsyncLifetime, IAsyncDisposable
     {
         var builder = new DbContextOptionsBuilder<SchemaContext>();
         builder.UseEolentSqlServer(connectionString);
-        using var context = new SchemaContext(builder.Options, [new PartiesModel(), new InvoicingModel(), new MailModel()]);
+        using var context = new SchemaContext(builder.Options, [new PartiesModel(), new InvoicingModel(), new MailModel(), new FilesModel(), new AuditModel()]);
         context.Database.EnsureCreated();
     });
 }

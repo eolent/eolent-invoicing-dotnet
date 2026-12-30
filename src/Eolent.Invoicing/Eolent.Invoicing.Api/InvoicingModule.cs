@@ -33,6 +33,11 @@ public sealed class InvoicingModule : EolentModule
         services.TryAddScoped<PrintLinkService>();
         services.TryAddScoped<ISellerStore, EfSellerStore>();
         services.TryAddScoped<ITaxRateStore, EfTaxRateStore>();
+        services.TryAddSingleton<IPrintLanguages, PrintLanguages>();
+        services.TryAddScoped<DocumentCopies>();
+        services.TryAddScoped<IIssuedFileStore, EfIssuedFileStore>();
+        services.TryAddScoped<IssuedFiles>();
+        services.TryAddScoped<IssuedDocumentService>();
         services.TryAddScoped<InvoiceService>();
         services.TryAddScoped<CreditNoteService>();
         services.TryAddScoped<SellerService>();

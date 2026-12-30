@@ -106,7 +106,7 @@ internal static class SendEndpoints
             ? new SendDocument()
             : await context.Request.ReadFromJsonAsync<SendDocument>(context.RequestAborted).ConfigureAwait(false) ?? new SendDocument();
         var sentBy = Guid.TryParse(context.User.FindFirst(EolentClaims.Subject)?.Value, out var subject) ? subject : Guid.Empty;
-        var send = await sends.SendAsync(document, request, () => InvoiceMail.Compose(document, context.RequestServices), sentBy, context.RequestAborted).ConfigureAwait(false);
+        var send = await sends.SendAsync(document, request, () => InvoiceMail.ComposeAsync(document, context.RequestServices, context.RequestAborted), sentBy, context.RequestAborted).ConfigureAwait(false);
         return Results.Json(Show(send), statusCode: StatusCodes.Status202Accepted);
     }
 

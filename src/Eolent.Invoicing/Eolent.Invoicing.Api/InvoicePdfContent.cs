@@ -19,16 +19,17 @@ internal static class InvoicePdfContent
     internal static PrintedDocument Of(Invoice invoice)
     {
         var snapshot = JsonSerializer.Deserialize<InvoiceSnapshot>(invoice.Snapshot ?? throw new InvalidOperationException("Only a confirmed invoice is printed."), SnapshotJson)!;
-        var (code, t) = InvoicePrintLabels.ForTag(invoice.PrintLanguage);
+        var (code, t) = InvoicePrintLabels.ForTag(snapshot.Language ?? invoice.PrintLanguage);
         var credit = invoice.IsCreditNote;
         var title = $"{t[credit ? "creditNote.title" : "title"]} {invoice.DocumentNumber}";
-        var variableSymbol = credit ? invoice.CorrectedDocumentNumber ?? throw new InvalidOperationException("A credit note is printed with the number of its invoice.") : invoice.DocumentNumber!;
+        var corrected = snapshot.CorrectedDocumentNumber ?? invoice.CorrectedDocumentNumber;
+        var variableSymbol = credit ? corrected ?? throw new InvalidOperationException("A credit note is printed with the number of its invoice.") : invoice.DocumentNumber!;
 
         List<PrintedBlock> blocks = [new PrintedParties([Party(t["seller"], snapshot.Seller, t), Party(t["customer"], snapshot.Customer, t)])];
         List<PrintedFact> facts = [new(t["issued"], PrintFormat.Date(invoice.IssueDate)), new(t[credit ? "creditNote.date" : "taxpoint"], PrintFormat.Date(invoice.TaxPointDate))];
         if (credit)
         {
-            facts.Add(new(t["creditNote.corrects"], invoice.CorrectedDocumentNumber!));
+            facts.Add(new(t["creditNote.corrects"], corrected!));
             facts.Add(new(t["creditNote.reason"], invoice.Reason ?? string.Empty));
         }
         else

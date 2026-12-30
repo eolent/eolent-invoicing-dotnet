@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Eolent.Invoicing.Contracts;
@@ -57,7 +56,17 @@ public sealed record BankSnapshot(string Name, string? Iban, string? Swift, stri
 /// <param name="Seller">The seller.</param>
 /// <param name="Customer">The customer.</param>
 /// <param name="Bank">The bank account, or null.</param>
-public sealed record InvoiceSnapshot(PartySnapshot Seller, PartySnapshot Customer, BankSnapshot? Bank);
+/// <param name="Version">The version of the copy; null for one made before documents kept everything they show (PRD IS1).</param>
+/// <param name="Language">The language the document is printed in.</param>
+/// <param name="Layout">The layout version of the print.</param>
+/// <param name="CurrencyDecimals">The decimals of the currency.</param>
+/// <param name="AccountingCurrency">The accounting currency.</param>
+/// <param name="CorrectedDocumentNumber">The number of the corrected invoice, of a credit note.</param>
+/// <param name="Lines">What the product, unit and tax rate of each line were called.</param>
+/// <param name="CompletedLater">Whether the upgrade added what the copy lacked, from the records of that day (PRD IS4).</param>
+public sealed record InvoiceSnapshot(
+    PartySnapshot Seller, PartySnapshot Customer, BankSnapshot? Bank, int? Version = null, string? Language = null, string? Layout = null, int? CurrencyDecimals = null, string? AccountingCurrency = null,
+    string? CorrectedDocumentNumber = null, IReadOnlyList<LineSnapshot>? Lines = null, bool CompletedLater = false);
 
 /// <summary>A customer's credit position (PRD CL3).</summary>
 /// <param name="CustomerCompanyId">The customer.</param>
@@ -84,8 +93,6 @@ public sealed class InvoiceService : IInvoiceLookup
     /// <summary>The event type of a deleted draft.</summary>
     public const string Deleted = "invoicing.invoice.deleted";
 
-    private static readonly JsonSerializerOptions SnapshotJson = new(JsonSerializerDefaults.Web);
-
     private readonly IInvoiceStore _store;
     private readonly ISellerStore _sellers;
     private readonly ITaxRateStore _rates;
@@ -95,10 +102,11 @@ public sealed class InvoiceService : IInvoiceLookup
     private readonly IIdGenerator _ids;
     private readonly TimeProvider _time;
     private readonly IOutbox _outbox;
+    private readonly DocumentCopies _copies;
     private readonly CatalogService _catalog;
 
     /// <summary>Creates the service.</summary>
-    public InvoiceService(IInvoiceStore store, ISellerStore sellers, ITaxRateStore rates, ICompanyLookup companies, ISequenceAdmin sequences, IUnitOfWork unit, IIdGenerator ids, TimeProvider time, IOutbox outbox, CatalogService catalog)
+    public InvoiceService(IInvoiceStore store, ISellerStore sellers, ITaxRateStore rates, ICompanyLookup companies, ISequenceAdmin sequences, IUnitOfWork unit, IIdGenerator ids, TimeProvider time, IOutbox outbox, CatalogService catalog, DocumentCopies copies)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(sellers);
@@ -120,6 +128,8 @@ public sealed class InvoiceService : IInvoiceLookup
         _ids = ids;
         _time = time;
         _outbox = outbox;
+        ArgumentNullException.ThrowIfNull(copies);
+        _copies = copies;
     }
 
     private DateOnly Today => DateOnly.FromDateTime(_time.GetUtcNow().UtcDateTime);
@@ -635,9 +645,12 @@ public sealed class InvoiceService : IInvoiceLookup
         invoice.GrandTotal = totals.GrandTotal;
         invoice.TotalLinesAccounting = totals.TotalLinesAccounting;
         invoice.GrandTotalAccounting = totals.GrandTotalAccounting;
-        invoice.Snapshot = JsonSerializer.Serialize(
+        invoice.Snapshot = DocumentCopies.Write(await _copies.CompleteAsync(
+            invoice,
             new InvoiceSnapshot(Party(sellerParty), Party(customer), bank is null ? null : new BankSnapshot(bank.Name, bank.Iban, bank.Swift, bank.AccountNumber)),
-            SnapshotJson);
+            null,
+            seller.AccountingCurrency,
+            cancellationToken).ConfigureAwait(false));
         invoice.SnapshotSource = SnapshotSources.Confirmation;
 
         // The sequence of the series (one per year when the format has {yyyy}) is created when it is first needed, in this unit of work; the data layer takes the number inside the save.

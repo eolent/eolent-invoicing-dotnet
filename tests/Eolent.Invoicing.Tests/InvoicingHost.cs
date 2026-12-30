@@ -91,6 +91,9 @@ public sealed class InvoicingHost : IAsyncDisposable
 
     private readonly Tenants _tenants = new();
 
+    /// <summary>Where the files module keeps the stored PDFs of this host.</summary>
+    public string Files { get; } = System.IO.Directory.CreateTempSubdirectory("eolent-invoicing-files-").FullName;
+
     /// <summary>Suspends a tenant: every request in it, and every print link of it, is refused from now on.</summary>
     public void Suspend(Guid tenantId) => _tenants.Suspend(tenantId);
 
@@ -108,7 +111,15 @@ public sealed class InvoicingHost : IAsyncDisposable
         builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
         builder.Logging.AddProvider(new CaptureAll(Logs));
         builder.Configuration["Parties:TombstoneSecret"] = "test-secret-of-the-installation";
-        builder.Services.AddEolent(modules => modules.AddModule(new PartiesModule()).AddModule(new InvoicingModule { AcceptsPaymentState = true }));
+        builder.Services.AddEolent(modules =>
+        {
+            modules.AddModule(new PartiesModule()).AddModule(new InvoicingModule { AcceptsPaymentState = true });
+            if (pdf)
+            {
+                // The PDF package requires the files module (PRD IS3), which requires the audit log.
+                modules.AddModule(new Eolent.Files.Api.FilesModule(new Eolent.Files.Application.FilesOptions { Folder = Files })).AddModule(new Eolent.Audit.Api.AuditModule());
+            }
+        });
         // An import records one entry of the audit log, so the host needs an audit trail; this one only keeps what it is told.
         builder.Services.AddSingleton<IAuditTrail>(new Imports(RecordedImports));
         if (mail)
@@ -137,6 +148,12 @@ public sealed class InvoicingHost : IAsyncDisposable
         builder.Services.AddSingleton<ISettingStore, InMemorySettingStore>();
         builder.Services.AddEolentSettings();
         builder.Services.AddEolentListQueries();
+        if (pdf)
+        {
+            // The files module records every opening of a stored file (IAuditTrail above stays the one that hears of imports).
+            builder.Services.AddEolentAudit();
+        }
+
         var database = Guid.NewGuid().ToString();
         builder.Services.AddEolentData<Context>((_, options) =>
         {

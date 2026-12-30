@@ -67,7 +67,7 @@ public sealed class InvoiceSendService(IInvoiceSendStore sends, ICatalogStore ca
     /// Queues the e-mail and writes its trace in one unit of work, so a refused or failed request sends nothing. The recipients and the message are checked before <paramref name="compose"/> makes the file.
     /// The document does not change.
     /// </summary>
-    public async Task<InvoiceSend> SendAsync(Invoice document, SendDocument request, Func<SendContent> compose, Guid sentBy, CancellationToken cancellationToken)
+    public async Task<InvoiceSend> SendAsync(Invoice document, SendDocument request, Func<Task<SendContent>> compose, Guid sentBy, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(request);
@@ -86,7 +86,7 @@ public sealed class InvoiceSendService(IInvoiceSendStore sends, ICatalogStore ca
             throw new EolentValidationException([ValidationItem.Invalid("/message")]);
         }
 
-        var content = compose();
+        var content = await compose().ConfigureAwait(false);
         if (content.Pdf.Length > MailLimits.MaxAttachmentBytes)
         {
             throw EolentException.Of("Invoicing.Send.FileTooLarge", 409);

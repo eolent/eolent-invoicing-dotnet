@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Eolent.Invoicing.Api;
 using Eolent.Invoicing.Application;
 using Eolent.Invoicing.Domain;
 using Eolent.Kernel.Errors;
@@ -241,13 +242,15 @@ public sealed class ServiceTests
 
     internal sealed class Fixture
     {
+        public DocumentCopies Copies { get; }
+
         public Fixture()
         {
             Unit = new Unit(Invoices, Sequences, Events);
             Catalog = new CatalogService(CatalogStore, Unit, new Ids(), new Clock(), Companies);
-            Invoicing = new InvoiceService(Invoices, SellerStore, RateStore, Companies, Sequences, Unit, new Ids(), new Clock(), Events, Catalog);
+            Invoicing = new InvoiceService(Invoices, SellerStore, RateStore, Companies, Sequences, Unit, new Ids(), new Clock(), Events, Catalog, Copies = new DocumentCopies(CatalogStore, RateStore, new PrintLanguages()));
             SellerService = new SellerService(SellerStore, Companies, Unit, new Ids(), new Clock(), Events, Invoices);
-            CreditNotes = new CreditNoteService(Invoices, SellerStore, Sequences, Unit, new Ids(), new Clock(), Events);
+            CreditNotes = new CreditNoteService(Invoices, SellerStore, Sequences, Unit, new Ids(), new Clock(), Events, Copies);
             RateService = new TaxRateService(RateStore, Unit, new Ids(), new Clock());
             Seller = new Seller { Id = Guid.CreateVersion7(), CompanyId = SellerCompany, DefaultCurrency = "CZK", AccountingCurrency = "CZK", DefaultPaymentTermDays = 14, DefaultPrintLanguage = "cs" };
             Seller.Series.Add(new NumberSeries { Id = Guid.CreateVersion7(), SellerId = Seller.Id, Format = "{yyyy}{counter:0000}", FirstCounter = 1 });

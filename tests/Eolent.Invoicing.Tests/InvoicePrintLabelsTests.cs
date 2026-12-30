@@ -1,6 +1,7 @@
 using System.Linq;
 using System.Threading.Tasks;
 using Eolent.Invoicing.Api;
+using Eolent.Invoicing.Application;
 using Fixture = Eolent.Invoicing.Tests.ServiceTests.Fixture;
 
 namespace Eolent.Invoicing.Tests;
@@ -71,7 +72,8 @@ public sealed class InvoicePrintLabelsTests
     {
         var f = new Fixture();
         var invoice = await f.ConfirmedAsync();
-        invoice.PrintLanguage = language;
+        // The page is in the language the document keeps (PRD IS1).
+        invoice.Snapshot = DocumentCopies.Write(DocumentCopies.Read(invoice.Snapshot!) with { Language = language });
         var page = InvoicePrint.Render(invoice);
         Assert.Contains($"<html lang=\"{lang}\">", page, System.StringComparison.Ordinal);
         Assert.Contains(title + invoice.DocumentNumber, page, System.StringComparison.Ordinal);

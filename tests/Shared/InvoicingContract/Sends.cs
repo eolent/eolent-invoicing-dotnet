@@ -76,6 +76,7 @@ public abstract partial class InvoicingDataContract
             services.AddEolentSettings();
             services.AddEolentDataProtection(new EolentDataProtectionOptions { ApplicationName = "invoicing-contract", KeysPath = Path.Combine(Path.GetTempPath(), "eolent-invoicing-contract-" + database) });
             services.AddEolentOutbox();
+            services.AddEolentAudit();
             services.AddEolentInvoicingPdf();
         }, mail: true);
         await using var scope = host.CreateAsyncScope();
@@ -90,7 +91,7 @@ public abstract partial class InvoicingDataContract
         await using var scope = host.CreateAsyncScope();
         var services = scope.ServiceProvider;
         var document = await services.GetRequiredService<InvoiceService>().GetRequiredAsync(invoice, CancellationToken.None);
-        return await services.GetRequiredService<InvoiceSendService>().SendAsync(document, new SendDocument(recipients.Length == 0 ? null : recipients), () => InvoiceMail.Compose(document, services), Guid.NewGuid(), CancellationToken.None);
+        return await services.GetRequiredService<InvoiceSendService>().SendAsync(document, new SendDocument(recipients.Length == 0 ? null : recipients), () => InvoiceMail.ComposeAsync(document, services, CancellationToken.None), Guid.NewGuid(), CancellationToken.None);
     }
 
     private static async Task<List<InvoiceSend>> SendsAsync(ServiceProvider host, Guid? invoice = null, string? recipient = null, int limit = 50, SendPosition? after = null)

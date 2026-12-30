@@ -50,7 +50,8 @@ public sealed record CreditNoteResponse(
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     DateTimeOffset? ConfirmedAt,
-    decimal DiscountPercent);
+    decimal DiscountPercent,
+    InvoiceSnapshot? Snapshot);
 
 /// <summary>The envelope of a list of credit notes; the items carry no lines.</summary>
 public sealed record CreditNoteListResponse(IReadOnlyList<CreditNoteResponse> Items, string? NextCursor, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? TotalCount = null);
@@ -147,7 +148,7 @@ public static class CreditNoteEndpoints
     private static async Task<IResult> PdfAsync(string creditNoteId, HttpContext context, CreditNoteService service)
     {
         var note = await service.GetRequiredAsync(ParseId(creditNoteId), context.RequestAborted).ConfigureAwait(false);
-        return note.IsDraft ? throw EolentException.Of("Invoicing.CreditNote.NotConfirmed", 409) : InvoicePdfResponse.Of(note, context);
+        return note.IsDraft ? throw EolentException.Of("Invoicing.CreditNote.NotConfirmed", 409) : await InvoicePdfResponse.OfAsync(note, context).ConfigureAwait(false);
     }
 
     private static async Task<IResult> CreatePrintLinkAsync(string creditNoteId, HttpContext context, CreditNoteService service, PrintLinkService links)
@@ -168,7 +169,7 @@ public static class CreditNoteEndpoints
             n.Id, n.Status, n.DocumentNumber, n.CorrectsInvoiceId!.Value, n.CorrectedDocumentNumber, n.SellerId, n.CustomerCompanyId, n.Currency, n.IssueDate, n.TaxPointDate, n.PrintLanguage, n.IsReverseCharge, n.PaymentMethod, n.Reason, n.Note, n.ConversionRate,
             draft?.Totals.TotalLines ?? n.TotalLines, draft?.Totals.GrandTotal ?? n.GrandTotal, draft?.Totals.TotalLinesAccounting ?? n.TotalLinesAccounting, draft?.Totals.GrandTotalAccounting ?? n.GrandTotalAccounting,
             [.. lines.Select((l, i) => new CreditNoteLineResponse(l.Id, l.Position, l.CorrectsLineId, l.ProductId, l.Narration, l.Quantity, l.UnitPrice, l.TaxRateId, l.TaxRatePercent, draft?.LineTotals[i] ?? l.LineTotal, l.DiscountPercent))],
-            rows, n.Version, n.CreatedAt, n.UpdatedAt, n.ConfirmedAt, n.DiscountPercent);
+            rows, n.Version, n.CreatedAt, n.UpdatedAt, n.ConfirmedAt, n.DiscountPercent, InvoicingEndpoints.CopyOf(n, withLines));
     }
 
     // A draft is shown with what a confirmation now would store (CN10).
@@ -238,6 +239,7 @@ public static class CreditNoteEndpoints
         var note = await service.GetRequiredAsync(ParseId(creditNoteId), context.RequestAborted).ConfigureAwait(false);
         context.Request.CheckIfMatch(note);
         await service.ConfirmAsync(note, context.RequestAborted).ConfigureAwait(false);
+        await InvoicePdfResponse.KeepAsync(note, context).ConfigureAwait(false);
         context.Response.SetETag(note);
         return Results.Ok(Show(note, null));
     }

@@ -51,6 +51,13 @@ public sealed record LegacyVatRow(decimal RatePercent, decimal Base, decimal Vat
 public sealed record LegacyParty(
     string Name, string? RegistrationNumber, string? TaxNumber, string? Country, string? Email, string? AddressLine1, string? AddressLine2, string? City, string? PostalCode, string? Region);
 
+/// <summary>The payment account the old system printed on an invoice (PRD IS5).</summary>
+/// <param name="Name">The name of the account or of the bank.</param>
+/// <param name="Iban">The IBAN.</param>
+/// <param name="Swift">The SWIFT or BIC code.</param>
+/// <param name="AccountNumber">The number in the national form.</param>
+public sealed record LegacyBank(string? Name, string? Iban, string? Swift, string? AccountNumber);
+
 /// <summary>A confirmed invoice of the old system, to be loaded as it is (PRD G2 to G4): its number, its stored totals and VAT rows are kept; nothing is recomputed.</summary>
 /// <param name="LegacyId">The identifier in the old system, prefixed with the system.</param>
 /// <param name="SellerId">The seller in this module (a loaded one).</param>
@@ -95,6 +102,9 @@ public sealed record LegacyInvoice(
 
     /// <summary>The customer as the old system printed it, shown exactly; null takes the company of today.</summary>
     public LegacyParty? PrintedCustomer { get; init; }
+
+    /// <summary>The payment account the old system printed; null prints none.</summary>
+    public LegacyBank? PrintedBank { get; init; }
 
     /// <summary>The note of the document.</summary>
     public string? Note { get; init; }

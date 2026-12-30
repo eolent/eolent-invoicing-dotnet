@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
-using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
 using Eolent.Invoicing.Application;
 using Eolent.Invoicing.Domain;
 using Eolent.Kernel.Mail;
@@ -10,13 +11,12 @@ namespace Eolent.Invoicing.Api;
 /// <summary>The e-mail of a confirmed document (PRD PD3): its words in the print language, the seller's address for replies and the PDF.</summary>
 internal static class InvoiceMail
 {
-    private static readonly JsonSerializerOptions SnapshotJson = new(JsonSerializerDefaults.Web);
-
-    internal static SendContent Compose(Invoice document, IServiceProvider services)
+    internal static async Task<SendContent> ComposeAsync(Invoice document, IServiceProvider services, CancellationToken cancellationToken)
     {
-        var pdf = InvoicePdfResponse.Render(document, services);
-        var seller = JsonSerializer.Deserialize<InvoiceSnapshot>(document.Snapshot!, SnapshotJson)!.Seller;
-        var (_, t) = InvoicePrintLabels.ForTag(document.PrintLanguage);
+        var pdf = await InvoicePdfResponse.ContentAsync(document, services, cancellationToken).ConfigureAwait(false);
+        var snapshot = DocumentCopies.Read(document.Snapshot!);
+        var seller = snapshot.Seller;
+        var (_, t) = InvoicePrintLabels.ForTag(snapshot.Language ?? document.PrintLanguage);
         var prefix = document.IsCreditNote ? "mail.creditNote." : "mail.";
 
         // A subject is one line: a line break or another control character in a name becomes a space.

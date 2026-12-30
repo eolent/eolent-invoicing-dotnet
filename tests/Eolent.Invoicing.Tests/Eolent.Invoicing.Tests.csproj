@@ -23,6 +23,7 @@
     <PackageReference Include="Eolent.Parties" />
     <!-- The mail module: the data contract sends through it, with a transport that records instead of a server. -->
     <PackageReference Include="Eolent.Mail" />
+    <PackageReference Include="Eolent.Audit" />
     <!-- The kernel's test-only packages (NuGet development dependencies, hub ADR 0013): the test token issuer, and a real PostgreSQL and SQL Server in Docker for the data contract. -->
     <PackageReference Include="Eolent.Kernel.Testing" />
     <PackageReference Include="Eolent.Kernel.Testing.Data.PostgreSql" />

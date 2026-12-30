@@ -3505,6 +3505,296 @@
                           },
                           "discountPercent": {
                             "type": "number"
+                          },
+                          "snapshot": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "seller": {
+                                "type": "object",
+                                "properties": {
+                                  "companyId": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "registrationNumber": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "taxNumber": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "country": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "email": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "address": {
+                                    "type": [
+                                      "object",
+                                      "null"
+                                    ],
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "format": "uuid"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      },
+                                      "line1": {
+                                        "type": "string"
+                                      },
+                                      "line2": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "city": {
+                                        "type": "string"
+                                      },
+                                      "postalCode": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "region": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "country": {
+                                        "type": "string"
+                                      },
+                                      "isPrimary": {
+                                        "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "type",
+                                      "line1",
+                                      "line2",
+                                      "city",
+                                      "postalCode",
+                                      "region",
+                                      "country",
+                                      "isPrimary"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "companyId",
+                                  "name",
+                                  "registrationNumber",
+                                  "taxNumber",
+                                  "country",
+                                  "email",
+                                  "address"
+                                ]
+                              },
+                              "customer": {
+                                "type": "object",
+                                "properties": {
+                                  "companyId": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "registrationNumber": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "taxNumber": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "country": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "email": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "address": {
+                                    "$ref": "#/properties/items/items/properties/snapshot/properties/seller/properties/address"
+                                  }
+                                },
+                                "required": [
+                                  "companyId",
+                                  "name",
+                                  "registrationNumber",
+                                  "taxNumber",
+                                  "country",
+                                  "email",
+                                  "address"
+                                ]
+                              },
+                              "bank": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "properties": {
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "iban": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "swift": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "accountNumber": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "name",
+                                  "iban",
+                                  "swift",
+                                  "accountNumber"
+                                ]
+                              },
+                              "version": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ],
+                                "default": null
+                              },
+                              "language": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "default": null
+                              },
+                              "layout": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "default": null
+                              },
+                              "currencyDecimals": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ],
+                                "default": null
+                              },
+                              "accountingCurrency": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "default": null
+                              },
+                              "correctedDocumentNumber": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "default": null
+                              },
+                              "lines": {
+                                "type": [
+                                  "array",
+                                  "null"
+                                ],
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "lineId": {
+                                      "type": "string",
+                                      "format": "uuid"
+                                    },
+                                    "productCode": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "productName": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "unit": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "taxRateName": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "lineId",
+                                    "productCode",
+                                    "productName",
+                                    "unit",
+                                    "taxRateName"
+                                  ]
+                                },
+                                "default": null
+                              },
+                              "completedLater": {
+                                "type": "boolean",
+                                "default": false
+                              }
+                            },
+                            "required": [
+                              "seller",
+                              "customer",
+                              "bank"
+                            ]
                           }
                         },
                         "required": [
@@ -3534,7 +3824,8 @@
                           "createdAt",
                           "updatedAt",
                           "confirmedAt",
-                          "discountPercent"
+                          "discountPercent",
+                          "snapshot"
                         ]
                       }
                     },
@@ -3945,6 +4236,296 @@
                     },
                     "discountPercent": {
                       "type": "number"
+                    },
+                    "snapshot": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "seller": {
+                          "type": "object",
+                          "properties": {
+                            "companyId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "registrationNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "taxNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "country": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "email": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "address": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "type": {
+                                  "type": "string"
+                                },
+                                "line1": {
+                                  "type": "string"
+                                },
+                                "line2": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "city": {
+                                  "type": "string"
+                                },
+                                "postalCode": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "region": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "country": {
+                                  "type": "string"
+                                },
+                                "isPrimary": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "type",
+                                "line1",
+                                "line2",
+                                "city",
+                                "postalCode",
+                                "region",
+                                "country",
+                                "isPrimary"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "companyId",
+                            "name",
+                            "registrationNumber",
+                            "taxNumber",
+                            "country",
+                            "email",
+                            "address"
+                          ]
+                        },
+                        "customer": {
+                          "type": "object",
+                          "properties": {
+                            "companyId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "registrationNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "taxNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "country": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "email": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "address": {
+                              "$ref": "#/properties/snapshot/properties/seller/properties/address"
+                            }
+                          },
+                          "required": [
+                            "companyId",
+                            "name",
+                            "registrationNumber",
+                            "taxNumber",
+                            "country",
+                            "email",
+                            "address"
+                          ]
+                        },
+                        "bank": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "iban": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "swift": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "accountNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "iban",
+                            "swift",
+                            "accountNumber"
+                          ]
+                        },
+                        "version": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "language": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "layout": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "currencyDecimals": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "accountingCurrency": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "correctedDocumentNumber": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "lines": {
+                          "type": [
+                            "array",
+                            "null"
+                          ],
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "lineId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "productCode": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "productName": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "unit": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "taxRateName": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "lineId",
+                              "productCode",
+                              "productName",
+                              "unit",
+                              "taxRateName"
+                            ]
+                          },
+                          "default": null
+                        },
+                        "completedLater": {
+                          "type": "boolean",
+                          "default": false
+                        }
+                      },
+                      "required": [
+                        "seller",
+                        "customer",
+                        "bank"
+                      ]
                     }
                   },
                   "required": [
@@ -3974,7 +4555,8 @@
                     "createdAt",
                     "updatedAt",
                     "confirmedAt",
-                    "discountPercent"
+                    "discountPercent",
+                    "snapshot"
                   ]
                 }
               }
@@ -4457,6 +5039,296 @@
                     },
                     "discountPercent": {
                       "type": "number"
+                    },
+                    "snapshot": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "seller": {
+                          "type": "object",
+                          "properties": {
+                            "companyId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "registrationNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "taxNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "country": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "email": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "address": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "type": {
+                                  "type": "string"
+                                },
+                                "line1": {
+                                  "type": "string"
+                                },
+                                "line2": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "city": {
+                                  "type": "string"
+                                },
+                                "postalCode": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "region": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "country": {
+                                  "type": "string"
+                                },
+                                "isPrimary": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "type",
+                                "line1",
+                                "line2",
+                                "city",
+                                "postalCode",
+                                "region",
+                                "country",
+                                "isPrimary"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "companyId",
+                            "name",
+                            "registrationNumber",
+                            "taxNumber",
+                            "country",
+                            "email",
+                            "address"
+                          ]
+                        },
+                        "customer": {
+                          "type": "object",
+                          "properties": {
+                            "companyId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "registrationNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "taxNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "country": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "email": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "address": {
+                              "$ref": "#/properties/snapshot/properties/seller/properties/address"
+                            }
+                          },
+                          "required": [
+                            "companyId",
+                            "name",
+                            "registrationNumber",
+                            "taxNumber",
+                            "country",
+                            "email",
+                            "address"
+                          ]
+                        },
+                        "bank": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "iban": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "swift": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "accountNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "iban",
+                            "swift",
+                            "accountNumber"
+                          ]
+                        },
+                        "version": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "language": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "layout": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "currencyDecimals": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "accountingCurrency": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "correctedDocumentNumber": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "lines": {
+                          "type": [
+                            "array",
+                            "null"
+                          ],
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "lineId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "productCode": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "productName": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "unit": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "taxRateName": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "lineId",
+                              "productCode",
+                              "productName",
+                              "unit",
+                              "taxRateName"
+                            ]
+                          },
+                          "default": null
+                        },
+                        "completedLater": {
+                          "type": "boolean",
+                          "default": false
+                        }
+                      },
+                      "required": [
+                        "seller",
+                        "customer",
+                        "bank"
+                      ]
                     }
                   },
                   "required": [
@@ -4486,7 +5358,8 @@
                     "createdAt",
                     "updatedAt",
                     "confirmedAt",
-                    "discountPercent"
+                    "discountPercent",
+                    "snapshot"
                   ]
                 }
               }
@@ -5034,6 +5907,296 @@
                     },
                     "discountPercent": {
                       "type": "number"
+                    },
+                    "snapshot": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "seller": {
+                          "type": "object",
+                          "properties": {
+                            "companyId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "registrationNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "taxNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "country": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "email": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "address": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "type": {
+                                  "type": "string"
+                                },
+                                "line1": {
+                                  "type": "string"
+                                },
+                                "line2": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "city": {
+                                  "type": "string"
+                                },
+                                "postalCode": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "region": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "country": {
+                                  "type": "string"
+                                },
+                                "isPrimary": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "type",
+                                "line1",
+                                "line2",
+                                "city",
+                                "postalCode",
+                                "region",
+                                "country",
+                                "isPrimary"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "companyId",
+                            "name",
+                            "registrationNumber",
+                            "taxNumber",
+                            "country",
+                            "email",
+                            "address"
+                          ]
+                        },
+                        "customer": {
+                          "type": "object",
+                          "properties": {
+                            "companyId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "registrationNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "taxNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "country": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "email": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "address": {
+                              "$ref": "#/properties/snapshot/properties/seller/properties/address"
+                            }
+                          },
+                          "required": [
+                            "companyId",
+                            "name",
+                            "registrationNumber",
+                            "taxNumber",
+                            "country",
+                            "email",
+                            "address"
+                          ]
+                        },
+                        "bank": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "iban": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "swift": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "accountNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "iban",
+                            "swift",
+                            "accountNumber"
+                          ]
+                        },
+                        "version": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "language": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "layout": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "currencyDecimals": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "accountingCurrency": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "correctedDocumentNumber": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "lines": {
+                          "type": [
+                            "array",
+                            "null"
+                          ],
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "lineId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "productCode": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "productName": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "unit": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "taxRateName": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "lineId",
+                              "productCode",
+                              "productName",
+                              "unit",
+                              "taxRateName"
+                            ]
+                          },
+                          "default": null
+                        },
+                        "completedLater": {
+                          "type": "boolean",
+                          "default": false
+                        }
+                      },
+                      "required": [
+                        "seller",
+                        "customer",
+                        "bank"
+                      ]
                     }
                   },
                   "required": [
@@ -5063,7 +6226,8 @@
                     "createdAt",
                     "updatedAt",
                     "confirmedAt",
-                    "discountPercent"
+                    "discountPercent",
+                    "snapshot"
                   ]
                 }
               }
@@ -7607,6 +8771,296 @@
                               "null"
                             ],
                             "format": "date"
+                          },
+                          "snapshot": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "seller": {
+                                "type": "object",
+                                "properties": {
+                                  "companyId": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "registrationNumber": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "taxNumber": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "country": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "email": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "address": {
+                                    "type": [
+                                      "object",
+                                      "null"
+                                    ],
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "format": "uuid"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      },
+                                      "line1": {
+                                        "type": "string"
+                                      },
+                                      "line2": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "city": {
+                                        "type": "string"
+                                      },
+                                      "postalCode": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "region": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "country": {
+                                        "type": "string"
+                                      },
+                                      "isPrimary": {
+                                        "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "type",
+                                      "line1",
+                                      "line2",
+                                      "city",
+                                      "postalCode",
+                                      "region",
+                                      "country",
+                                      "isPrimary"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "companyId",
+                                  "name",
+                                  "registrationNumber",
+                                  "taxNumber",
+                                  "country",
+                                  "email",
+                                  "address"
+                                ]
+                              },
+                              "customer": {
+                                "type": "object",
+                                "properties": {
+                                  "companyId": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "registrationNumber": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "taxNumber": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "country": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "email": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "address": {
+                                    "$ref": "#/properties/items/items/properties/snapshot/properties/seller/properties/address"
+                                  }
+                                },
+                                "required": [
+                                  "companyId",
+                                  "name",
+                                  "registrationNumber",
+                                  "taxNumber",
+                                  "country",
+                                  "email",
+                                  "address"
+                                ]
+                              },
+                              "bank": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "properties": {
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "iban": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "swift": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "accountNumber": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "name",
+                                  "iban",
+                                  "swift",
+                                  "accountNumber"
+                                ]
+                              },
+                              "version": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ],
+                                "default": null
+                              },
+                              "language": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "default": null
+                              },
+                              "layout": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "default": null
+                              },
+                              "currencyDecimals": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ],
+                                "default": null
+                              },
+                              "accountingCurrency": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "default": null
+                              },
+                              "correctedDocumentNumber": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "default": null
+                              },
+                              "lines": {
+                                "type": [
+                                  "array",
+                                  "null"
+                                ],
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "lineId": {
+                                      "type": "string",
+                                      "format": "uuid"
+                                    },
+                                    "productCode": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "productName": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "unit": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "taxRateName": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "lineId",
+                                    "productCode",
+                                    "productName",
+                                    "unit",
+                                    "taxRateName"
+                                  ]
+                                },
+                                "default": null
+                              },
+                              "completedLater": {
+                                "type": "boolean",
+                                "default": false
+                              }
+                            },
+                            "required": [
+                              "seller",
+                              "customer",
+                              "bank"
+                            ]
                           }
                         },
                         "required": [
@@ -7649,7 +9103,8 @@
                           "subtotal",
                           "instalments",
                           "amountDue",
-                          "nextDueDate"
+                          "nextDueDate",
+                          "snapshot"
                         ]
                       }
                     },
@@ -8193,6 +9648,296 @@
                         "null"
                       ],
                       "format": "date"
+                    },
+                    "snapshot": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "seller": {
+                          "type": "object",
+                          "properties": {
+                            "companyId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "registrationNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "taxNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "country": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "email": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "address": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "type": {
+                                  "type": "string"
+                                },
+                                "line1": {
+                                  "type": "string"
+                                },
+                                "line2": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "city": {
+                                  "type": "string"
+                                },
+                                "postalCode": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "region": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "country": {
+                                  "type": "string"
+                                },
+                                "isPrimary": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "type",
+                                "line1",
+                                "line2",
+                                "city",
+                                "postalCode",
+                                "region",
+                                "country",
+                                "isPrimary"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "companyId",
+                            "name",
+                            "registrationNumber",
+                            "taxNumber",
+                            "country",
+                            "email",
+                            "address"
+                          ]
+                        },
+                        "customer": {
+                          "type": "object",
+                          "properties": {
+                            "companyId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "registrationNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "taxNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "country": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "email": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "address": {
+                              "$ref": "#/properties/snapshot/properties/seller/properties/address"
+                            }
+                          },
+                          "required": [
+                            "companyId",
+                            "name",
+                            "registrationNumber",
+                            "taxNumber",
+                            "country",
+                            "email",
+                            "address"
+                          ]
+                        },
+                        "bank": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "iban": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "swift": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "accountNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "iban",
+                            "swift",
+                            "accountNumber"
+                          ]
+                        },
+                        "version": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "language": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "layout": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "currencyDecimals": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "accountingCurrency": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "correctedDocumentNumber": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "lines": {
+                          "type": [
+                            "array",
+                            "null"
+                          ],
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "lineId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "productCode": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "productName": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "unit": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "taxRateName": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "lineId",
+                              "productCode",
+                              "productName",
+                              "unit",
+                              "taxRateName"
+                            ]
+                          },
+                          "default": null
+                        },
+                        "completedLater": {
+                          "type": "boolean",
+                          "default": false
+                        }
+                      },
+                      "required": [
+                        "seller",
+                        "customer",
+                        "bank"
+                      ]
                     }
                   },
                   "required": [
@@ -8235,7 +9980,8 @@
                     "subtotal",
                     "instalments",
                     "amountDue",
-                    "nextDueDate"
+                    "nextDueDate",
+                    "snapshot"
                   ]
                 }
               }
@@ -8774,6 +10520,296 @@
                         "null"
                       ],
                       "format": "date"
+                    },
+                    "snapshot": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "seller": {
+                          "type": "object",
+                          "properties": {
+                            "companyId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "registrationNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "taxNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "country": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "email": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "address": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "type": {
+                                  "type": "string"
+                                },
+                                "line1": {
+                                  "type": "string"
+                                },
+                                "line2": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "city": {
+                                  "type": "string"
+                                },
+                                "postalCode": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "region": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "country": {
+                                  "type": "string"
+                                },
+                                "isPrimary": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "type",
+                                "line1",
+                                "line2",
+                                "city",
+                                "postalCode",
+                                "region",
+                                "country",
+                                "isPrimary"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "companyId",
+                            "name",
+                            "registrationNumber",
+                            "taxNumber",
+                            "country",
+                            "email",
+                            "address"
+                          ]
+                        },
+                        "customer": {
+                          "type": "object",
+                          "properties": {
+                            "companyId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "registrationNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "taxNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "country": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "email": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "address": {
+                              "$ref": "#/properties/snapshot/properties/seller/properties/address"
+                            }
+                          },
+                          "required": [
+                            "companyId",
+                            "name",
+                            "registrationNumber",
+                            "taxNumber",
+                            "country",
+                            "email",
+                            "address"
+                          ]
+                        },
+                        "bank": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "iban": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "swift": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "accountNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "iban",
+                            "swift",
+                            "accountNumber"
+                          ]
+                        },
+                        "version": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "language": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "layout": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "currencyDecimals": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "accountingCurrency": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "correctedDocumentNumber": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "lines": {
+                          "type": [
+                            "array",
+                            "null"
+                          ],
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "lineId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "productCode": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "productName": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "unit": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "taxRateName": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "lineId",
+                              "productCode",
+                              "productName",
+                              "unit",
+                              "taxRateName"
+                            ]
+                          },
+                          "default": null
+                        },
+                        "completedLater": {
+                          "type": "boolean",
+                          "default": false
+                        }
+                      },
+                      "required": [
+                        "seller",
+                        "customer",
+                        "bank"
+                      ]
                     }
                   },
                   "required": [
@@ -8816,7 +10852,8 @@
                     "subtotal",
                     "instalments",
                     "amountDue",
-                    "nextDueDate"
+                    "nextDueDate",
+                    "snapshot"
                   ]
                 }
               }
@@ -9442,6 +11479,296 @@
                         "null"
                       ],
                       "format": "date"
+                    },
+                    "snapshot": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "seller": {
+                          "type": "object",
+                          "properties": {
+                            "companyId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "registrationNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "taxNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "country": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "email": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "address": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "type": {
+                                  "type": "string"
+                                },
+                                "line1": {
+                                  "type": "string"
+                                },
+                                "line2": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "city": {
+                                  "type": "string"
+                                },
+                                "postalCode": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "region": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "country": {
+                                  "type": "string"
+                                },
+                                "isPrimary": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "type",
+                                "line1",
+                                "line2",
+                                "city",
+                                "postalCode",
+                                "region",
+                                "country",
+                                "isPrimary"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "companyId",
+                            "name",
+                            "registrationNumber",
+                            "taxNumber",
+                            "country",
+                            "email",
+                            "address"
+                          ]
+                        },
+                        "customer": {
+                          "type": "object",
+                          "properties": {
+                            "companyId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "registrationNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "taxNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "country": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "email": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "address": {
+                              "$ref": "#/properties/snapshot/properties/seller/properties/address"
+                            }
+                          },
+                          "required": [
+                            "companyId",
+                            "name",
+                            "registrationNumber",
+                            "taxNumber",
+                            "country",
+                            "email",
+                            "address"
+                          ]
+                        },
+                        "bank": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "iban": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "swift": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "accountNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "iban",
+                            "swift",
+                            "accountNumber"
+                          ]
+                        },
+                        "version": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "language": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "layout": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "currencyDecimals": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "accountingCurrency": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "correctedDocumentNumber": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "lines": {
+                          "type": [
+                            "array",
+                            "null"
+                          ],
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "lineId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "productCode": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "productName": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "unit": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "taxRateName": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "lineId",
+                              "productCode",
+                              "productName",
+                              "unit",
+                              "taxRateName"
+                            ]
+                          },
+                          "default": null
+                        },
+                        "completedLater": {
+                          "type": "boolean",
+                          "default": false
+                        }
+                      },
+                      "required": [
+                        "seller",
+                        "customer",
+                        "bank"
+                      ]
                     }
                   },
                   "required": [
@@ -9484,7 +11811,8 @@
                     "subtotal",
                     "instalments",
                     "amountDue",
-                    "nextDueDate"
+                    "nextDueDate",
+                    "snapshot"
                   ]
                 }
               }
@@ -10143,6 +12471,296 @@
                         "null"
                       ],
                       "format": "date"
+                    },
+                    "snapshot": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "seller": {
+                          "type": "object",
+                          "properties": {
+                            "companyId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "registrationNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "taxNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "country": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "email": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "address": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "type": {
+                                  "type": "string"
+                                },
+                                "line1": {
+                                  "type": "string"
+                                },
+                                "line2": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "city": {
+                                  "type": "string"
+                                },
+                                "postalCode": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "region": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "country": {
+                                  "type": "string"
+                                },
+                                "isPrimary": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "type",
+                                "line1",
+                                "line2",
+                                "city",
+                                "postalCode",
+                                "region",
+                                "country",
+                                "isPrimary"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "companyId",
+                            "name",
+                            "registrationNumber",
+                            "taxNumber",
+                            "country",
+                            "email",
+                            "address"
+                          ]
+                        },
+                        "customer": {
+                          "type": "object",
+                          "properties": {
+                            "companyId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "registrationNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "taxNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "country": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "email": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "address": {
+                              "$ref": "#/properties/snapshot/properties/seller/properties/address"
+                            }
+                          },
+                          "required": [
+                            "companyId",
+                            "name",
+                            "registrationNumber",
+                            "taxNumber",
+                            "country",
+                            "email",
+                            "address"
+                          ]
+                        },
+                        "bank": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "iban": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "swift": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "accountNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "iban",
+                            "swift",
+                            "accountNumber"
+                          ]
+                        },
+                        "version": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "language": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "layout": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "currencyDecimals": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "accountingCurrency": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "correctedDocumentNumber": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "lines": {
+                          "type": [
+                            "array",
+                            "null"
+                          ],
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "lineId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "productCode": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "productName": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "unit": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "taxRateName": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "lineId",
+                              "productCode",
+                              "productName",
+                              "unit",
+                              "taxRateName"
+                            ]
+                          },
+                          "default": null
+                        },
+                        "completedLater": {
+                          "type": "boolean",
+                          "default": false
+                        }
+                      },
+                      "required": [
+                        "seller",
+                        "customer",
+                        "bank"
+                      ]
                     }
                   },
                   "required": [
@@ -10185,7 +12803,8 @@
                     "subtotal",
                     "instalments",
                     "amountDue",
-                    "nextDueDate"
+                    "nextDueDate",
+                    "snapshot"
                   ]
                 }
               }
@@ -10639,6 +13258,296 @@
                     },
                     "discountPercent": {
                       "type": "number"
+                    },
+                    "snapshot": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "seller": {
+                          "type": "object",
+                          "properties": {
+                            "companyId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "registrationNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "taxNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "country": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "email": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "address": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "type": {
+                                  "type": "string"
+                                },
+                                "line1": {
+                                  "type": "string"
+                                },
+                                "line2": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "city": {
+                                  "type": "string"
+                                },
+                                "postalCode": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "region": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "country": {
+                                  "type": "string"
+                                },
+                                "isPrimary": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "type",
+                                "line1",
+                                "line2",
+                                "city",
+                                "postalCode",
+                                "region",
+                                "country",
+                                "isPrimary"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "companyId",
+                            "name",
+                            "registrationNumber",
+                            "taxNumber",
+                            "country",
+                            "email",
+                            "address"
+                          ]
+                        },
+                        "customer": {
+                          "type": "object",
+                          "properties": {
+                            "companyId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "registrationNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "taxNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "country": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "email": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "address": {
+                              "$ref": "#/properties/snapshot/properties/seller/properties/address"
+                            }
+                          },
+                          "required": [
+                            "companyId",
+                            "name",
+                            "registrationNumber",
+                            "taxNumber",
+                            "country",
+                            "email",
+                            "address"
+                          ]
+                        },
+                        "bank": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "iban": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "swift": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "accountNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "iban",
+                            "swift",
+                            "accountNumber"
+                          ]
+                        },
+                        "version": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "language": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "layout": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "currencyDecimals": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "accountingCurrency": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "correctedDocumentNumber": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "lines": {
+                          "type": [
+                            "array",
+                            "null"
+                          ],
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "lineId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "productCode": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "productName": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "unit": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "taxRateName": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "lineId",
+                              "productCode",
+                              "productName",
+                              "unit",
+                              "taxRateName"
+                            ]
+                          },
+                          "default": null
+                        },
+                        "completedLater": {
+                          "type": "boolean",
+                          "default": false
+                        }
+                      },
+                      "required": [
+                        "seller",
+                        "customer",
+                        "bank"
+                      ]
                     }
                   },
                   "required": [
@@ -10668,7 +13577,8 @@
                     "createdAt",
                     "updatedAt",
                     "confirmedAt",
-                    "discountPercent"
+                    "discountPercent",
+                    "snapshot"
                   ]
                 }
               }
@@ -11121,6 +14031,296 @@
                         "null"
                       ],
                       "format": "date"
+                    },
+                    "snapshot": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "seller": {
+                          "type": "object",
+                          "properties": {
+                            "companyId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "registrationNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "taxNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "country": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "email": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "address": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "type": {
+                                  "type": "string"
+                                },
+                                "line1": {
+                                  "type": "string"
+                                },
+                                "line2": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "city": {
+                                  "type": "string"
+                                },
+                                "postalCode": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "region": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "country": {
+                                  "type": "string"
+                                },
+                                "isPrimary": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "type",
+                                "line1",
+                                "line2",
+                                "city",
+                                "postalCode",
+                                "region",
+                                "country",
+                                "isPrimary"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "companyId",
+                            "name",
+                            "registrationNumber",
+                            "taxNumber",
+                            "country",
+                            "email",
+                            "address"
+                          ]
+                        },
+                        "customer": {
+                          "type": "object",
+                          "properties": {
+                            "companyId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "registrationNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "taxNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "country": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "email": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "address": {
+                              "$ref": "#/properties/snapshot/properties/seller/properties/address"
+                            }
+                          },
+                          "required": [
+                            "companyId",
+                            "name",
+                            "registrationNumber",
+                            "taxNumber",
+                            "country",
+                            "email",
+                            "address"
+                          ]
+                        },
+                        "bank": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "iban": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "swift": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "accountNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "iban",
+                            "swift",
+                            "accountNumber"
+                          ]
+                        },
+                        "version": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "language": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "layout": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "currencyDecimals": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "accountingCurrency": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "correctedDocumentNumber": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "lines": {
+                          "type": [
+                            "array",
+                            "null"
+                          ],
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "lineId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "productCode": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "productName": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "unit": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "taxRateName": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "lineId",
+                              "productCode",
+                              "productName",
+                              "unit",
+                              "taxRateName"
+                            ]
+                          },
+                          "default": null
+                        },
+                        "completedLater": {
+                          "type": "boolean",
+                          "default": false
+                        }
+                      },
+                      "required": [
+                        "seller",
+                        "customer",
+                        "bank"
+                      ]
                     }
                   },
                   "required": [
@@ -11163,7 +14363,8 @@
                     "subtotal",
                     "instalments",
                     "amountDue",
-                    "nextDueDate"
+                    "nextDueDate",
+                    "snapshot"
                   ]
                 }
               }
@@ -11657,6 +14858,296 @@
                         "null"
                       ],
                       "format": "date"
+                    },
+                    "snapshot": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "seller": {
+                          "type": "object",
+                          "properties": {
+                            "companyId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "registrationNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "taxNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "country": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "email": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "address": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "type": {
+                                  "type": "string"
+                                },
+                                "line1": {
+                                  "type": "string"
+                                },
+                                "line2": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "city": {
+                                  "type": "string"
+                                },
+                                "postalCode": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "region": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "country": {
+                                  "type": "string"
+                                },
+                                "isPrimary": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "type",
+                                "line1",
+                                "line2",
+                                "city",
+                                "postalCode",
+                                "region",
+                                "country",
+                                "isPrimary"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "companyId",
+                            "name",
+                            "registrationNumber",
+                            "taxNumber",
+                            "country",
+                            "email",
+                            "address"
+                          ]
+                        },
+                        "customer": {
+                          "type": "object",
+                          "properties": {
+                            "companyId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "registrationNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "taxNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "country": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "email": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "address": {
+                              "$ref": "#/properties/snapshot/properties/seller/properties/address"
+                            }
+                          },
+                          "required": [
+                            "companyId",
+                            "name",
+                            "registrationNumber",
+                            "taxNumber",
+                            "country",
+                            "email",
+                            "address"
+                          ]
+                        },
+                        "bank": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "iban": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "swift": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "accountNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "iban",
+                            "swift",
+                            "accountNumber"
+                          ]
+                        },
+                        "version": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "language": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "layout": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "currencyDecimals": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "accountingCurrency": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "correctedDocumentNumber": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "lines": {
+                          "type": [
+                            "array",
+                            "null"
+                          ],
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "lineId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "productCode": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "productName": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "unit": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "taxRateName": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "lineId",
+                              "productCode",
+                              "productName",
+                              "unit",
+                              "taxRateName"
+                            ]
+                          },
+                          "default": null
+                        },
+                        "completedLater": {
+                          "type": "boolean",
+                          "default": false
+                        }
+                      },
+                      "required": [
+                        "seller",
+                        "customer",
+                        "bank"
+                      ]
                     }
                   },
                   "required": [
@@ -11699,7 +15190,8 @@
                     "subtotal",
                     "instalments",
                     "amountDue",
-                    "nextDueDate"
+                    "nextDueDate",
+                    "snapshot"
                   ]
                 }
               }
@@ -12226,6 +15718,296 @@
                         "null"
                       ],
                       "format": "date"
+                    },
+                    "snapshot": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "seller": {
+                          "type": "object",
+                          "properties": {
+                            "companyId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "registrationNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "taxNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "country": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "email": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "address": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "type": {
+                                  "type": "string"
+                                },
+                                "line1": {
+                                  "type": "string"
+                                },
+                                "line2": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "city": {
+                                  "type": "string"
+                                },
+                                "postalCode": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "region": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "country": {
+                                  "type": "string"
+                                },
+                                "isPrimary": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "type",
+                                "line1",
+                                "line2",
+                                "city",
+                                "postalCode",
+                                "region",
+                                "country",
+                                "isPrimary"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "companyId",
+                            "name",
+                            "registrationNumber",
+                            "taxNumber",
+                            "country",
+                            "email",
+                            "address"
+                          ]
+                        },
+                        "customer": {
+                          "type": "object",
+                          "properties": {
+                            "companyId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "registrationNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "taxNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "country": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "email": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "address": {
+                              "$ref": "#/properties/snapshot/properties/seller/properties/address"
+                            }
+                          },
+                          "required": [
+                            "companyId",
+                            "name",
+                            "registrationNumber",
+                            "taxNumber",
+                            "country",
+                            "email",
+                            "address"
+                          ]
+                        },
+                        "bank": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "iban": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "swift": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "accountNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "iban",
+                            "swift",
+                            "accountNumber"
+                          ]
+                        },
+                        "version": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "language": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "layout": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "currencyDecimals": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "accountingCurrency": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "correctedDocumentNumber": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "lines": {
+                          "type": [
+                            "array",
+                            "null"
+                          ],
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "lineId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "productCode": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "productName": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "unit": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "taxRateName": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "lineId",
+                              "productCode",
+                              "productName",
+                              "unit",
+                              "taxRateName"
+                            ]
+                          },
+                          "default": null
+                        },
+                        "completedLater": {
+                          "type": "boolean",
+                          "default": false
+                        }
+                      },
+                      "required": [
+                        "seller",
+                        "customer",
+                        "bank"
+                      ]
                     }
                   },
                   "required": [
@@ -12268,7 +16050,8 @@
                     "subtotal",
                     "instalments",
                     "amountDue",
-                    "nextDueDate"
+                    "nextDueDate",
+                    "snapshot"
                   ]
                 }
               }
@@ -12747,6 +16530,296 @@
                         "null"
                       ],
                       "format": "date"
+                    },
+                    "snapshot": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "seller": {
+                          "type": "object",
+                          "properties": {
+                            "companyId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "registrationNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "taxNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "country": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "email": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "address": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "type": {
+                                  "type": "string"
+                                },
+                                "line1": {
+                                  "type": "string"
+                                },
+                                "line2": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "city": {
+                                  "type": "string"
+                                },
+                                "postalCode": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "region": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "country": {
+                                  "type": "string"
+                                },
+                                "isPrimary": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "type",
+                                "line1",
+                                "line2",
+                                "city",
+                                "postalCode",
+                                "region",
+                                "country",
+                                "isPrimary"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "companyId",
+                            "name",
+                            "registrationNumber",
+                            "taxNumber",
+                            "country",
+                            "email",
+                            "address"
+                          ]
+                        },
+                        "customer": {
+                          "type": "object",
+                          "properties": {
+                            "companyId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "registrationNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "taxNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "country": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "email": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "address": {
+                              "$ref": "#/properties/snapshot/properties/seller/properties/address"
+                            }
+                          },
+                          "required": [
+                            "companyId",
+                            "name",
+                            "registrationNumber",
+                            "taxNumber",
+                            "country",
+                            "email",
+                            "address"
+                          ]
+                        },
+                        "bank": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "iban": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "swift": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "accountNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "iban",
+                            "swift",
+                            "accountNumber"
+                          ]
+                        },
+                        "version": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "language": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "layout": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "currencyDecimals": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "accountingCurrency": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "correctedDocumentNumber": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "lines": {
+                          "type": [
+                            "array",
+                            "null"
+                          ],
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "lineId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "productCode": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "productName": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "unit": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "taxRateName": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "lineId",
+                              "productCode",
+                              "productName",
+                              "unit",
+                              "taxRateName"
+                            ]
+                          },
+                          "default": null
+                        },
+                        "completedLater": {
+                          "type": "boolean",
+                          "default": false
+                        }
+                      },
+                      "required": [
+                        "seller",
+                        "customer",
+                        "bank"
+                      ]
                     }
                   },
                   "required": [
@@ -12789,7 +16862,8 @@
                     "subtotal",
                     "instalments",
                     "amountDue",
-                    "nextDueDate"
+                    "nextDueDate",
+                    "snapshot"
                   ]
                 }
               }
@@ -13353,6 +17427,296 @@
                         "null"
                       ],
                       "format": "date"
+                    },
+                    "snapshot": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "seller": {
+                          "type": "object",
+                          "properties": {
+                            "companyId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "registrationNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "taxNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "country": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "email": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "address": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "type": {
+                                  "type": "string"
+                                },
+                                "line1": {
+                                  "type": "string"
+                                },
+                                "line2": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "city": {
+                                  "type": "string"
+                                },
+                                "postalCode": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "region": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "country": {
+                                  "type": "string"
+                                },
+                                "isPrimary": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "type",
+                                "line1",
+                                "line2",
+                                "city",
+                                "postalCode",
+                                "region",
+                                "country",
+                                "isPrimary"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "companyId",
+                            "name",
+                            "registrationNumber",
+                            "taxNumber",
+                            "country",
+                            "email",
+                            "address"
+                          ]
+                        },
+                        "customer": {
+                          "type": "object",
+                          "properties": {
+                            "companyId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "registrationNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "taxNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "country": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "email": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "address": {
+                              "$ref": "#/properties/snapshot/properties/seller/properties/address"
+                            }
+                          },
+                          "required": [
+                            "companyId",
+                            "name",
+                            "registrationNumber",
+                            "taxNumber",
+                            "country",
+                            "email",
+                            "address"
+                          ]
+                        },
+                        "bank": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "iban": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "swift": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "accountNumber": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "iban",
+                            "swift",
+                            "accountNumber"
+                          ]
+                        },
+                        "version": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "language": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "layout": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "currencyDecimals": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "accountingCurrency": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "correctedDocumentNumber": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "lines": {
+                          "type": [
+                            "array",
+                            "null"
+                          ],
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "lineId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "productCode": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "productName": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "unit": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "taxRateName": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "lineId",
+                              "productCode",
+                              "productName",
+                              "unit",
+                              "taxRateName"
+                            ]
+                          },
+                          "default": null
+                        },
+                        "completedLater": {
+                          "type": "boolean",
+                          "default": false
+                        }
+                      },
+                      "required": [
+                        "seller",
+                        "customer",
+                        "bank"
+                      ]
                     }
                   },
                   "required": [
@@ -13395,7 +17759,8 @@
                     "subtotal",
                     "instalments",
                     "amountDue",
-                    "nextDueDate"
+                    "nextDueDate",
+                    "snapshot"
                   ]
                 }
               }
@@ -14150,6 +18515,76 @@
           },
           "404": {
             "description": "The resource does not exist or is not visible to the caller.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/issued-documents/actions/complete": {
+      "post": {
+        "operationId": "invoicingIssuedDocumentsComplete",
+        "tags": [
+          "invoicing"
+        ],
+        "summary": "Complete documents issued before they kept their own copy, at most 100 a call: add what a snapshot lacks and, with the PDF package, store the missing PDF. Repeat until nothing remains.",
+        "x-eolent-permission": "Invoicing.IssuedDocuments.Complete",
+        "x-eolent-tenancy": "tenantScoped",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Complete documents issued before they kept their own copy, at most 100 a call: add what a snapshot lacks and, with the PDF package, store the missing PDF. Repeat until nothing remains.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "completed": {
+                      "type": "integer"
+                    },
+                    "remaining": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "completed",
+                    "remaining"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is malformed or fails validation, or a tenant is required.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller lacks the permission, the feature is off, or the tenant is suspended or does not match.",
             "content": {
               "application/problem+json": {
                 "schema": {

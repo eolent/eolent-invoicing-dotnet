@@ -148,7 +148,7 @@ public sealed class AccountingCurrencyTests
     public async Task A_loaded_invoice_gets_the_accounting_currency_of_its_seller()
     {
         var f = new ServiceTests.Fixture();
-        var migration = new MigrationService(f.Invoices, f.SellerStore, f.RateStore, f.Companies, new Open(), f.Unit, new ServiceTests.Ids(), new ServiceTests.Clock());
+        var migration = new MigrationService(f.Invoices, f.SellerStore, f.RateStore, f.Companies, new Open(), f.Unit, new ServiceTests.Ids(), new ServiceTests.Clock(), f.Copies);
         var id = await migration.ImportInvoiceAsync(
             new LegacyInvoice("erp:1", f.Seller.Id, ServiceTests.Fixture.CustomerCompany, "OLD1", "CZK", new DateOnly(2026, 10, 5), new DateOnly(2026, 9, 30), new DateOnly(2026, 10, 19), 14, 1m, false, "cs", 100m, 121m, 100m, 121m, [new LegacyLine(1, "Work", 1m, 100m, f.Standard.Id, 21m)], [new LegacyVatRow(21m, 100m, 21m, 100m, 21m)]),
             CancellationToken.None);
