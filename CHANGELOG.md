@@ -30,6 +30,7 @@ Every released version of the `Eolent.Invoicing*` packages, newest first. While 
 
 ### Fixed
 
+- **A refused value names its field.** The refusals of a bank account with neither an IBAN nor an account number and of `validTo` before `validFrom` of a tax rate had no `pointer`, so a form could not show them at the field.
 - **A filter that takes one value refuses several.** `filter[sellerId]`, `filter[customerCompanyId]`, `filter[status]` and the day filters of the lists of invoices and credit notes answered as if the filter was not there when they got a list of values, so the answer held more than was asked for. They are `400` now, naming the parameter.
 - **Two writes happen whole** (PRD S3): replacing the active number series, adding or choosing a default bank account and removing the default one are each one transaction. A failure in the middle no longer leaves a seller without an active series or without a default account.
 - **Requests that race past a uniqueness check** (PRD X4) are answered with `409 Invoicing.Request.Conflict` instead of an unexpected error. Code of an application that catches `UniqueViolationException` around the use cases of this module catches `EolentException` with that code instead. Code that implements `ISellerStore` itself adds `WholeAsync`.

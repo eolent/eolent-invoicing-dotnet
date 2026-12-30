@@ -141,7 +141,7 @@ public sealed class CreateBankAccountValidator : AbstractValidator<CreateBankAcc
         RuleFor(static a => a.Iban).MaximumLength(34);
         RuleFor(static a => a.Swift).MaximumLength(11);
         RuleFor(static a => a.AccountNumber).MaximumLength(50);
-        RuleFor(static a => a).Must(static a => !string.IsNullOrWhiteSpace(a.Iban) || !string.IsNullOrWhiteSpace(a.AccountNumber)).WithName("iban").WithMessage("an account has an IBAN or an account number");
+        RuleFor(static a => a).Must(static a => !string.IsNullOrWhiteSpace(a.Iban) || !string.IsNullOrWhiteSpace(a.AccountNumber)).OverridePropertyName("iban").WithMessage("an account has an IBAN or an account number");
     }
 }
 
@@ -166,7 +166,7 @@ public sealed class TaxRateDraftValidator : AbstractValidator<TaxRateDraft>
         RuleFor(static t => t.Name).NotEmpty().MaximumLength(100);
         RuleFor(static t => t.RatePercent).NotNull().InclusiveBetween(0m, 100m);
         RuleFor(static t => t.RatePercent).Must(static r => r is null || decimal.Round(r.Value, 2) == r.Value).WithMessage("a rate has at most two decimals");
-        RuleFor(static t => t).Must(static t => t.ValidTo is null || t.ValidFrom is null || t.ValidTo >= t.ValidFrom).WithName("validTo").WithMessage("validTo is before validFrom");
+        RuleFor(static t => t).Must(static t => t.ValidTo is null || t.ValidFrom is null || t.ValidTo >= t.ValidFrom).OverridePropertyName("validTo").WithMessage("validTo is before validFrom");
     }
 }
 
