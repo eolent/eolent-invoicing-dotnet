@@ -15,8 +15,10 @@ using Eolent.Kernel.Data;
 using Eolent.Kernel.Data.PostgreSql;
 using Eolent.Kernel.Data.SqlServer;
 using Eolent.Kernel.Load;
+using Eolent.Kernel.Loading;
 using Eolent.Kernel.Modules;
 using Eolent.Kernel.Numbering;
+using Eolent.Kernel.Persistence;
 using Eolent.Kernel.Tenants;
 using Eolent.Parties.Api;
 using Eolent.Parties.Load;
@@ -122,6 +124,33 @@ public abstract class LoadContract : IDisposable
             Bill(5, "20250005", "2025-01-13", 1m, 0.21m, buyer: 77),
             Bill(6, "manual-1", "2025-01-14", 1m, 0.21m, printedTax: "CZ1"));
         Write("credits", Credit(1, 1, "CN004", 10m, 2.1m), Credit(2, 2, "CN005", 500m, 105m), Credit(3, 5, "CN006", 1m, 0.21m));
+    }
+
+    [Fact]
+    [Trait("requirement", "G2")]
+    public async Task An_old_invoice_of_a_customer_erased_since_keeps_the_printed_name_and_is_marked()
+    {
+        await using var host = await HostAsync();
+        WriteSample();
+        var bills = File.ReadAllText(Path.Combine(_folder, "bills.json"));
+        Write("bills");
+        Write("credits");
+        await RunAsync(host);
+        var customer = Key.IdOf(Tenant, "Parties.Company", "old:firms:2");
+        await InScopeAsync(host, async services =>
+        {
+            await services.GetRequiredService<ILoadErasure>().ForgetAsync("Parties.Company", customer, default);
+            await services.GetRequiredService<IUnitOfWork>().CommitAsync(default);
+            return true;
+        });
+        File.WriteAllText(Path.Combine(_folder, "bills.json"), bills);
+
+        var result = await RunAsync(host);
+
+        var loaded = (await DocumentsAsync(host)).Single(static i => i.DocumentNumber == "20240007");
+        Assert.Equal(customer, loaded.CustomerCompanyId);
+        Assert.Contains("Buyer as printed", loaded.Snapshot, StringComparison.Ordinal);
+        Assert.Contains(result.Marked, static m => m is { LegacyId: "old:bills:1", Code: "Invoicing.Legacy.CustomerErased" });
     }
 
     // An invoice of 100 + 21 with one line of these fields, and its instalments.

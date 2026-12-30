@@ -31,7 +31,7 @@ public sealed class InvoicingLoading
     public static IReadOnlyList<string> SellerMarks { get; } = ["Invoicing.Seller.CompanyNotActive"];
 
     /// <summary>The rules an invoice or a credit note may be loaded against.</summary>
-    public static IReadOnlyList<string> InvoiceMarks { get; } = ["Invoicing.Legacy.SnapshotOfToday", "Invoicing.Legacy.TotalsDiffer", "Invoicing.Legacy.CreditExceedsInvoice", "Invoicing.Legacy.PaymentUnknown", "Invoicing.Legacy.UnitPriceDiffers", "Invoicing.Legacy.InstalmentsDiffer", "Invoicing.Legacy.DueDateDiffers"];
+    public static IReadOnlyList<string> InvoiceMarks { get; } = ["Invoicing.Legacy.SnapshotOfToday", "Invoicing.Legacy.TotalsDiffer", "Invoicing.Legacy.CreditExceedsInvoice", "Invoicing.Legacy.PaymentUnknown", "Invoicing.Legacy.UnitPriceDiffers", "Invoicing.Legacy.InstalmentsDiffer", "Invoicing.Legacy.DueDateDiffers", "Invoicing.Legacy.CustomerErased"];
 
     /// <summary>The rules a product may be loaded against.</summary>
     public static IReadOnlyList<string> ProductMarks { get; } = ["Invoicing.Product.UnitNotActive"];

@@ -57,7 +57,17 @@ public static class InvoicingLoadWriters
             Entity = "Invoice",
             RecordType = typeof(Invoice),
             MayMark = InvoicingLoading.InvoiceMarks,
-            Create = static (s, request, record, ct) => Loading(s).CreateDocumentAsync(request, record.LegacyId, record.Loads("Payments.Payment"), record.Mark, ct),
+            // An issued document of a customer erased since is loaded as one issued before the erasure exists (spec/load.md section 9.3).
+            ResolvesErased = ["customerCompanyId"],
+            Create = static (s, request, record, ct) =>
+            {
+                if (record.RefersToErased("customerCompanyId"))
+                {
+                    record.Mark("Invoicing.Legacy.CustomerErased", "customerCompanyId");
+                }
+
+                return Loading(s).CreateDocumentAsync(request, record.LegacyId, record.Loads("Payments.Payment"), record.Mark, ct);
+            },
             Rebuild = static (s, ct) => Loading(s).RaiseSeriesAsync(ct),
         });
         return services;
