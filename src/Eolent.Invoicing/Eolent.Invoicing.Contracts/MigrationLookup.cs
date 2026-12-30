@@ -19,6 +19,9 @@ public sealed record LegacyLine(int Position, string Narration, decimal Quantity
 
     /// <summary>The product in this module (a loaded one), or null.</summary>
     public Guid? ProductId { get; init; }
+
+    /// <summary>The line discount in percent (PRD DC1): 0 to 100 with at most two decimals, only on a line with a unit price. The line total stays the stored one.</summary>
+    public decimal DiscountPercent { get; init; }
 }
 
 /// <summary>One instalment of an invoice of the old system (PRD IP1).</summary>
@@ -96,6 +99,9 @@ public sealed record LegacyInvoice(
     /// <summary>The note of the document.</summary>
     public string? Note { get; init; }
 
+    /// <summary>The document discount in percent (PRD DC2): 0 to 100 with at most two decimals. The stored VAT rows are kept as they are, with the discount of each rate taken as the lines of the rate less its base.</summary>
+    public decimal DiscountPercent { get; init; }
+
     /// <summary>The payment method; a bank transfer when null.</summary>
     public string? PaymentMethod { get; init; }
 
@@ -141,6 +147,9 @@ public sealed record LegacyCreditNote(
 
     /// <summary>The note of the document.</summary>
     public string? Note { get; init; }
+
+    /// <summary>The document discount in percent (PRD DC2): 0 to 100 with at most two decimals. The stored VAT rows are kept as they are, with the discount of each rate taken as the lines of the rate less its base.</summary>
+    public decimal DiscountPercent { get; init; }
 }
 
 /// <summary>

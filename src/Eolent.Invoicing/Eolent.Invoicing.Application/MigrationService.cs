@@ -90,7 +90,8 @@ public sealed class MigrationService : IInvoicingMigration
 
         await RequireFreeLegacyIdAsync(legacyId, DocumentTypes.Invoice, cancellationToken).ConfigureAwait(false);
         if (string.IsNullOrWhiteSpace(creditNote.DocumentNumber) || creditNote.DocumentNumber.Length > 255 || string.IsNullOrWhiteSpace(creditNote.Reason) || creditNote.Reason.Length > CreateCreditNoteValidator.MaxReason || creditNote.GrandTotal >= 0m || creditNote.GrandTotalAccounting > 0m
-            || !Fits([creditNote.TotalLines, creditNote.GrandTotal, creditNote.TotalLinesAccounting, creditNote.GrandTotalAccounting], creditNote.Lines, creditNote.VatRows))
+            || !Fits([creditNote.TotalLines, creditNote.GrandTotal, creditNote.TotalLinesAccounting, creditNote.GrandTotalAccounting], creditNote.Lines, creditNote.VatRows)
+            || !Discounts(creditNote.DiscountPercent, creditNote.Lines))
         {
             throw new EolentValidationException([ValidationItem.Invalid("/creditNote")]);
         }
@@ -139,6 +140,7 @@ public sealed class MigrationService : IInvoicingMigration
             ConversionRate = invoice.ConversionRate,
             AccountingCurrency = invoice.AccountingCurrency ?? (await _sellers.GetAsync(invoice.SellerId, cancellationToken).ConfigureAwait(false))!.AccountingCurrency,
             Reason = creditNote.Reason.Trim(),
+            DiscountPercent = creditNote.DiscountPercent,
             Note = creditNote.Note,
             Status = InvoiceStatuses.Confirmed,
             DocumentNumber = creditNote.DocumentNumber,
@@ -179,6 +181,7 @@ public sealed class MigrationService : IInvoicingMigration
         await RequireFreeLegacyIdAsync(legacyId, DocumentTypes.CreditNote, cancellationToken).ConfigureAwait(false);
         if (string.IsNullOrWhiteSpace(invoice.DocumentNumber) || invoice.DocumentNumber.Length > 255 || !InvoicingRules.IsCurrency(invoice.Currency) || invoice.ConversionRate <= 0m || invoice.ConversionRate > AmountLimits.ConversionRate
             || !Fits([invoice.TotalLines, invoice.GrandTotal, invoice.TotalLinesAccounting, invoice.GrandTotalAccounting], invoice.Lines, invoice.VatRows)
+            || !Discounts(invoice.DiscountPercent, invoice.Lines)
             || !invoice.Instalments.All(static i => AmountLimits.Holds(i.Amount)))
         {
             throw new EolentValidationException([ValidationItem.Invalid("/invoice")]);
@@ -227,6 +230,7 @@ public sealed class MigrationService : IInvoicingMigration
             Snapshot = JsonSerializer.Serialize(new InvoiceSnapshot(Party(sellerParty, invoice.PrintedSeller), Party(customer, invoice.PrintedCustomer), null), SnapshotJson),
             PaymentMethod = invoice.PaymentMethod ?? PaymentMethods.BankTransfer,
             Note = invoice.Note,
+            DiscountPercent = invoice.DiscountPercent,
             CreatedAt = now,
             UpdatedAt = now,
         };
@@ -274,6 +278,7 @@ public sealed class MigrationService : IInvoicingMigration
                 Quantity = line.Quantity,
                 UnitPrice = line.UnitPrice is { } price ? Money(price) : null,
                 ProductId = line.ProductId,
+                DiscountPercent = line.DiscountPercent,
                 TaxRateId = line.TaxRateId,
                 TaxRatePercent = line.TaxRatePercent,
                 LineTotal = line.LineTotal,
@@ -283,13 +288,17 @@ public sealed class MigrationService : IInvoicingMigration
             _invoices.AddLine(added);
         }
 
+        // The discount of a rate is what its lines are above its stored base, so that the subtotal less the discount is the base the old system kept.
+        var discounted = new HashSet<decimal>();
         foreach (var row in rows)
         {
+            var discount = document.DiscountPercent != 0m && discounted.Add(row.RatePercent) ? lines.Where(l => l.TaxRatePercent == row.RatePercent).Sum(static l => l.LineTotal) - row.Base : 0m;
             var added = new InvoiceVatRow
             {
                 Id = _ids.NewId(),
                 InvoiceId = document.Id,
                 RatePercent = row.RatePercent,
+                Discount = discount,
                 Base = row.Base,
                 Vat = row.Vat,
                 Total = row.Base + row.Vat,
@@ -436,6 +445,10 @@ public sealed class MigrationService : IInvoicingMigration
             && rows.All(static r => Math.Abs(r.RatePercent) <= AmountLimits.RatePercent
                 && AmountLimits.Holds(r.Base) && AmountLimits.Holds(r.Vat) && AmountLimits.Holds(r.Base + r.Vat)
                 && AmountLimits.Holds(r.BaseAccounting) && AmountLimits.Holds(r.VatAccounting) && AmountLimits.Holds(r.BaseAccounting + r.VatAccounting));
+
+    // The rules of the module for a discount (PRD DC1, DC2); a line with a typed total has none.
+    private static bool Discounts(decimal document, IReadOnlyList<LegacyLine> lines)
+        => InvoicingRules.IsDiscount(document) && lines.All(static l => InvoicingRules.IsDiscount(l.DiscountPercent) && (l.DiscountPercent == 0m || l.UnitPrice is not null));
 
     private static string Percent(decimal rate) => rate.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
 

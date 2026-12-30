@@ -273,6 +273,46 @@ public abstract class LoadContract : IDisposable
     }
 
     [Fact]
+    [Trait("requirement", "DC1")]
+    [Trait("requirement", "DC2")]
+    [Trait("requirement", "G3")]
+    public async Task Line_and_document_discounts_are_kept_and_checked_by_the_rule_of_the_module()
+    {
+        await using var host = await HostAsync();
+        WriteSample();
+        // 2 x 100 less 10 percent on the line is 180; less 5 percent on the document 171, plus 21 percent VAT.
+        object Discounted(int id, string no, decimal line, decimal? unitPrice = 100m, decimal document = 5m, decimal net = 171m)
+            => new
+            {
+                id,
+                seller = 1,
+                buyer = 2,
+                no,
+                issued = "2025-03-01",
+                net,
+                total = net + 35.91m,
+                currency = "CZK",
+                lines = JsonSerializer.Serialize(new[] { new { narration = "Bolts", quantity = 2m, unitPrice, discountPercent = line, lineTotal = 180m, taxRate = "old:rates:1" } }),
+                vat = Vat(net, 35.91m),
+                discount = document,
+            };
+        File.WriteAllText(Path.Combine(_folder, "bills.json"), JsonSerializer.Serialize(new[] { Discounted(20, "D1", 10m), Discounted(21, "D2", 9m), Discounted(22, "D3", 10m, document: 0m), Discounted(23, "D4", 101m), Discounted(24, "D5", 10m, unitPrice: null) }));
+        Write("credits");
+        var mapping = Mapping.Replace("\"instalments\": { \"column\": \"parts\" }", "\"discountPercent\": { \"column\": \"discount\" }", StringComparison.Ordinal);
+
+        var result = await LoadRunner.RunAsync(host, new LoadRequest { Mapping = LoadMapping.Parse(mapping), Source = new FolderLoadSource(_folder), TenantId = Tenant, Key = Key });
+
+        Assert.Equal(Sorted(["old:bills:23 Eolent.Validation.Invalid", "old:bills:24 Eolent.Validation.Invalid"]), Sorted(result.Rejected.Select(static r => $"{r.LegacyId} {r.Code}")));
+        Assert.Equal(
+            Sorted(["old:bills:21 Invoicing.Legacy.UnitPriceDiffers lines", "old:bills:22 Invoicing.Legacy.TotalsDiffer grandTotal", "old:bills:22 Invoicing.Legacy.TotalsDiffer totalLines", "old:bills:22 Invoicing.Legacy.TotalsDiffer vat:21"]),
+            Sorted(result.Marked.Where(static m => m.Code != "Invoicing.Legacy.SnapshotOfToday").Select(static m => $"{m.LegacyId} {m.Code} {m.Field}")));
+        var loaded = (await DocumentsAsync(host)).Single(static d => d.LegacyId == "old:bills:20");
+        Assert.Equal((5m, 171m, 206.91m), (loaded.DiscountPercent, loaded.TotalLines!.Value, loaded.GrandTotal!.Value));
+        Assert.Equal((10m, 180m), loaded.Lines.Select(static l => (l.DiscountPercent, l.LineTotal)).Single());
+        Assert.Equal((9m, 171m), loaded.VatRows.Select(static r => (r.Discount, r.Base)).Single());
+    }
+
+    [Fact]
     [Trait("requirement", "G7")]
     public async Task A_load_that_stops_half_way_leaves_the_series_above_the_numbers_it_wrote()
     {

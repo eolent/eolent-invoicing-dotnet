@@ -282,6 +282,7 @@ public sealed class InvoicingLoading
                 PrintedSeller = seller,
                 PrintedCustomer = customer,
                 Note = request.Note,
+                DiscountPercent = request.DiscountPercent ?? 0m,
             };
             id = await _migration.ImportCreditNoteAsync(note, cancellationToken).ConfigureAwait(false);
         }
@@ -306,6 +307,7 @@ public sealed class InvoicingLoading
                 PrintedCustomer = customer,
                 PaymentMethod = method ?? owner.DefaultPaymentMethod,
                 Note = request.Note,
+                DiscountPercent = request.DiscountPercent ?? 0m,
                 Instalments = instalments,
             };
             id = await _migration.ImportInvoiceAsync(invoice, cancellationToken).ConfigureAwait(false);
@@ -329,7 +331,7 @@ public sealed class InvoicingLoading
             mark("Invoicing.Legacy.TotalsDiffer", difference.Field);
         }
 
-        if (document.Lines.Any(static l => l.UnitPrice is { } price && InvoiceCalculator.LineTotal(l.Quantity, price) != l.LineTotal))
+        if (document.Lines.Any(static l => l.UnitPrice is { } price && InvoiceCalculator.LineTotal(l.Quantity, price, l.DiscountPercent) != l.LineTotal))
         {
             mark("Invoicing.Legacy.UnitPriceDiffers", "lines");
         }
@@ -500,7 +502,7 @@ public sealed class InvoicingLoading
         => (request.TotalLinesAccounting ?? (home ? totalLines : throw Refused("Eolent.Validation.Required", "totalLinesAccounting")),
             request.GrandTotalAccounting ?? (home ? total : throw Refused("Eolent.Validation.Required", "grandTotalAccounting")));
 
-    private sealed record Line(int? Position, string? Narration, decimal? Quantity, decimal? LineTotal, string? TaxRate, decimal? TaxRatePercent, string? Product, decimal? UnitPrice);
+    private sealed record Line(int? Position, string? Narration, decimal? Quantity, decimal? LineTotal, string? TaxRate, decimal? TaxRatePercent, string? Product, decimal? UnitPrice, decimal? DiscountPercent);
 
     private sealed record Instalment(DateOnly? DueDate, decimal? Amount);
 
@@ -561,6 +563,7 @@ public sealed class InvoicingLoading
             {
                 UnitPrice = line.UnitPrice,
                 ProductId = productId,
+                DiscountPercent = line.DiscountPercent ?? 0m,
             });
         }
 
