@@ -31,6 +31,7 @@ public static class InvoicePrint
         var credit = invoice.IsCreditNote;
         var title = t[credit ? "creditNote.title" : "title"];
         var corrected = snapshot.CorrectedDocumentNumber ?? invoice.CorrectedDocumentNumber;
+        var accountingCurrency = snapshot.AccountingCurrency ?? invoice.AccountingCurrency;
         var variableSymbol = credit ? corrected ?? throw new InvalidOperationException("A credit note is printed with the number of its invoice.") : invoice.DocumentNumber;
 
         var page = new StringBuilder();
@@ -96,16 +97,16 @@ public static class InvoicePrint
         page.Append("</tbody></table><h2>").Append(E(t[credit ? "creditNote.total" : "grand"])).Append(": ").Append(M(invoice.GrandTotal ?? 0m)).Append(' ').Append(E(invoice.Currency)).Append("</h2>");
         if (credit)
         {
-            if (invoice.AccountingCurrency != invoice.Currency)
+            if (accountingCurrency != invoice.Currency)
             {
-                page.Append("<p>").Append(E(t["creditNote.rate"])).Append(": ").Append(PrintFormat.Rate(invoice.ConversionRate)).Append("</p><p>").Append(E(t["accounting"])).Append(": ").Append(E(invoice.AccountingCurrency))
+                page.Append("<p>").Append(E(t["creditNote.rate"])).Append(": ").Append(PrintFormat.Rate(invoice.ConversionRate)).Append("</p><p>").Append(E(t["accounting"])).Append(": ").Append(E(accountingCurrency))
                     .Append("</p><table><thead><tr><th>").Append(E(t["rate"])).Append("</th><th class=\"n\">").Append(E(t["base"])).Append("</th><th class=\"n\">").Append(E(t["vat"])).Append("</th><th class=\"n\">").Append(E(t["total"])).Append("</th></tr></thead><tbody>");
                 foreach (var row in invoice.VatRows.OrderBy(static r => r.RatePercent))
                 {
                     page.Append("<tr><td>").Append(P(row.RatePercent)).Append("</td><td class=\"n\">").Append(M(row.BaseAccounting)).Append("</td><td class=\"n\">").Append(M(row.VatAccounting)).Append("</td><td class=\"n\">").Append(M(row.TotalAccounting)).Append("</td></tr>");
                 }
 
-                page.Append("</tbody></table><p><strong>").Append(E(t["creditNote.total"])).Append(": ").Append(M(invoice.GrandTotalAccounting ?? 0m)).Append(' ').Append(E(invoice.AccountingCurrency)).Append("</strong></p>");
+                page.Append("</tbody></table><p><strong>").Append(E(t["creditNote.total"])).Append(": ").Append(M(invoice.GrandTotalAccounting ?? 0m)).Append(' ').Append(E(accountingCurrency)).Append("</strong></p>");
             }
         }
         else if (invoice.ConversionRate != 1m)

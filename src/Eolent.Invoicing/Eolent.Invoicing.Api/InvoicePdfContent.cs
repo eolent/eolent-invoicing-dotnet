@@ -23,6 +23,7 @@ internal static class InvoicePdfContent
         var credit = invoice.IsCreditNote;
         var title = $"{t[credit ? "creditNote.title" : "title"]} {invoice.DocumentNumber}";
         var corrected = snapshot.CorrectedDocumentNumber ?? invoice.CorrectedDocumentNumber;
+        var accountingCurrency = snapshot.AccountingCurrency ?? invoice.AccountingCurrency;
         var variableSymbol = credit ? corrected ?? throw new InvalidOperationException("A credit note is printed with the number of its invoice.") : invoice.DocumentNumber!;
 
         List<PrintedBlock> blocks = [new PrintedParties([Party(t["seller"], snapshot.Seller, t), Party(t["customer"], snapshot.Customer, t)])];
@@ -56,12 +57,12 @@ internal static class InvoicePdfContent
         blocks.Add(new PrintedText($"{t[credit ? "creditNote.total" : "grand"]}: {PrintFormat.Money(invoice.GrandTotal ?? 0m)} {invoice.Currency}", PrintedTextStyle.Total));
         if (credit)
         {
-            if (invoice.AccountingCurrency != invoice.Currency)
+            if (accountingCurrency != invoice.Currency)
             {
                 blocks.Add(new PrintedText($"{t["creditNote.rate"]}: {PrintFormat.Rate(invoice.ConversionRate)}"));
-                blocks.Add(new PrintedText($"{t["accounting"]}: {invoice.AccountingCurrency}", PrintedTextStyle.Heading));
+                blocks.Add(new PrintedText($"{t["accounting"]}: {accountingCurrency}", PrintedTextStyle.Heading));
                 blocks.Add(Recapitulation(t, rows.Select(static r => (r.RatePercent, r.BaseAccounting, r.VatAccounting, r.TotalAccounting))));
-                blocks.Add(new PrintedText($"{t["creditNote.total"]}: {PrintFormat.Money(invoice.GrandTotalAccounting ?? 0m)} {invoice.AccountingCurrency}", PrintedTextStyle.Strong));
+                blocks.Add(new PrintedText($"{t["creditNote.total"]}: {PrintFormat.Money(invoice.GrandTotalAccounting ?? 0m)} {accountingCurrency}", PrintedTextStyle.Strong));
             }
         }
         else if (invoice.ConversionRate != 1m)

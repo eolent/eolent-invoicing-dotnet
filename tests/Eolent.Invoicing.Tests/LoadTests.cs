@@ -50,7 +50,7 @@ public abstract class LoadContract : IDisposable
                 "sellerId": { "ref": "Invoicing.Seller", "column": "seller" }, "customerCompanyId": { "ref": "Parties.Company", "column": "buyer" }, "documentNumber": { "column": "no" },
                 "issueDate": { "column": "issued" }, "dueDate": { "column": "due" }, "totalLines": { "column": "net" }, "grandTotal": { "column": "total" }, "lines": { "column": "lines" }, "vatRows": { "column": "vat" },
                 "instalments": { "column": "parts" }, "customerName": { "column": "printedName" }, "customerTaxNumber": { "column": "printedTax" }, "customerAddressLine1": { "column": "printedAddress" },
-                "sellerName": { "column": "printedSeller" } } },
+                "sellerName": { "column": "printedSeller" }, "bankName": { "column": "bankName" }, "bankIban": { "column": "bankIban" }, "bankSwift": { "column": "bankSwift" }, "bankAccountNumber": { "column": "bankAccount" } } },
             { "target": "Invoicing.Invoice", "from": "credits", "alias": "credits", "key": ["id"],
               "fields": {
                 "documentType": { "value": "creditNote" }, "correctsInvoiceId": { "ref": "Invoicing.Invoice", "column": "bill", "table": "bills" }, "documentNumber": { "column": "no" }, "reason": { "column": "reason" },
@@ -103,8 +103,8 @@ public abstract class LoadContract : IDisposable
 
     private static string Vat(decimal net, decimal vat) => JsonSerializer.Serialize(new[] { new { ratePercent = 21, @base = net, vat } });
 
-    private static object Bill(int id, string no, string issued, decimal net, decimal vat, decimal? total = null, string? printedName = null, string? printedTax = null, string? printedAddress = null, string? printedSeller = null, int buyer = 2)
-        => new { id, seller = 1, buyer, no, issued, due = issued, net, total = total ?? net + vat, currency = "CZK", lines = Lines(net), vat = Vat(net, vat), printedName, printedTax, printedAddress, printedSeller };
+    private static object Bill(int id, string no, string issued, decimal net, decimal vat, decimal? total = null, string? printedName = null, string? printedTax = null, string? printedAddress = null, string? printedSeller = null, int buyer = 2, string? bankName = null, string? bankIban = null, string? bankSwift = null, string? bankAccount = null)
+        => new { id, seller = 1, buyer, no, issued, due = issued, net, total = total ?? net + vat, currency = "CZK", lines = Lines(net), vat = Vat(net, vat), printedName, printedTax, printedAddress, printedSeller, bankName, bankIban, bankSwift, bankAccount };
 
     private static object Credit(int id, int bill, string no, decimal net, decimal vat)
         => new { id, seller = 1, bill, no, reason = "Returned", issued = "2025-02-01", net = -net, total = -(net + vat), currency = "CZK", lines = Lines(-net), vat = Vat(-net, -vat) };
@@ -124,6 +124,28 @@ public abstract class LoadContract : IDisposable
             Bill(5, "20250005", "2025-01-13", 1m, 0.21m, buyer: 77),
             Bill(6, "manual-1", "2025-01-14", 1m, 0.21m, printedTax: "CZ1"));
         Write("credits", Credit(1, 1, "CN004", 10m, 2.1m), Credit(2, 2, "CN005", 500m, 105m), Credit(3, 5, "CN006", 1m, 0.21m));
+    }
+
+    [Fact]
+    [Trait("requirement", "IS5")]
+    public async Task An_old_invoice_keeps_the_bank_account_the_old_system_printed()
+    {
+        await using var host = await HostAsync();
+        WriteSample();
+        Write("bills",
+            Bill(1, "20240007", "2024-03-05", 100m, 21m, bankName: "Old Bank", bankIban: "CZ0000000000000000000001", bankSwift: "OLDBCZPP", bankAccount: "1/0100"),
+            Bill(2, "20250003", "2025-01-10", 200m, 42m));
+        Write("credits");
+
+        await RunAsync(host);
+
+        var loaded = await DocumentsAsync(host);
+        var old = loaded.Single(static i => i.DocumentNumber == "20240007");
+        var bank = DocumentCopies.Read(old.Snapshot!).Bank!;
+        Assert.Equal(("Old Bank", "CZ0000000000000000000001", "OLDBCZPP", "1/0100"), (bank.Name, bank.Iban, bank.Swift, bank.AccountNumber));
+        Assert.Contains("CZ0000000000000000000001", InvoicePrint.Render(old), StringComparison.Ordinal);
+        // An invoice the old system printed no account on gets none from today's seller.
+        Assert.Null(DocumentCopies.Read(loaded.Single(static i => i.DocumentNumber == "20250003").Snapshot!).Bank);
     }
 
     [Fact]

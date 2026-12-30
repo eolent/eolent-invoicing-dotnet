@@ -56,6 +56,10 @@ public sealed class InvoicingHost : IAsyncDisposable
     private sealed class Context(DbContextOptions<Context> options, ITenantContext tenant, IModuleCatalog catalog, IEnumerable<IModuleModel> models)
         : EolentDbContext(options, tenant, catalog, models);
 
+    // EF keeps one model per context type, so the hosts without the PDF package, which have no files and audit modules, have a type of their own.
+    private sealed class PlainContext(DbContextOptions<PlainContext> options, ITenantContext tenant, IModuleCatalog catalog, IEnumerable<IModuleModel> models)
+        : EolentDbContext(options, tenant, catalog, models);
+
     private sealed class Tenants : ITenantDirectory
     {
         private readonly Dictionary<Guid, TenantInfo> _all = new()
@@ -155,7 +159,7 @@ public sealed class InvoicingHost : IAsyncDisposable
         }
 
         var database = Guid.NewGuid().ToString();
-        builder.Services.AddEolentData<Context>((_, options) =>
+        void Configure(IServiceProvider _, DbContextOptionsBuilder options)
         {
             if (provider is null)
             {
@@ -165,10 +169,20 @@ public sealed class InvoicingHost : IAsyncDisposable
             {
                 provider(options);
             }
-        });
+        }
+
+        if (pdf)
+        {
+            builder.Services.AddEolentData<Context>(Configure);
+        }
+        else
+        {
+            builder.Services.AddEolentData<PlainContext>(Configure);
+        }
+
         builder.Services.AddEolentOutbox();
         // A store that fails on request, to see what a failure while opening a print link logs.
-        builder.Services.AddScoped<Eolent.Invoicing.Application.IPrintLinkStore>(provider => new BreakablePrintLinks(new Eolent.Invoicing.Infrastructure.EfPrintLinkStore(provider.GetRequiredService<Context>()), this));
+        builder.Services.AddScoped<Eolent.Invoicing.Application.IPrintLinkStore>(provider => new BreakablePrintLinks(new Eolent.Invoicing.Infrastructure.EfPrintLinkStore(provider.GetRequiredService<EolentDbContext>()), this));
         builder.Services.AddEolentTestAuthentication(_issuer);
         _app = builder.Build();
         _app.UseEolentProblemDetails();
@@ -301,7 +315,7 @@ public sealed class InvoicingHost : IAsyncDisposable
     public async Task ExpireAllPrintLinksAsync()
     {
         await using var scope = _app.Services.CreateAsyncScope();
-        var context = scope.ServiceProvider.GetRequiredService<Context>();
+        var context = scope.ServiceProvider.GetRequiredService<EolentDbContext>();
         foreach (var link in await context.Set<Eolent.Invoicing.Domain.PrintLink>().ToListAsync())
         {
             link.ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(-1);
@@ -314,7 +328,7 @@ public sealed class InvoicingHost : IAsyncDisposable
     public async Task<string> OutboxAndRowsAsText()
     {
         await using var scope = _app.Services.CreateAsyncScope();
-        var context = scope.ServiceProvider.GetRequiredService<Context>();
+        var context = scope.ServiceProvider.GetRequiredService<EolentDbContext>();
         var outbox = string.Join("\n", (await context.Outbox.AsNoTracking().ToListAsync()).Select(static r => r.Json));
         var links = string.Join("\n", (await context.Set<Eolent.Invoicing.Domain.PrintLink>().AsNoTracking().ToListAsync()).Select(static l => Convert.ToBase64String(l.TokenHash)));
         return outbox + "\n" + links;
