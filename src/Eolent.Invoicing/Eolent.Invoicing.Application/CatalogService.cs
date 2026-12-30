@@ -280,7 +280,7 @@ public sealed class CatalogService
             throw new EolentValidationException([ValidationItem.Invalid("/paymentTermDays")]);
         }
 
-        if (terms.CreditLimit is { } limit && (limit < 0m || limit > 999_999_999_999.99m || decimal.Round(limit, 2) != limit))
+        if (terms.CreditLimit is { } limit && (limit < 0m || limit > AmountLimits.Amount || decimal.Round(limit, 2) != limit))
         {
             throw new EolentValidationException([ValidationItem.Invalid("/creditLimit")]);
         }
@@ -443,7 +443,7 @@ public sealed class CatalogService
 
     private static string? CheckPrice(decimal? amount, string? currency)
     {
-        if (amount is null or < 0m || decimal.Round(amount.Value, 2) != amount)
+        if (amount is null or < 0m or > AmountLimits.Amount || decimal.Round(amount.Value, 2) != amount)
         {
             throw new EolentValidationException([ValidationItem.Invalid("/unitPrice")]);
         }

@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Eolent.Invoicing.Contracts;
+using Eolent.Invoicing.Domain;
 using Eolent.Kernel.Errors;
 using Eolent.Kernel.Outbox;
 using Eolent.Kernel.Persistence;
@@ -65,6 +66,7 @@ public sealed class InvoicePaymentStateWriter : IInvoicePaymentState
         }
 
         ArgumentOutOfRangeException.ThrowIfNegative(paidAmount);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(paidAmount, AmountLimits.Amount);
         ArgumentOutOfRangeException.ThrowIfLessThan(version, 1);
         var invoice = await _store.GetAsync(invoiceId, cancellationToken).ConfigureAwait(false);
         if (invoice is null || invoice.IsDraft)

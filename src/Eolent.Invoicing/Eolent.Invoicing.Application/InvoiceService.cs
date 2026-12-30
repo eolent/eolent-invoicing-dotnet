@@ -343,7 +343,7 @@ public sealed class InvoiceService : IInvoiceLookup
                 throw new EolentValidationException([ValidationItem.Required(rowPointer + (instalments[index]?.DueDate is null ? "/dueDate" : "/amount"))]);
             }
 
-            if (amount <= 0m || amount > 999_999_999_999.99m || decimal.Round(amount, 2) != amount)
+            if (amount <= 0m || amount > AmountLimits.Amount || decimal.Round(amount, 2) != amount)
             {
                 throw new EolentValidationException([ValidationItem.Invalid(rowPointer + "/amount")]);
             }
@@ -413,7 +413,7 @@ public sealed class InvoiceService : IInvoiceLookup
             CreatedAt = _time.GetUtcNow(),
         };
         RequireDiscountable(line.UnitPrice, line.DiscountPercent);
-        line.LineTotal = line.UnitPrice is { } unitPrice ? InvoiceCalculator.LineTotal(line.Quantity, unitPrice, line.DiscountPercent) : request.LineTotal!.Value;
+        line.LineTotal = line.UnitPrice is { } unitPrice ? LineAmount(line.Quantity, unitPrice, line.DiscountPercent) : request.LineTotal!.Value;
         return line;
     }
 
@@ -436,16 +436,20 @@ public sealed class InvoiceService : IInvoiceLookup
             throw new EolentValidationException([ValidationItem.Invalid("/narration")]);
         }
 
-        if (quantity is null || quantity == 0m || decimal.Round(quantity.Value, 4) != quantity)
+        if (quantity is null || quantity == 0m || Math.Abs(quantity.Value) > AmountLimits.Quantity || decimal.Round(quantity.Value, 4) != quantity)
         {
             throw new EolentValidationException([ValidationItem.Invalid("/quantity")]);
         }
 
-        if ((unitPrice is { } p && decimal.Round(p, 2) != p) || (typedTotal is { } t && decimal.Round(t, 2) != t))
+        if (unitPrice is { } p && (!AmountLimits.Holds(p) || decimal.Round(p, 2) != p))
         {
-            throw new EolentValidationException([ValidationItem.Invalid(typedTotal is null ? "/unitPrice" : "/lineTotal")]);
+            throw new EolentValidationException([ValidationItem.Invalid("/unitPrice")]);
         }
 
+        if (typedTotal is { } t && (!AmountLimits.Holds(t) || decimal.Round(t, 2) != t))
+        {
+            throw new EolentValidationException([ValidationItem.Invalid("/lineTotal")]);
+        }
 
         var lineDiscount = patch.Has("discountPercent") ? patch.Number("discountPercent") ?? 0m : line.DiscountPercent;
         if (!InvoicingRules.IsDiscount(lineDiscount))
@@ -476,6 +480,19 @@ public sealed class InvoiceService : IInvoiceLookup
         // A user who changes the price of a line with an agreed price gives up the agreement (PRD O4); another quantity keeps it.
         var replacedByTotal = typedTotal is not null && (!patch.Has("unitPrice") || unitPrice is null);
         var agreed = line.AgreedPrice && !replacedByTotal && unitPrice == line.UnitPrice && product == previousProduct;
+        // Before anything is changed: the product of the quantity and the price may be too large though neither is.
+        if (!replacedByTotal && unitPrice is { } typed)
+        {
+            _ = LineAmount(quantity.Value, typed, lineDiscount);
+        }
+
+        // A price of a price list wins over what the client sent (PRD P4): the client cannot override it.
+        var listed = agreed ? null : await PriceAsync(invoice, product, patch.Has("productId") && product != previousProduct, cancellationToken).ConfigureAwait(false);
+        if (listed is not null)
+        {
+            _ = LineAmount(quantity.Value, listed.UnitPrice, lineDiscount);
+        }
+
         line.AgreedPrice = agreed;
         line.DiscountPercent = lineDiscount;
         line.Narration = narration.Trim();
@@ -498,14 +515,13 @@ public sealed class InvoiceService : IInvoiceLookup
             line.UnitPrice = unitPrice;
             if (unitPrice is { } price)
             {
-                line.LineTotal = InvoiceCalculator.LineTotal(line.Quantity, price, line.DiscountPercent);
+                line.LineTotal = LineAmount(line.Quantity, price, line.DiscountPercent);
             }
         }
 
-        // A price of a price list wins over what the client sent (PRD P4): the client cannot override it.
-        if (!agreed && await PriceAsync(invoice, line.ProductId, patch.Has("productId") && product != previousProduct, cancellationToken).ConfigureAwait(false) is { } resolved)
+        if (listed is not null)
         {
-            Price(line, resolved.UnitPrice);
+            Price(line, listed.UnitPrice);
         }
 
         await TouchAsync(invoice, cancellationToken).ConfigureAwait(false);
@@ -568,6 +584,12 @@ public sealed class InvoiceService : IInvoiceLookup
         if (totals.Rows.Any(static r => r.Base < 0m || r.Base + r.Discount < 0m))
         {
             throw new EolentValidationException([new ValidationItem("Invoicing.Invoice.NegativeRate", "/lines")]);
+        }
+
+        // Each total is stored on its own and can be too large though no line is.
+        if (!AmountLimits.Holds(totals))
+        {
+            throw new EolentValidationException([ValidationItem.Invalid("/lines")]);
         }
 
         // An invoice in instalments asks for all of its total, on the days of the schedule and not on delivery (PRD IP2).
@@ -868,6 +890,8 @@ public sealed class InvoiceService : IInvoiceLookup
         {
             if (await ActivePriceAsync(customer, line.ProductId, day, currency, cancellationToken).ConfigureAwait(false) is { } price)
             {
+                // The caller changed the header, not a line.
+                _ = LineAmount(line.Quantity, price.UnitPrice, line.DiscountPercent, headerChanged: true);
                 prices.Add((line, price.UnitPrice));
             }
             else if (currency != invoice.Currency
@@ -884,7 +908,13 @@ public sealed class InvoiceService : IInvoiceLookup
     private static void Price(InvoiceLine line, decimal unitPrice)
     {
         line.UnitPrice = unitPrice;
-        line.LineTotal = InvoiceCalculator.LineTotal(line.Quantity, unitPrice, line.DiscountPercent);
+        line.LineTotal = LineAmount(line.Quantity, unitPrice, line.DiscountPercent);
+    }
+
+    private static decimal LineAmount(decimal quantity, decimal unitPrice, decimal discountPercent, bool headerChanged = false)
+    {
+        var total = InvoiceCalculator.LineTotal(quantity, unitPrice, discountPercent);
+        return AmountLimits.Holds(total) ? total : throw new EolentValidationException([headerChanged ? ValidationItem.Invalid("/lines") : ValidationItem.Invalid("/lineTotal")]);
     }
 
     private static void RequireDiscountable(decimal? unitPrice, decimal discountPercent)
@@ -1000,6 +1030,11 @@ public sealed class InvoiceService : IInvoiceLookup
         if (currency == seller.AccountingCurrency)
         {
             return 1m;
+        }
+
+        if (given > AmountLimits.ConversionRate)
+        {
+            throw new EolentValidationException([ValidationItem.Invalid("/conversionRate")]);
         }
 
         if (given is not > 0m || decimal.Round(given.Value, 6) != given)
