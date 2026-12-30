@@ -577,8 +577,11 @@ public static class InvoicingEndpoints
 
         var order = sort.Property == "createdAt" ? InvoiceOrder.Newest : sort.Descending ? InvoiceOrder.DueDateDescending : InvoiceOrder.DueDate;
         var asOf = AsOf(context);
-        Guid? One(string name) => request.Equal.TryGetValue(name, out var values) && values.Count == 1 && values[0] is Guid id ? id : null;
-        string? Text(string name) => request.Equal.TryGetValue(name, out var values) && values.Count == 1 ? Convert.ToString(values[0], CultureInfo.InvariantCulture) : null;
+        // Several values are refused, never left out without a word.
+        object? Single(string name) => !request.Equal.TryGetValue(name, out var values) ? null
+            : values.Count == 1 ? values[0] : throw new EolentValidationException([ValidationItem.InvalidParameter("filter[" + name + "]")]);
+        Guid? One(string name) => (Guid?)Single(name);
+        string? Text(string name) => Single(name) is { } value ? Convert.ToString(value, CultureInfo.InvariantCulture) : null;
         DateOnly? Day(string name) => !request.Equal.ContainsKey(name)
             ? null
             : DateOnly.TryParseExact(Text(name), "O", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day : throw new EolentValidationException([ValidationItem.InvalidParameter("filter[" + name + "]")]);

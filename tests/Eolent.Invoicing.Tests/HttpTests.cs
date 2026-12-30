@@ -527,7 +527,7 @@ public sealed class HttpTests : IDisposable
         Assert.Equal(5, seen.Distinct().Count());
         Assert.Equal([paid, partly, unknown], seen.Skip(2));
 
-        foreach (var wrong in new[] { "filter[paymentState]=late", "filter[unpaid]=false", "filter[overdue]=1", "asOf=tomorrow", "filter[dueDate][lt]=soon", "filter[dueDate]=2026-12-01,2026-12-02", "sort=dueDate,createdAt", "sort=createdAt" })
+        foreach (var wrong in new[] { "filter[paymentState]=late", "filter[unpaid]=false", "filter[overdue]=1", "asOf=tomorrow", "filter[dueDate][lt]=soon", "filter[dueDate]=2026-12-01,2026-12-02", "filter[status]=", "filter[issuedFrom]=", "filter[status]=draft,confirmed", "filter[sellerId]=0192f000-0000-7000-8000-000000000001,0192f000-0000-7000-8000-000000000002", "sort=dueDate,createdAt", "sort=createdAt" })
         {
             await ExpectAsync(await client.GetAsync("/api/v1/invoices?" + wrong), HttpStatusCode.BadRequest);
         }
