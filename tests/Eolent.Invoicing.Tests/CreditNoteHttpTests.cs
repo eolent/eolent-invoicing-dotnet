@@ -11,6 +11,9 @@ namespace Eolent.Invoicing.Tests;
 /// <summary>What the credit note endpoints do over HTTP in the real pipeline: the operations (CN11), the version and idempotency rules (X1, X2), permissions and the tenant boundary (X3).</summary>
 public sealed class CreditNoteHttpTests : IDisposable
 {
+    // A credit note is issued today, and its number starts with that year.
+    private static readonly int ThisYear = DateTime.UtcNow.Year;
+
     private readonly InvoicingHost _host = new();
 
     public void Dispose() => _host.DisposeAsync().AsTask().GetAwaiter().GetResult();
@@ -91,12 +94,12 @@ public sealed class CreditNoteHttpTests : IDisposable
         await SendAsync(client, HttpMethod.Post, url + "/confirm", HttpStatusCode.PreconditionRequired, key: "c00");
 
         var (confirmed, final) = await ReadAsync(client, HttpMethod.Post, url + "/confirm", HttpStatusCode.OK, ifMatch: current, key: "c1");
-        Assert.Equal(("CN2026001", "confirmed", -60.5m), (confirmed.GetProperty("documentNumber").GetString(), confirmed.GetProperty("status").GetString(), confirmed.GetProperty("grandTotal").GetDecimal()));
+        Assert.Equal(($"CN{ThisYear}001", "confirmed", -60.5m), (confirmed.GetProperty("documentNumber").GetString(), confirmed.GetProperty("status").GetString(), confirmed.GetProperty("grandTotal").GetDecimal()));
         await SendAsync(client, HttpMethod.Patch, url, HttpStatusCode.Conflict, new { note = "z" }, final);
         await SendAsync(client, HttpMethod.Delete, url, HttpStatusCode.Conflict, ifMatch: final);
 
-        var list = (await ReadAsync(client, HttpMethod.Get, $"/api/v1/credit-notes?filter[correctedInvoiceId]={sold.Invoice}&filter[status]=confirmed&filter[sellerId]={sold.Seller}&filter[taxPointFrom]=2026-11-25&filter[taxPointTo]=2026-11-25&filter[issuedFrom]=2026-01-01&q=CN2026&includeTotal=true", HttpStatusCode.OK)).Body;
-        Assert.Equal((1, "CN2026001", sold.Number, 0), (list.GetProperty("totalCount").GetInt32(), list.GetProperty("items")[0].GetProperty("documentNumber").GetString(), list.GetProperty("items")[0].GetProperty("correctedDocumentNumber").GetString(), list.GetProperty("items")[0].GetProperty("lines").GetArrayLength()));
+        var list = (await ReadAsync(client, HttpMethod.Get, $"/api/v1/credit-notes?filter[correctedInvoiceId]={sold.Invoice}&filter[status]=confirmed&filter[sellerId]={sold.Seller}&filter[taxPointFrom]=2026-11-25&filter[taxPointTo]=2026-11-25&filter[issuedFrom]=2026-01-01&q=CN{ThisYear}&includeTotal=true", HttpStatusCode.OK)).Body;
+        Assert.Equal((1, $"CN{ThisYear}001", sold.Number, 0), (list.GetProperty("totalCount").GetInt32(), list.GetProperty("items")[0].GetProperty("documentNumber").GetString(), list.GetProperty("items")[0].GetProperty("correctedDocumentNumber").GetString(), list.GetProperty("items")[0].GetProperty("lines").GetArrayLength()));
         Assert.Equal(0, (await ReadAsync(client, HttpMethod.Get, "/api/v1/credit-notes?filter[taxPointFrom]=2026-11-26", HttpStatusCode.OK)).Body.GetProperty("items").GetArrayLength());
         await SendAsync(client, HttpMethod.Get, "/api/v1/credit-notes?filter[status]=sent", HttpStatusCode.BadRequest);
         await SendAsync(client, HttpMethod.Get, "/api/v1/credit-notes?filter[status]=draft,confirmed", HttpStatusCode.BadRequest);
@@ -123,7 +126,7 @@ public sealed class CreditNoteHttpTests : IDisposable
         var link = (await ReadAsync(client, HttpMethod.Post, url + "/print-link", HttpStatusCode.Created)).Body.GetProperty("url").GetString()!;
         var page = await SendAsync(_host.Anonymous(), HttpMethod.Get, new Uri(link).PathAndQuery, HttpStatusCode.OK);
         var html = await page.Content.ReadAsStringAsync();
-        Assert.Contains("CN2026001", html, StringComparison.Ordinal);
+        Assert.Contains($"CN{ThisYear}001", html, StringComparison.Ordinal);
         Assert.Contains("<strong>" + sold.Number, html, StringComparison.Ordinal);
         await SendAsync(_host.Anonymous(), HttpMethod.Get, new Uri(link).PathAndQuery, HttpStatusCode.Gone);
 
@@ -159,7 +162,7 @@ public sealed class CreditNoteHttpTests : IDisposable
         var url = "/api/v1/credit-notes/" + first.GetProperty("id").GetString();
         var (one, _) = await ReadAsync(client, HttpMethod.Post, url + "/confirm", HttpStatusCode.OK, ifMatch: tag, key: "confirm");
         var (two, _) = await ReadAsync(client, HttpMethod.Post, url + "/confirm", HttpStatusCode.OK, ifMatch: tag, key: "confirm");
-        Assert.Equal(("CN2026001", "CN2026001"), (one.GetProperty("documentNumber").GetString(), two.GetProperty("documentNumber").GetString()));
+        Assert.Equal(($"CN{ThisYear}001", $"CN{ThisYear}001"), (one.GetProperty("documentNumber").GetString(), two.GetProperty("documentNumber").GetString()));
         Assert.Equal(1, (await ReadAsync(client, HttpMethod.Get, "/api/v1/credit-notes", HttpStatusCode.OK)).Body.GetProperty("items").GetArrayLength());
     }
 
