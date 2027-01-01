@@ -141,7 +141,7 @@ public sealed class CreateBankAccountValidator : AbstractValidator<CreateBankAcc
         RuleFor(static a => a.Iban).MaximumLength(34);
         RuleFor(static a => a.Swift).MaximumLength(11);
         RuleFor(static a => a.AccountNumber).MaximumLength(50);
-        RuleFor(static a => a).Must(static a => !string.IsNullOrWhiteSpace(a.Iban) || !string.IsNullOrWhiteSpace(a.AccountNumber)).WithName("iban").WithMessage("an account has an IBAN or an account number");
+        RuleFor(static a => a).Must(static a => !string.IsNullOrWhiteSpace(a.Iban) || !string.IsNullOrWhiteSpace(a.AccountNumber)).OverridePropertyName("iban").WithMessage("an account has an IBAN or an account number");
     }
 }
 
@@ -166,7 +166,7 @@ public sealed class TaxRateDraftValidator : AbstractValidator<TaxRateDraft>
         RuleFor(static t => t.Name).NotEmpty().MaximumLength(100);
         RuleFor(static t => t.RatePercent).NotNull().InclusiveBetween(0m, 100m);
         RuleFor(static t => t.RatePercent).Must(static r => r is null || decimal.Round(r.Value, 2) == r.Value).WithMessage("a rate has at most two decimals");
-        RuleFor(static t => t).Must(static t => t.ValidTo is null || t.ValidFrom is null || t.ValidTo >= t.ValidFrom).WithName("validTo").WithMessage("validTo is before validFrom");
+        RuleFor(static t => t).Must(static t => t.ValidTo is null || t.ValidFrom is null || t.ValidTo >= t.ValidFrom).OverridePropertyName("validTo").WithMessage("validTo is before validFrom");
     }
 }
 
@@ -243,7 +243,7 @@ public sealed class CreateInvoiceValidator : AbstractValidator<CreateInvoice>
         RuleFor(static i => i.Note).MaximumLength(2000);
         RuleFor(static i => i.DiscountPercent).Must(InvoicingRules.IsDiscount).WithMessage("a discount is 0 to 100 percent with at most two decimals");
         RuleFor(static i => i.PaymentMethod).Must(static m => m is null || PaymentMethods.IsValid(m)).WithMessage("not a payment method");
-        RuleFor(static i => i.ConversionRate).Must(static r => r is null || (r > 0m && decimal.Round(r.Value, 6) == r.Value)).WithMessage("the rate is positive with up to six decimals");
+        RuleFor(static i => i.ConversionRate).Must(static r => r is null || (r > 0m && r <= AmountLimits.ConversionRate && decimal.Round(r.Value, 6) == r.Value)).WithMessage("the rate is positive with up to six decimals and at most 12 digits before them");
     }
 }
 
@@ -255,10 +255,10 @@ public sealed class CreateLineValidator : AbstractValidator<CreateLine>
     {
         RuleFor(static l => l.TaxRateId).NotNull();
         RuleFor(static l => l.Narration).NotEmpty().MaximumLength(1000);
-        RuleFor(static l => l.Quantity).Must(static q => q is null || (decimal.Round(q.Value, 4) == q.Value && q.Value != 0m)).WithMessage("a quantity is not zero and has up to four decimals");
-        RuleFor(static l => l.UnitPrice).Must(static p => p is null || decimal.Round(p.Value, 2) == p.Value).WithMessage("a price has at most two decimals");
+        RuleFor(static l => l.Quantity).Must(static q => q is null || (decimal.Round(q.Value, 4) == q.Value && q.Value != 0m && Math.Abs(q.Value) <= AmountLimits.Quantity)).WithMessage("a quantity is not zero and has up to ten digits and four decimals");
+        RuleFor(static l => l.UnitPrice).Must(static p => p is null || (decimal.Round(p.Value, 2) == p.Value && AmountLimits.Holds(p.Value))).WithMessage("a price has at most twelve digits and two decimals");
         RuleFor(static l => l.DiscountPercent).Must(InvoicingRules.IsDiscount).WithMessage("a discount is 0 to 100 percent with at most two decimals");
-        RuleFor(static l => l.LineTotal).Must(static p => p is null || decimal.Round(p.Value, 2) == p.Value).WithMessage("a total has at most two decimals");
+        RuleFor(static l => l.LineTotal).Must(static p => p is null || (decimal.Round(p.Value, 2) == p.Value && AmountLimits.Holds(p.Value))).WithMessage("a total has at most twelve digits and two decimals");
     }
 }
 
@@ -289,7 +289,7 @@ public sealed class CreditNoteLineValidator : AbstractValidator<CreditNoteLineRe
     {
         When(static l => l.InvoiceLineId is not null, () =>
         {
-            RuleFor(static l => l.Quantity).Must(static q => q is null || (decimal.Round(q.Value, 4) == q.Value && q.Value != 0m)).WithMessage("a quantity is not zero and has up to four decimals");
+            RuleFor(static l => l.Quantity).Must(static q => q is null || (decimal.Round(q.Value, 4) == q.Value && q.Value != 0m && Math.Abs(q.Value) <= AmountLimits.Quantity)).WithMessage("a quantity is not zero and has up to ten digits and four decimals");
             RuleFor(static l => l.RatePercent).Null();
             RuleFor(static l => l.Narration).Null();
             RuleFor(static l => l.Amount).Null();
@@ -298,7 +298,7 @@ public sealed class CreditNoteLineValidator : AbstractValidator<CreditNoteLineRe
             RuleFor(static l => l.Quantity).Null();
             RuleFor(static l => l.RatePercent).NotNull();
             RuleFor(static l => l.Narration).NotEmpty().MaximumLength(1000);
-            RuleFor(static l => l.Amount).NotNull().Must(static a => a is null || (a.Value > 0m && decimal.Round(a.Value, 2) == a.Value)).WithMessage("an amount is positive with at most two decimals");
+            RuleFor(static l => l.Amount).NotNull().Must(static a => a is null || (a.Value > 0m && a.Value <= AmountLimits.Amount && decimal.Round(a.Value, 2) == a.Value)).WithMessage("an amount is positive with at most twelve digits and two decimals");
         });
     }
 }

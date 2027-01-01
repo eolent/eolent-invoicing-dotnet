@@ -47,10 +47,10 @@ public sealed class SourcedInvoiceTests
 
     [Theory]
     [Trait("requirement", "O1")]
-    [InlineData("", "order", "1", 0, "source.module")]
-    [InlineData("Sales", " ", "1", 0, "source.type")]
-    [InlineData("Sales", "order", "", 0, "source.id")]
-    [InlineData("Sales", "order", "1", 256, "source.label")]
+    [InlineData("", "order", "1", 0, "/source/module")]
+    [InlineData("Sales", " ", "1", 0, "/source/type")]
+    [InlineData("Sales", "order", "", 0, "/source/id")]
+    [InlineData("Sales", "order", "1", 256, "/source/label")]
     public async Task A_source_has_its_three_parts_within_their_lengths(string module, string type, string id, int label, string field)
     {
         var f = new ServiceTests.Fixture();

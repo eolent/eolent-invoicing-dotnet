@@ -162,6 +162,7 @@ public static class InvoicingEndpoints
         ArgumentNullException.ThrowIfNull(endpoints);
         MapInvoices(endpoints);
         CreditNoteEndpoints.Map(endpoints);
+        SendEndpoints.Map(endpoints);
         MapSellers(endpoints);
         MapTaxRates(endpoints);
         CatalogEndpoints.Map(endpoints);
@@ -225,6 +226,11 @@ public static class InvoicingEndpoints
             .RequirePermission("Invoicing.Invoices.Read")
             .EolentOperation(Module, "invoicingInvoicesPrint", Tenancy.TenantScoped, "Invoice", "The printable invoice as an HTML page (print it to PDF from the browser), from the snapshot of the parties taken at confirmation. A draft is not printed: 409.")
             .Produces(StatusCodes.Status200OK, contentType: "text/html");
+        endpoints.MapGet("/api/v1/invoices/{invoiceId}/pdf", (Func<string, HttpContext, InvoiceService, Task<IResult>>)PdfAsync)
+            .RequirePermission("Invoicing.Invoices.Read")
+            .EolentOperation(Module, "invoicingInvoicesPdf", Tenancy.TenantScoped, "Invoice", "The confirmed invoice as a PDF file made by the server, with what the printable page shows. A draft is refused (409); so is a character no font has (Invoicing.Pdf.CharacterNotSupported), and an application without the PDF package answers Invoicing.Pdf.NotAvailable (409).")
+            .Produces(StatusCodes.Status200OK, contentType: "application/pdf")
+            .ProducesProblem(StatusCodes.Status409Conflict);
         endpoints.MapPost("/api/v1/invoices/{invoiceId}/print-link", (Func<string, HttpContext, InvoiceService, PrintLinkService, Task<IResult>>)CreatePrintLinkAsync)
             .RequirePermission("Invoicing.Invoices.Read")
             .EolentOperation(Module, "invoicingInvoicesPrintLinkCreate", Tenancy.TenantScoped, "Invoice", "A print link: a URL on this API that opens the printable page of a confirmed invoice once, within one minute, without any other credential. A draft is not printed: 409.")
@@ -471,7 +477,7 @@ public static class InvoicingEndpoints
             throw new EolentValidationException([new ValidationItem("Eolent.Validation.Malformed")]);
         }
 
-        await service.SetInstalmentsAsync(invoice, body?.Instalments ?? throw new EolentValidationException([ValidationItem.Required("instalments")]), context.RequestAborted).ConfigureAwait(false);
+        await service.SetInstalmentsAsync(invoice, body?.Instalments ?? throw new EolentValidationException([ValidationItem.Required("/instalments")]), context.RequestAborted).ConfigureAwait(false);
         context.Response.SetETag(invoice);
         return Results.Ok(Show(invoice, asOf));
     }
@@ -496,6 +502,12 @@ public static class InvoicingEndpoints
     {
         var invoice = await service.GetRequiredAsync(ParseId(invoiceId), context.RequestAborted).ConfigureAwait(false);
         return invoice.IsDraft ? throw EolentException.Of("Invoicing.Invoice.NotConfirmed", 409) : Results.Content(InvoicePrint.Render(invoice), "text/html; charset=utf-8");
+    }
+
+    private static async Task<IResult> PdfAsync(string invoiceId, HttpContext context, InvoiceService service)
+    {
+        var invoice = await service.GetRequiredAsync(ParseId(invoiceId), context.RequestAborted).ConfigureAwait(false);
+        return invoice.IsDraft ? throw EolentException.Of("Invoicing.Invoice.NotConfirmed", 409) : InvoicePdfResponse.Of(invoice, context);
     }
 
     private static async Task<IResult> CreatePrintLinkAsync(string invoiceId, HttpContext context, InvoiceService invoices, PrintLinkService links)

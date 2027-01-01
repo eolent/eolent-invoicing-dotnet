@@ -64,7 +64,7 @@ public sealed class AccountingCurrencyTests
         await ChangeAccountingAsync(f, "USD");
         var refused = await Assert.ThrowsAsync<EolentValidationException>(() => f.Invoicing.ConfirmAsync(invoice, CancellationToken.None));
         var item = Assert.Single(refused.Items);
-        Assert.Equal(("Invoicing.Invoice.ConversionRateRequired", "conversionRate"), (item.Code, item.BodyPath));
+        Assert.Equal(("Invoicing.Invoice.ConversionRateRequired", "/conversionRate"), (item.Code, item.BodyPath));
         Assert.Equal(InvoiceStatuses.Draft, invoice.Status);
         Assert.Empty(f.Sequences.Rows);
 

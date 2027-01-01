@@ -29,6 +29,21 @@ public sealed class InvoicingModel : IModuleModel
             link.HasIndex(static l => l.ExpiresAt);
         });
 
+        modelBuilder.Entity<InvoiceSend>(send =>
+        {
+            send.ToTable("invoicing_invoice_send");
+            send.HasKey(static s => s.Id);
+            send.Property(static s => s.Id).ValueGeneratedNever();
+            // InvoiceSendService.MaxRecipients (10) addresses of at most 254 characters (MailLimits.IsAddress), each on a line of its own: 2,551.
+            send.Property(static s => s.Recipients).HasMaxLength(3000);
+            send.Property(static s => s.ReplyTo).HasMaxLength(320);
+            send.Property(static s => s.PdfSha256).HasMaxLength(32).IsRequired();
+            send.Property(static s => s.Status).HasMaxLength(10).IsRequired();
+            send.Property(static s => s.FailureReason).HasMaxLength(50);
+            send.HasOne<Invoice>().WithMany().HasForeignKey(static s => new { s.TenantId, s.InvoiceId }).HasPrincipalKey(static i => new { i.TenantId, i.Id }).OnDelete(DeleteBehavior.NoAction);
+            send.HasIndex(static s => new { s.TenantId, s.InvoiceId });
+        });
+
         modelBuilder.Entity<Seller>(seller =>
         {
             seller.ToTable("invoicing_seller");
@@ -954,4 +969,57 @@ public sealed class EfPrintLinkStore : IPrintLinkStore
             await _context.Set<PrintLink>().Where(l => l.ExpiresAt < before).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
         }
     }
+}
+
+/// <summary>Reads and writes the traces of sending.</summary>
+public sealed class EfInvoiceSendStore : IInvoiceSendStore
+{
+    private readonly EolentDbContext _context;
+
+    /// <summary>Creates the store; it lives as long as the request.</summary>
+    public EfInvoiceSendStore(EolentDbContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        _context = context;
+    }
+
+    /// <inheritdoc />
+    public void Add(InvoiceSend send) => _context.Set<InvoiceSend>().Add(send);
+
+    /// <inheritdoc />
+    public Task<InvoiceSend?> GetAsync(Guid id, CancellationToken cancellationToken) => _context.Set<InvoiceSend>().FirstOrDefaultAsync(s => s.Id == id, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<SendPage> ListAsync(Guid? invoiceId, string? recipient, int limit, SendPosition? after, CancellationToken cancellationToken)
+    {
+        var items = _context.Set<InvoiceSend>().AsNoTracking();
+        if (invoiceId is { } document)
+        {
+            items = items.Where(s => s.InvoiceId == document);
+        }
+
+        if (recipient is not null)
+        {
+            // Stored between line breaks, so only a whole address matches; both sides in lower case, so that the databases agree.
+            var wanted = InvoiceSend.Join([recipient.ToLowerInvariant()]);
+#pragma warning disable CA1304, CA1311, CA1862 // Translated to the lower function of the database.
+            items = items.Where(s => s.Recipients != null && s.Recipients.ToLower().Contains(wanted));
+#pragma warning restore CA1304, CA1311, CA1862
+        }
+
+        if (after is not null)
+        {
+            var (at, id) = (after.CreatedAt, after.Id);
+            items = items.Where(s => s.CreatedAt < at || (s.CreatedAt == at && s.Id.CompareTo(id) < 0));
+        }
+
+        var rows = await items.OrderByDescending(static s => s.CreatedAt).ThenByDescending(static s => s.Id).Take(limit + 1).ToListAsync(cancellationToken).ConfigureAwait(false);
+        return new SendPage(rows.Take(limit).ToList(), rows.Count > limit);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<InvoiceSend>> ListWithRecipientsAsync(Guid customerCompanyId, CancellationToken cancellationToken)
+        => await _context.Set<InvoiceSend>()
+            .Where(s => s.Recipients != null && _context.Set<Invoice>().Any(i => i.Id == s.InvoiceId && i.CustomerCompanyId == customerCompanyId))
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
 }

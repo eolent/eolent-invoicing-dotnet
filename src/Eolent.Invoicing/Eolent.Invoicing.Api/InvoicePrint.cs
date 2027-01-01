@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Net;
 using System.Text;
@@ -24,10 +23,9 @@ public static class InvoicePrint
         ArgumentNullException.ThrowIfNull(invoice);
         var snapshot = JsonSerializer.Deserialize<InvoiceSnapshot>(invoice.Snapshot ?? throw new InvalidOperationException("Only a confirmed invoice is printed."), SnapshotJson)!;
         var (code, t) = InvoicePrintLabels.ForTag(invoice.PrintLanguage);
-        var culture = CultureInfo.InvariantCulture;
         string E(string? text) => WebUtility.HtmlEncode(text ?? string.Empty);
-        string M(decimal amount) => amount.ToString("N2", culture).Replace(',', ' ');
-        string D(DateOnly date) => date.ToString("yyyy-MM-dd", culture);
+        static string M(decimal amount) => PrintFormat.Money(amount);
+        static string D(DateOnly date) => PrintFormat.Date(date);
 
         // A credit note prints as an invoice does, without what is only about paying, and with what it corrects and why (PRD CN12).
         var credit = invoice.IsCreditNote;
@@ -62,7 +60,7 @@ public static class InvoicePrint
 
         // The column of the line discount is there only when a line has one (PRD DC4).
         var discounted = invoice.Lines.Any(static l => l.DiscountPercent != 0m);
-        string P(decimal percent) => percent.ToString("0.##", culture);
+        static string P(decimal percent) => PrintFormat.Percent(percent);
         page.Append("</p><table><thead><tr><th>").Append(E(t["narration"])).Append("</th><th class=\"n\">").Append(E(t["qty"])).Append("</th><th class=\"n\">").Append(E(t["price"]));
         if (discounted)
         {
@@ -72,9 +70,9 @@ public static class InvoicePrint
         page.Append("</th><th class=\"n\">").Append(E(t["rate"])).Append("</th><th class=\"n\">").Append(E(t["total"])).Append("</th></tr></thead><tbody>");
         foreach (var line in invoice.Lines.OrderBy(static l => l.Position))
         {
-            page.Append("<tr><td>").Append(E(line.Narration)).Append("</td><td class=\"n\">").Append(line.Quantity.ToString("0.####", culture)).Append("</td><td class=\"n\">").Append(line.UnitPrice is { } price ? M(price) : string.Empty)
+            page.Append("<tr><td>").Append(E(line.Narration)).Append("</td><td class=\"n\">").Append(PrintFormat.Quantity(line.Quantity)).Append("</td><td class=\"n\">").Append(line.UnitPrice is { } price ? M(price) : string.Empty)
                 .Append(discounted ? "</td><td class=\"n\">" + (line.DiscountPercent == 0m ? string.Empty : P(line.DiscountPercent)) : string.Empty)
-                .Append("</td><td class=\"n\">").Append(line.TaxRatePercent.ToString("0.##", culture)).Append("</td><td class=\"n\">").Append(M(line.LineTotal)).Append("</td></tr>");
+                .Append("</td><td class=\"n\">").Append(P(line.TaxRatePercent)).Append("</td><td class=\"n\">").Append(M(line.LineTotal)).Append("</td></tr>");
         }
 
         // With a document discount: the subtotal of the lines, the percent and the discount of each rate, before the bases and the VAT (PRD DC4).
@@ -91,7 +89,7 @@ public static class InvoicePrint
         page.Append("</tbody></table><table><thead><tr><th>").Append(E(t["rate"])).Append("</th><th class=\"n\">").Append(E(t["base"])).Append("</th><th class=\"n\">").Append(E(t["vat"])).Append("</th><th class=\"n\">").Append(E(t["total"])).Append("</th></tr></thead><tbody>");
         foreach (var row in invoice.VatRows.OrderBy(static r => r.RatePercent))
         {
-            page.Append("<tr><td>").Append(row.RatePercent.ToString("0.##", culture)).Append("</td><td class=\"n\">").Append(M(row.Base)).Append("</td><td class=\"n\">").Append(M(row.Vat)).Append("</td><td class=\"n\">").Append(M(row.Total)).Append("</td></tr>");
+            page.Append("<tr><td>").Append(P(row.RatePercent)).Append("</td><td class=\"n\">").Append(M(row.Base)).Append("</td><td class=\"n\">").Append(M(row.Vat)).Append("</td><td class=\"n\">").Append(M(row.Total)).Append("</td></tr>");
         }
 
         page.Append("</tbody></table><h2>").Append(E(t[credit ? "creditNote.total" : "grand"])).Append(": ").Append(M(invoice.GrandTotal ?? 0m)).Append(' ').Append(E(invoice.Currency)).Append("</h2>");
@@ -99,11 +97,11 @@ public static class InvoicePrint
         {
             if (invoice.AccountingCurrency != invoice.Currency)
             {
-                page.Append("<p>").Append(E(t["creditNote.rate"])).Append(": ").Append(invoice.ConversionRate.ToString("0.######", culture)).Append("</p><p>").Append(E(t["accounting"])).Append(": ").Append(E(invoice.AccountingCurrency))
+                page.Append("<p>").Append(E(t["creditNote.rate"])).Append(": ").Append(PrintFormat.Rate(invoice.ConversionRate)).Append("</p><p>").Append(E(t["accounting"])).Append(": ").Append(E(invoice.AccountingCurrency))
                     .Append("</p><table><thead><tr><th>").Append(E(t["rate"])).Append("</th><th class=\"n\">").Append(E(t["base"])).Append("</th><th class=\"n\">").Append(E(t["vat"])).Append("</th><th class=\"n\">").Append(E(t["total"])).Append("</th></tr></thead><tbody>");
                 foreach (var row in invoice.VatRows.OrderBy(static r => r.RatePercent))
                 {
-                    page.Append("<tr><td>").Append(row.RatePercent.ToString("0.##", culture)).Append("</td><td class=\"n\">").Append(M(row.BaseAccounting)).Append("</td><td class=\"n\">").Append(M(row.VatAccounting)).Append("</td><td class=\"n\">").Append(M(row.TotalAccounting)).Append("</td></tr>");
+                    page.Append("<tr><td>").Append(P(row.RatePercent)).Append("</td><td class=\"n\">").Append(M(row.BaseAccounting)).Append("</td><td class=\"n\">").Append(M(row.VatAccounting)).Append("</td><td class=\"n\">").Append(M(row.TotalAccounting)).Append("</td></tr>");
                 }
 
                 page.Append("</tbody></table><p><strong>").Append(E(t["creditNote.total"])).Append(": ").Append(M(invoice.GrandTotalAccounting ?? 0m)).Append(' ').Append(E(invoice.AccountingCurrency)).Append("</strong></p>");
@@ -111,7 +109,7 @@ public static class InvoicePrint
         }
         else if (invoice.ConversionRate != 1m)
         {
-            page.Append("<p>").Append(E(t["accounting"])).Append(": ").Append(M(invoice.GrandTotalAccounting ?? 0m)).Append(" (&times; ").Append(invoice.ConversionRate.ToString("0.######", culture)).Append(")</p>");
+            page.Append("<p>").Append(E(t["accounting"])).Append(": ").Append(M(invoice.GrandTotalAccounting ?? 0m)).Append(" (&times; ").Append(PrintFormat.Rate(invoice.ConversionRate)).Append(")</p>");
         }
 
         if (invoice.Instalments.Count > 0)

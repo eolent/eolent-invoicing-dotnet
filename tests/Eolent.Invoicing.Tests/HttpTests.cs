@@ -217,6 +217,83 @@ public sealed class HttpTests : IDisposable
     }
 
     [Fact]
+    [Trait("requirement", "I2")]
+    public async Task A_value_too_large_to_be_stored_is_a_validation_refusal_also_when_only_a_product_or_a_sum_is()
+    {
+        var client = _host.Client(InvoicingHost.Admin);
+        var world = await SetUpAsync(client);
+        async Task<string> RefusedAsync(HttpMethod method, string url, object body, string? tag = null)
+        {
+            var type = method == HttpMethod.Patch ? "application/merge-patch+json" : "application/json";
+            var response = await ExpectAsync(await client.SendAsync(Request(method, url, body, tag, Guid.NewGuid().ToString(), type)), HttpStatusCode.BadRequest);
+            var error = (await InvoicingHost.ReadAsync(response)).GetProperty("errors")[0];
+            return $"{error.GetProperty("code").GetString()} {error.GetProperty("pointer").GetString()}";
+        }
+
+        const decimal Largest = 999_999_999_999.99m;
+        const string Invalid = "Eolent.Validation.Invalid ";
+        var unit = (await PostAsync(client, "/api/v1/units", new { name = "pcs" })).Id;
+        var product = (await PostAsync(client, "/api/v1/products", new { name = "Widget", unitId = unit })).Id;
+        var group = (await PostAsync(client, "/api/v1/customer-groups", new { name = "Wholesale" })).Id;
+        var list = (await PostAsync(client, "/api/v1/price-lists", new { name = "2026", customerGroupId = group })).Id;
+        Assert.Equal(Invalid + "/unitPrice", await RefusedAsync(HttpMethod.Post, $"/api/v1/price-lists/{list}/prices", new { productId = product, unitPrice = Largest + 0.01m }));
+        var price = await PostAsync(client, $"/api/v1/price-lists/{list}/prices", new { productId = product, unitPrice = Largest });
+        Assert.Equal(Invalid + "/unitPrice", await RefusedAsync(HttpMethod.Patch, $"/api/v1/prices/{price.Id}", new { unitPrice = Largest + 0.01m }, price.ETag));
+
+        Assert.Equal(Invalid + "/conversionRate", await RefusedAsync(HttpMethod.Post, "/api/v1/invoices", new { sellerId = world.Seller, customerCompanyId = world.Customer, issueDate = "2026-11-24", currency = "EUR", conversionRate = 1_000_000_000_000m }));
+        var (id, tag) = await DraftAsync(client, world);
+        var url = $"/api/v1/invoices/{id}";
+        object Line(decimal quantity, decimal unitPrice) => new { taxRateId = world.Standard, narration = "Work", quantity, unitPrice };
+        Assert.Equal(Invalid + "/quantity", await RefusedAsync(HttpMethod.Post, url + "/lines", Line(10_000_000_000m, 1m), tag));
+        Assert.Equal(Invalid + "/unitPrice", await RefusedAsync(HttpMethod.Post, url + "/lines", Line(1m, -Largest - 0.01m), tag));
+        // The ends of the type: a decimal has a sign and a magnitude, so the absolute value of the smallest one is the largest.
+        foreach (var end in new[] { decimal.MinValue, decimal.MaxValue })
+        {
+            Assert.Equal(Invalid + "/unitPrice", await RefusedAsync(HttpMethod.Post, url + "/lines", Line(1m, end), tag));
+            Assert.Equal(Invalid + "/quantity", await RefusedAsync(HttpMethod.Post, url + "/lines", Line(end, 1m), tag));
+        }
+
+        Assert.Equal(Invalid + "/lineTotal", await RefusedAsync(HttpMethod.Post, url + "/lines", new { taxRateId = world.Standard, narration = "Typed", lineTotal = Largest + 0.01m }, tag));
+        Assert.Equal(Invalid + "/lineTotal", await RefusedAsync(HttpMethod.Post, url + "/lines", Line(2m, Largest), tag));
+
+        // The line fits; the grand total with the VAT does not.
+        var added = await ExpectAsync(await client.SendAsync(Request(HttpMethod.Post, url + "/lines", Line(1m, Largest), tag, "max")), HttpStatusCode.Created);
+        var line = (await InvoicingHost.ReadAsync(added)).GetProperty("lines")[0].GetProperty("id").GetString();
+        tag = added.Headers.ETag!.Tag;
+        Assert.Equal(Invalid + "/lineTotal", await RefusedAsync(HttpMethod.Patch, $"{url}/lines/{line}", new { quantity = 2 }, tag));
+        Assert.Equal(Invalid + "/quantity", await RefusedAsync(HttpMethod.Patch, $"{url}/lines/{line}", new { quantity = 10_000_000_000m }, tag));
+        // Of a price and a total sent together, the refusal names the one that is wrong.
+        Assert.Equal(Invalid + "/unitPrice", await RefusedAsync(HttpMethod.Patch, $"{url}/lines/{line}", new { unitPrice = Largest + 0.01m, lineTotal = 1m }, tag));
+        Assert.Equal(Invalid + "/quantity", await RefusedAsync(HttpMethod.Patch, $"{url}/lines/{line}", new { quantity = decimal.MinValue }, tag));
+        Assert.Equal(Invalid + "/lineTotal", await RefusedAsync(HttpMethod.Patch, $"{url}/lines/{line}", new { unitPrice = 1m, lineTotal = Largest + 0.01m }, tag));
+        Assert.Equal(Invalid + "/lines", await RefusedAsync(HttpMethod.Post, url + "/confirm", new { }, tag));
+
+        // The amounts fit in the currency of the invoice but not in the accounting currency.
+        var (euro, euroTag) = await PostAsync(client, "/api/v1/invoices", new { sellerId = world.Seller, customerCompanyId = world.Customer, issueDate = "2026-11-24", currency = "EUR", conversionRate = 1000m });
+        var priced = await ExpectAsync(await client.SendAsync(Request(HttpMethod.Post, $"/api/v1/invoices/{euro}/lines", Line(1m, 10_000_000_000m), euroTag, "eur")), HttpStatusCode.Created);
+        Assert.Equal(Invalid + "/lines", await RefusedAsync(HttpMethod.Post, $"/api/v1/invoices/{euro}/confirm", new { }, priced.Headers.ETag!.Tag));
+
+        // Nothing is left to pay, but the discount itself is too large.
+        var (free, freeTag) = await PostAsync(client, "/api/v1/invoices", new { sellerId = world.Seller, customerCompanyId = world.Customer, issueDate = "2026-11-24", discountPercent = 100 });
+        foreach (var key in new[] { "free-1", "free-2" })
+        {
+            freeTag = (await ExpectAsync(await client.SendAsync(Request(HttpMethod.Post, $"/api/v1/invoices/{free}/lines", Line(1m, Largest), freeTag, key)), HttpStatusCode.Created)).Headers.ETag!.Tag;
+        }
+
+        Assert.Equal(Invalid + "/lines", await RefusedAsync(HttpMethod.Post, $"/api/v1/invoices/{free}/confirm", new { }, freeTag));
+
+        // A change of the header brings the price of the list, which makes a line too large: the caller sent no line total.
+        var (listed, listedTag) = await DraftAsync(client, world);
+        listedTag = (await ExpectAsync(await client.SendAsync(Request(HttpMethod.Post, $"/api/v1/invoices/{listed}/lines", new { taxRateId = world.Standard, narration = "Work", quantity = 2m, unitPrice = 1m, productId = product }, listedTag, "listed")), HttpStatusCode.Created)).Headers.ETag!.Tag;
+        await ExpectAsync(await client.SendAsync(Request(HttpMethod.Put, $"/api/v1/customers/{world.Customer}/invoicing-settings", new { customerGroupId = group })), HttpStatusCode.OK);
+        Assert.Equal(Invalid + "/lines", await RefusedAsync(HttpMethod.Patch, $"/api/v1/invoices/{listed}", new { taxPointDate = "2026-11-25" }, listedTag));
+
+        // The same price comes with a change of the line itself, though the price that is stored there is small.
+        var own = (await InvoicingHost.ReadAsync(await client.GetAsync($"/api/v1/invoices/{listed}"))).GetProperty("lines")[0].GetProperty("id").GetString();
+        Assert.Equal(Invalid + "/lineTotal", await RefusedAsync(HttpMethod.Patch, $"/api/v1/invoices/{listed}/lines/{own}", new { quantity = 3 }, listedTag));
+    }
+
+    [Fact]
     [Trait("requirement", "P4")]
     [Trait("requirement", "P5")]
     public async Task A_line_with_a_product_takes_the_price_of_the_customers_group_and_the_client_cannot_override_it()
@@ -714,5 +791,27 @@ public sealed class HttpTests : IDisposable
         var credited = await InvoicingHost.ReadAsync(await client.GetAsync(url + "?asOf=2027-01-02"));
         // 121 less 84.70 is 36.30, all on the first instalment; 20 is paid.
         Assert.Equal((16.30m, 2, JsonValueKind.Null), (credited.GetProperty("amountDue").GetDecimal(), credited.GetProperty("instalments").GetArrayLength(), credited.GetProperty("nextDueDate").ValueKind));
+    }
+
+    [Fact]
+    [Trait("requirement", "S2")]
+    [Trait("requirement", "T1")]
+    public async Task A_refused_value_names_its_field_so_a_form_can_show_it_there()
+    {
+        var client = _host.Client(InvoicingHost.Admin);
+        var company = (await PostAsync(client, "/api/v1/companies", new { name = "Pointed", kind = "legalEntity" })).Id;
+        var (seller, tag) = await PostAsync(client, "/api/v1/sellers", new { companyId = company, defaultCurrency = "CZK" });
+        var (rate, rateTag) = await PostAsync(client, "/api/v1/tax-rates", new { name = "Standard", ratePercent = 21 });
+
+        async Task PointsAtAsync(string pointer, HttpRequestMessage request)
+        {
+            var response = await ExpectAsync(await client.SendAsync(request), HttpStatusCode.BadRequest);
+            var errors = (await InvoicingHost.ReadAsync(response)).GetProperty("errors").EnumerateArray().ToList();
+            Assert.Contains(errors, e => e.TryGetProperty("pointer", out var at) && at.GetString() == pointer);
+        }
+
+        await PointsAtAsync("/iban", Request(HttpMethod.Post, $"/api/v1/sellers/{seller}/bank-accounts", new { name = "Main" }, tag, "p1"));
+        await PointsAtAsync("/validTo", Request(HttpMethod.Post, "/api/v1/tax-rates", new { name = "Old", ratePercent = 10, validFrom = "2026-02-01", validTo = "2026-01-01" }, key: "p2"));
+        await PointsAtAsync("/validTo", Request(HttpMethod.Patch, $"/api/v1/tax-rates/{rate}", new { validFrom = "2026-02-01", validTo = "2026-01-01" }, rateTag, contentType: "application/merge-patch+json"));
     }
 }
