@@ -26,6 +26,8 @@ public static class InvoicingLoadWriters
             Entity = "Seller",
             RecordType = typeof(Seller),
             MayMark = InvoicingLoading.SellerMarks,
+            // What a plan says of the values that a run refuses, with the code the run gives: compared as they are stored.
+            Unique = [new LoadUniqueRule([nameof(LoadSeller.CompanyId)], "Invoicing.Seller.AlreadyRegistered")],
             Create = static (s, request, record, ct) => Loading(s).CreateSellerAsync(request, record.LegacyId, record.Mark, ct),
             Rebuild = static (s, ct) => Loading(s).RaiseSeriesAsync(ct),
         });
@@ -34,6 +36,7 @@ public static class InvoicingLoadWriters
             Module = "invoicing",
             Entity = "TaxRate",
             RecordType = typeof(TaxRate),
+            Unique = [Stored(nameof(LoadTaxRate.Name), "Invoicing.TaxRate.NameExists")],
             Create = static (s, request, record, ct) => Loading(s).CreateTaxRateAsync(request, record.LegacyId, ct),
         });
         services.AddEolentLoadWriter(new LoadWriter<LoadUnit>
@@ -41,6 +44,7 @@ public static class InvoicingLoadWriters
             Module = "invoicing",
             Entity = "Unit",
             RecordType = typeof(Unit),
+            Unique = [Stored(nameof(LoadUnit.Name), "Invoicing.Unit.NameExists")],
             Create = static (s, request, record, ct) => Loading(s).CreateUnitAsync(request, record.LegacyId, ct),
         });
         services.AddEolentLoadWriter(new LoadWriter<LoadProduct>
@@ -49,6 +53,7 @@ public static class InvoicingLoadWriters
             Entity = "Product",
             RecordType = typeof(Product),
             MayMark = InvoicingLoading.ProductMarks,
+            Unique = [Stored(nameof(LoadProduct.Sku), "Invoicing.Product.SkuExists")],
             Create = static (s, request, record, ct) => Loading(s).CreateProductAsync(request, record.LegacyId, record.Mark, ct),
         });
         services.AddEolentLoadWriter(new LoadWriter<LoadInvoice>
@@ -57,6 +62,7 @@ public static class InvoicingLoadWriters
             Entity = "Invoice",
             RecordType = typeof(Invoice),
             MayMark = InvoicingLoading.InvoiceMarks,
+            Unique = [new LoadUniqueRule([nameof(LoadInvoice.SellerId), nameof(LoadInvoice.DocumentNumber)], "Invoicing.Legacy.NumberExists")],
             // An issued document of a customer erased since is loaded as one issued before the erasure exists (spec/load.md section 9.3).
             ResolvesErased = ["customerCompanyId"],
             Create = static (s, request, record, ct) =>
@@ -72,6 +78,9 @@ public static class InvoicingLoadWriters
         });
         return services;
     }
+
+    // The load stores these texts without the spaces at their ends.
+    private static LoadUniqueRule Stored(string field, string code) => new([field], code) { Compare = static value => value.Trim() };
 
     private static InvoicingLoading Loading(IServiceProvider services) => services.GetRequiredService<InvoicingLoading>();
 }

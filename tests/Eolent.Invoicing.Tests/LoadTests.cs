@@ -153,6 +153,28 @@ public abstract class LoadContract : IDisposable
         Assert.Contains(result.Marked, static m => m is { LegacyId: "old:bills:1", Code: "Invoicing.Legacy.CustomerErased" });
     }
 
+    [Fact]
+    [Trait("requirement", "G1")]
+    public async Task A_plan_names_the_values_that_are_one_once_they_are_stored_with_the_code_of_the_run()
+    {
+        await using var host = await HostAsync();
+        Write("firms", new { id = 1, name = "Our Shop", reg = "111", street = "Long 1", city = "Brno" });
+        Write("sellers", new { id = 1, firm = 1 }, new { id = 2, firm = 1 });
+        Write("rates", new { id = 1, name = "Basic", percent = 21 }, new { id = 2, name = "Basic ", percent = 12 });
+        Write("units", new { id = 1, name = "pcs", closed = false }, new { id = 2, name = " pcs", closed = false });
+        Write("goods", new { id = 1, name = "Bolt", code = "B-1", unit = 1 }, new { id = 2, name = "Nut", code = "B-1 ", unit = 1 });
+        Write("bills");
+        Write("credits");
+
+        var plan = await LoadRunner.PlanAsync(host, new LoadPlanRequest { Mapping = LoadMapping.Parse(Mapping), Source = new FolderLoadSource(_folder), TenantId = Tenant });
+        var result = await RunAsync(host);
+
+        Assert.Equal(
+            ["Invoicing.Product.SkuExists", "Invoicing.Seller.AlreadyRegistered", "Invoicing.TaxRate.NameExists", "Invoicing.Unit.NameExists"],
+            Sorted(plan.Repeated.Select(static r => r.Code)));
+        Assert.Equal(Sorted(plan.Repeated.Select(static r => r.Code)), Sorted(result.Rejected.Select(static r => r.Code)));
+    }
+
     // An invoice of 100 + 21 with one line of these fields, and its instalments.
     private static object Detailed(int id, string no, object line, string? due = null, params (string Day, decimal Amount)[] parts)
         => new
