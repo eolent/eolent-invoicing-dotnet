@@ -15,6 +15,9 @@ namespace Eolent.Invoicing.Tests;
 /// <summary>Sending by e-mail over HTTP (PRD PD3 to PD5): what is sent and to whom, what is refused, and the traces. The database and the mail module are in the data contract.</summary>
 public sealed class SendHttpTests : IAsyncDisposable
 {
+    // A credit note is issued today, and its number starts with that year.
+    private static readonly int ThisYear = DateTime.UtcNow.Year;
+
     private readonly InvoicingHost _host = new();
 
     public async ValueTask DisposeAsync() => await _host.DisposeAsync();
@@ -128,8 +131,8 @@ public sealed class SendHttpTests : IAsyncDisposable
         var (noteSend, _) = await ExpectAsync(client, Send(noteUrl, new { recipients = new[] { " a@b.test ", "A@B.TEST", "c@d.test" }, message = "Dobrý den,\nposíláme opravu." }), HttpStatusCode.Accepted);
         Assert.Equal(["a@b.test", "c@d.test"], Recipients(noteSend));
         var second = _host.Mail.Queued[1];
-        Assert.StartsWith("Opravný daňový doklad CN2026001 od Seller Ltd", second.Subject, StringComparison.Ordinal);
-        Assert.Equal("Dobrý den,\nposíláme opravu.\n\nV příloze posíláme opravný daňový doklad CN2026001 od Seller Ltd.", second.Text);
+        Assert.StartsWith($"Opravný daňový doklad CN{ThisYear}001 od Seller Ltd", second.Subject, StringComparison.Ordinal);
+        Assert.Equal($"Dobrý den,\nposíláme opravu.\n\nV příloze posíláme opravný daňový doklad CN{ThisYear}001 od Seller Ltd.", second.Text);
         var (noteSends, _) = await ExpectAsync(client, Request(HttpMethod.Get, noteUrl + "/sends"), HttpStatusCode.OK);
         Assert.Single(noteSends.GetProperty("items").EnumerateArray());
 
