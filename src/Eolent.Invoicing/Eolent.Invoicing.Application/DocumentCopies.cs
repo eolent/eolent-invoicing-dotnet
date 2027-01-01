@@ -13,6 +13,9 @@ public interface IPrintLanguages
 {
     /// <summary>The language of the print for <paramref name="tag"/>.</summary>
     string Printed(string? tag);
+
+    /// <summary>The words of the page in <paramref name="language"/>, a language <see cref="Printed"/> answers, by key.</summary>
+    IReadOnlyDictionary<string, string> Words(string language);
 }
 
 /// <summary>A line of a document as it was when the document was issued (PRD IS1): what its product and its tax rate were called.</summary>
@@ -57,10 +60,12 @@ public sealed class DocumentCopies(ICatalogStore catalog, ITaxRateStore rates, I
             lines.Add(same is null ? await LineAsync(line, cancellationToken).ConfigureAwait(false) : same with { LineId = line.Id });
         }
 
+        var language = snapshot.Language ?? languages.Printed(document.PrintLanguage);
         return snapshot with
         {
             Version = Version,
-            Language = snapshot.Language ?? languages.Printed(document.PrintLanguage),
+            Language = language,
+            Labels = snapshot.Labels ?? languages.Words(language),
             Layout = snapshot.Layout ?? Layout,
             CurrencyDecimals = snapshot.CurrencyDecimals ?? 2,
             AccountingCurrency = snapshot.AccountingCurrency ?? document.AccountingCurrency ?? accountingCurrency,

@@ -405,7 +405,7 @@ public static class InvoicingEndpoints
         i.IsDraft ? null : i.CreditedTotal, i.IsDraft ? null : i.CreditedTotalAccounting, i.Outstanding, i.SourceModule is null ? null : new InvoiceSourceResponse(i.SourceModule, i.SourceType!, i.SourceId!, i.SourceLabel), i.DiscountPercent, i.TotalLines is { } sum ? sum + i.VatRows.Sum(static r => r.Discount) : null,
         [.. i.Instalments.OrderBy(static r => r.DueDate).Select(static r => new InstalmentResponse(r.DueDate, r.Amount))], i.AmountDue(asOf), i.NextDueDate(asOf), CopyOf(i, withLines));
 
-    /// <summary>The copy a confirmed document keeps (PRD IS2); a list carries it without the lines.</summary>
+    /// <summary>The copy a confirmed document keeps (PRD IS2); a list carries it without the lines and the words.</summary>
     internal static InvoiceSnapshot? CopyOf(Invoice i, bool withLines)
     {
         if (i.IsDraft || i.Snapshot is null)
@@ -414,7 +414,7 @@ public static class InvoicingEndpoints
         }
 
         var copy = DocumentCopies.Read(i.Snapshot);
-        return withLines ? copy : copy with { Lines = null };
+        return withLines ? copy : copy with { Lines = null, Labels = null };
     }
 
     private static SellerResponse Show(Seller s) => new(

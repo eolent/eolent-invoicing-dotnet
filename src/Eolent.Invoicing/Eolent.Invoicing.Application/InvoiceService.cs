@@ -64,9 +64,11 @@ public sealed record BankSnapshot(string Name, string? Iban, string? Swift, stri
 /// <param name="CorrectedDocumentNumber">The number of the corrected invoice, of a credit note.</param>
 /// <param name="Lines">What the product, unit and tax rate of each line were called.</param>
 /// <param name="CompletedLater">Whether the upgrade added what the copy lacked, from the records of that day (PRD IS4).</param>
+/// <param name="Labels">The words of the page in <paramref name="Language"/>, by key (PRD IS1); a list carries none.</param>
 public sealed record InvoiceSnapshot(
     PartySnapshot Seller, PartySnapshot Customer, BankSnapshot? Bank, int? Version = null, string? Language = null, string? Layout = null, int? CurrencyDecimals = null, string? AccountingCurrency = null,
-    string? CorrectedDocumentNumber = null, IReadOnlyList<LineSnapshot>? Lines = null, bool CompletedLater = false);
+    string? CorrectedDocumentNumber = null, IReadOnlyList<LineSnapshot>? Lines = null, bool CompletedLater = false,
+    IReadOnlyDictionary<string, string>? Labels = null);
 
 /// <summary>A customer's credit position (PRD CL3).</summary>
 /// <param name="CustomerCompanyId">The customer.</param>

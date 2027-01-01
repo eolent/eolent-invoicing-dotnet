@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Eolent.Invoicing.Application;
 
 namespace Eolent.Invoicing.Api;
@@ -7,4 +8,7 @@ public sealed class PrintLanguages : IPrintLanguages
 {
     /// <inheritdoc />
     public string Printed(string? tag) => InvoicePrintLabels.ForTag(tag).Code;
+
+    /// <inheritdoc />
+    public IReadOnlyDictionary<string, string> Words(string language) => InvoicePrintLabels.ForTag(language).Labels;
 }

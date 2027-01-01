@@ -16,7 +16,7 @@ internal static class InvoiceMail
         var pdf = await InvoicePdfResponse.ContentAsync(document, services, cancellationToken).ConfigureAwait(false);
         var snapshot = DocumentCopies.Read(document.Snapshot!);
         var seller = snapshot.Seller;
-        var (_, t) = InvoicePrintLabels.ForTag(snapshot.Language ?? document.PrintLanguage);
+        var (_, t) = InvoicePrintLabels.Of(snapshot, document.PrintLanguage);
         var prefix = document.IsCreditNote ? "mail.creditNote." : "mail.";
 
         // A subject is one line: a line break or another control character in a name becomes a space.

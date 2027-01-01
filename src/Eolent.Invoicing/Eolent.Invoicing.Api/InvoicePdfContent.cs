@@ -19,7 +19,7 @@ internal static class InvoicePdfContent
     internal static PrintedDocument Of(Invoice invoice)
     {
         var snapshot = JsonSerializer.Deserialize<InvoiceSnapshot>(invoice.Snapshot ?? throw new InvalidOperationException("Only a confirmed invoice is printed."), SnapshotJson)!;
-        var (code, t) = InvoicePrintLabels.ForTag(snapshot.Language ?? invoice.PrintLanguage);
+        var (code, t) = InvoicePrintLabels.Of(snapshot, invoice.PrintLanguage);
         var credit = invoice.IsCreditNote;
         var title = $"{t[credit ? "creditNote.title" : "title"]} {invoice.DocumentNumber}";
         var corrected = snapshot.CorrectedDocumentNumber ?? invoice.CorrectedDocumentNumber;

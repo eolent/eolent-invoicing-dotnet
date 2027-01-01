@@ -145,7 +145,11 @@ public abstract class LoadContract : IDisposable
         Assert.Equal(("Old Bank", "CZ0000000000000000000001", "OLDBCZPP", "1/0100"), (bank.Name, bank.Iban, bank.Swift, bank.AccountNumber));
         Assert.Contains("CZ0000000000000000000001", InvoicePrint.Render(old), StringComparison.Ordinal);
         // An invoice the old system printed no account on gets none from today's seller.
-        Assert.Null(DocumentCopies.Read(loaded.Single(static i => i.DocumentNumber == "20250003").Snapshot!).Bank);
+        var without = loaded.Single(static i => i.DocumentNumber == "20250003");
+        Assert.Null(DocumentCopies.Read(without.Snapshot!).Bank);
+        Assert.DoesNotContain("0800", InvoicePrint.Render(without), StringComparison.Ordinal);
+        // A loaded document keeps its words as a confirmed one does (PRD IS1).
+        Assert.All(loaded, static d => Assert.Equal(InvoicePrintLabels.ForTag(d.PrintLanguage).Labels["title"], DocumentCopies.Read(d.Snapshot!).Labels!["title"]));
     }
 
     [Fact]

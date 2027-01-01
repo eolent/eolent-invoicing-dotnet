@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -9,6 +10,8 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Eolent.Files.Contracts;
+using Eolent.Invoicing.Api;
+using Eolent.Invoicing.Application;
 using Eolent.Invoicing.Domain;
 using Eolent.Kernel.Data;
 using Eolent.Kernel.Testing;
@@ -23,7 +26,22 @@ public sealed class IssuedDocumentTests : IAsyncDisposable
 {
     private static readonly string[] Recipients = ["buyer@example.com"];
 
-    private readonly InvoicingHost _host = new();
+    // The words of the module with a mark behind each, so a change of the table of words can be told from what a document keeps.
+    private sealed class MarkedWords : IPrintLanguages
+    {
+        private readonly PrintLanguages _module = new();
+
+        public string Mark { get; set; } = " (issued)";
+
+        public string Printed(string? tag) => _module.Printed(tag);
+
+        public IReadOnlyDictionary<string, string> Words(string language) => _module.Words(language).ToDictionary(static w => w.Key, w => w.Value + Mark, StringComparer.Ordinal);
+    }
+
+    private readonly MarkedWords _words = new();
+    private readonly InvoicingHost _host;
+
+    public IssuedDocumentTests() => _host = new InvoicingHost(languages: _words);
 
     public async ValueTask DisposeAsync() => await _host.DisposeAsync();
 
@@ -125,6 +143,9 @@ public sealed class IssuedDocumentTests : IAsyncDisposable
         var line = copy.GetProperty("lines")[0];
         Assert.Equal(("W-1", "Widget", "pcs", "Standard"), (line.GetProperty("productCode").GetString(), line.GetProperty("productName").GetString(), line.GetProperty("unit").GetString(), line.GetProperty("taxRateName").GetString()));
         Assert.Contains("\"correctedDocumentNumber\":\"20260001\"", noteBefore.Snapshot, StringComparison.Ordinal);
+        Assert.Equal("Faktura (issued)", copy.GetProperty("labels").GetProperty("title").GetString());
+        Assert.Contains("Faktura (issued)", invoiceBefore.Print, StringComparison.Ordinal);
+        Assert.Contains("(issued)", noteBefore.Print, StringComparison.Ordinal);
 
         await PatchAsync(client, $"/api/v1/companies/{world.SellerCompany}", new { name = "Seller Renamed", registrationNumber = "999" });
         await PatchAsync(client, $"/api/v1/companies/{world.CustomerCompany}", new { name = "Customer Renamed" });
@@ -139,6 +160,9 @@ public sealed class IssuedDocumentTests : IAsyncDisposable
             return true;
         });
 
+        // The table of words changes too, as with a release.
+        _words.Mark = " (changed)";
+
         var invoiceAfter = await ShownAsync(client, invoice);
         var noteAfter = await ShownAsync(client, note);
         Assert.Equal(invoiceBefore.Snapshot, invoiceAfter.Snapshot);
@@ -147,12 +171,16 @@ public sealed class IssuedDocumentTests : IAsyncDisposable
         Assert.Equal(noteBefore.Snapshot, noteAfter.Snapshot);
         Assert.Equal(noteBefore.Print, noteAfter.Print);
         Assert.Equal(noteBefore.Pdf, noteAfter.Pdf);
+        // What a PDF made now would say, and not only the stored file.
+        var documents = await InScopeAsync(static (_, context) => context.Set<Invoice>().AsNoTracking().Include(static i => i.Lines).Include(static i => i.VatRows).Include(static i => i.Instalments).ToListAsync());
+        Assert.All(documents, static d => Assert.Contains("(issued)", InvoicePdfContent.Of(d).Title, StringComparison.Ordinal));
 
         // The list shows the names the document keeps, without the lines.
         var (list, _) = await SendAsync(client, HttpMethod.Get, "/api/v1/invoices", HttpStatusCode.OK);
         var listed = list.GetProperty("items")[0].GetProperty("snapshot");
         Assert.Equal("Customer Ltd", listed.GetProperty("customer").GetProperty("name").GetString());
         Assert.Equal(JsonValueKind.Null, listed.GetProperty("lines").ValueKind);
+        Assert.Equal(JsonValueKind.Null, listed.GetProperty("labels").ValueKind);
 
         // Stored at the confirmation, with its hash; the send attaches that file.
         var rows = await InScopeAsync(static (_, context) => context.Set<IssuedFile>().AsNoTracking().ToListAsync());
@@ -160,7 +188,10 @@ public sealed class IssuedDocumentTests : IAsyncDisposable
         var stored = rows.Single(r => r.DocumentId == Guid.Parse(world.Invoice));
         Assert.Equal((IssuedFileOrigins.Issued, Convert.ToHexString(SHA256.HashData(invoiceBefore.Pdf))), (stored.Origin, Convert.ToHexString(stored.Sha256)));
         await SendAsync(client, HttpMethod.Post, invoice + "/actions/send", HttpStatusCode.Accepted, new { recipients = Recipients });
-        Assert.Equal(invoiceBefore.Pdf, Assert.Single(Assert.Single(_host.Mail.Queued).Attachments!).Content.ToArray());
+        var mail = Assert.Single(_host.Mail.Queued);
+        Assert.Equal(invoiceBefore.Pdf, Assert.Single(mail.Attachments!).Content.ToArray());
+        Assert.Contains("(issued)", mail.Subject, StringComparison.Ordinal);
+        Assert.DoesNotContain("(changed)", mail.Text, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -175,7 +206,8 @@ public sealed class IssuedDocumentTests : IAsyncDisposable
             foreach (var document in await context.Set<Invoice>().ToListAsync())
             {
                 var old = JsonSerializer.Deserialize<System.Text.Json.Nodes.JsonObject>(document.Snapshot!)!;
-                foreach (var name in old.Select(static p => p.Key).Where(static k => k is not ("seller" or "customer" or "bank")).ToList())
+                // The invoice keeps its words, the credit note has none.
+                foreach (var name in old.Select(static p => p.Key).Where(k => k is not ("seller" or "customer" or "bank") && !(k == "labels" && !document.IsCreditNote)).ToList())
                 {
                     old.Remove(name);
                 }
@@ -188,6 +220,7 @@ public sealed class IssuedDocumentTests : IAsyncDisposable
             return true;
         });
         const string Url = "/api/v1/issued-documents/actions/complete";
+        _words.Mark = " (later)";
 
         var (copies, _) = await SendAsync(client, HttpMethod.Post, Url, HttpStatusCode.OK);
         var (files, _) = await SendAsync(client, HttpMethod.Post, Url, HttpStatusCode.OK);
@@ -200,6 +233,9 @@ public sealed class IssuedDocumentTests : IAsyncDisposable
         var copy = read.GetProperty("snapshot");
         Assert.True(copy.GetProperty("completedLater").GetBoolean());
         Assert.Equal("Seller Ltd", copy.GetProperty("seller").GetProperty("name").GetString());
+        Assert.Equal("Faktura (issued)", copy.GetProperty("labels").GetProperty("title").GetString());
+        var (note, _) = await SendAsync(client, HttpMethod.Get, $"/api/v1/credit-notes/{world.Note}", HttpStatusCode.OK);
+        Assert.EndsWith("(later)", note.GetProperty("snapshot").GetProperty("labels").GetProperty("title").GetString(), StringComparison.Ordinal);
         Assert.All(await InScopeAsync(static (_, context) => context.Set<IssuedFile>().AsNoTracking().ToListAsync()), static r => Assert.Equal(IssuedFileOrigins.CompletedLater, r.Origin));
     }
 

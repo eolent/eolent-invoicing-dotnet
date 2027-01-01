@@ -8,6 +8,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Eolent.Invoicing.Api;
+using Eolent.Invoicing.Application;
 using Eolent.Invoicing.Pdf;
 using Eolent.Kernel.AspNetCore;
 using Eolent.Kernel.Audit;
@@ -105,7 +106,8 @@ public sealed class InvoicingHost : IAsyncDisposable
     /// <param name="provider">Configures a real database, an empty one (its schema is created); null is the in-memory provider.</param>
     /// <param name="pdf">Whether the application adds the PDF package (PRD PD1).</param>
     /// <param name="mail">Whether the application has a mail sender (PD3): one that records what it is given.</param>
-    public InvoicingHost(Action<DbContextOptionsBuilder>? provider = null, bool pdf = true, bool mail = true)
+    /// <param name="languages">The languages and words of a print; null is those of the module.</param>
+    public InvoicingHost(Action<DbContextOptionsBuilder>? provider = null, bool pdf = true, bool mail = true, IPrintLanguages? languages = null)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
@@ -134,6 +136,11 @@ public sealed class InvoicingHost : IAsyncDisposable
         if (pdf)
         {
             builder.Services.AddEolentInvoicingPdf();
+        }
+
+        if (languages is not null)
+        {
+            builder.Services.AddSingleton(languages);
         }
 
         builder.Services.AddEolentTenancy();

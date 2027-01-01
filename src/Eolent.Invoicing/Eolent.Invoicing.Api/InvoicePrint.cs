@@ -22,7 +22,7 @@ public static class InvoicePrint
     {
         ArgumentNullException.ThrowIfNull(invoice);
         var snapshot = JsonSerializer.Deserialize<InvoiceSnapshot>(invoice.Snapshot ?? throw new InvalidOperationException("Only a confirmed invoice is printed."), SnapshotJson)!;
-        var (code, t) = InvoicePrintLabels.ForTag(snapshot.Language ?? invoice.PrintLanguage);
+        var (code, t) = InvoicePrintLabels.Of(snapshot, invoice.PrintLanguage);
         string E(string? text) => WebUtility.HtmlEncode(text ?? string.Empty);
         static string M(decimal amount) => PrintFormat.Money(amount);
         static string D(DateOnly date) => PrintFormat.Date(date);

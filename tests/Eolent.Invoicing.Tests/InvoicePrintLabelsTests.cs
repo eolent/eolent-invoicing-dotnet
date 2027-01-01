@@ -73,7 +73,8 @@ public sealed class InvoicePrintLabelsTests
         var f = new Fixture();
         var invoice = await f.ConfirmedAsync();
         // The page is in the language the document keeps (PRD IS1).
-        invoice.Snapshot = DocumentCopies.Write(DocumentCopies.Read(invoice.Snapshot!) with { Language = language });
+        var (code, words) = InvoicePrintLabels.ForTag(language);
+        invoice.Snapshot = DocumentCopies.Write(DocumentCopies.Read(invoice.Snapshot!) with { Language = code, Labels = words });
         var page = InvoicePrint.Render(invoice);
         Assert.Contains($"<html lang=\"{lang}\">", page, System.StringComparison.Ordinal);
         Assert.Contains(title + invoice.DocumentNumber, page, System.StringComparison.Ordinal);
