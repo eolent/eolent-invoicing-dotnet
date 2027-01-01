@@ -261,4 +261,53 @@ public sealed class IssuedDocumentTests : IAsyncDisposable
         var row = await InScopeAsync(static (_, context) => context.Set<IssuedFile>().AsNoTracking().SingleAsync());
         Assert.Equal(IssuedFileOrigins.OldSystem, row.Origin);
     }
+
+    [Fact]
+    [Trait("requirement", "IS4")]
+    [Trait("requirement", "IS5")]
+    public async Task The_completion_copies_the_old_file_of_a_loaded_document_and_the_copy_stays_when_the_records_file_changes()
+    {
+        var client = _host.Client(InvoicingHost.Admin);
+        var world = await IssueAsync(client);
+        var old = Encoding.ASCII.GetBytes("%PDF-1.4 of the old system");
+        var id = Guid.Parse(world.Invoice);
+        var owner = new FileOwner("Invoicing.Invoice", id);
+        // As after a load: a copy of the current version, the old system's file on the record and no stored file.
+        var scan = await InScopeAsync(async (services, context) =>
+        {
+            var document = await context.Set<Invoice>().SingleAsync(i => i.Id == id);
+            document.SnapshotSource = SnapshotSources.Migration;
+            context.RemoveRange(await context.Set<IssuedFile>().ToListAsync());
+            using var content = new MemoryStream(old);
+            var added = await services.GetRequiredService<IRecordFiles>().AddAsync(owner, new FileUpload("scan.pdf", content), CancellationToken.None);
+            await context.SaveChangesAsync();
+            return added.Id;
+        });
+        const string Url = "/api/v1/issued-documents/actions/complete";
+
+        var (first, _) = await SendAsync(client, HttpMethod.Post, Url, HttpStatusCode.OK);
+
+        Assert.Equal((2, 0), (first.GetProperty("completed").GetInt32(), first.GetProperty("remaining").GetInt32()));
+        var copied = await InScopeAsync((_, context) => context.Set<IssuedFile>().AsNoTracking().SingleAsync(f => f.DocumentId == id));
+        Assert.Equal(IssuedFileOrigins.OldSystem, copied.Origin);
+
+        // The file of the record is removed and another takes its place, named as the download is.
+        var (read, _) = await SendAsync(client, HttpMethod.Get, $"/api/v1/invoices/{world.Invoice}", HttpStatusCode.OK);
+        await InScopeAsync(async (services, context) =>
+        {
+            var files = services.GetRequiredService<IRecordFiles>();
+            Assert.True(await files.RemoveAsync(owner, scan, CancellationToken.None));
+            using var content = new MemoryStream(Encoding.ASCII.GetBytes("%PDF-1.4 put there later"));
+            await files.AddAsync(owner, new FileUpload(read.GetProperty("documentNumber").GetString() + ".pdf", content), CancellationToken.None);
+            await context.SaveChangesAsync();
+            return true;
+        });
+
+        var (again, _) = await SendAsync(client, HttpMethod.Post, Url, HttpStatusCode.OK);
+
+        Assert.Equal((0, 0), (again.GetProperty("completed").GetInt32(), again.GetProperty("remaining").GetInt32()));
+        Assert.Equal(old, await client.GetByteArrayAsync($"/api/v1/invoices/{world.Invoice}/pdf"));
+        var kept = await InScopeAsync((_, context) => context.Set<IssuedFile>().AsNoTracking().SingleAsync(f => f.DocumentId == id));
+        Assert.Equal((copied.FileId, copied.Origin, copied.CreatedAt), (kept.FileId, kept.Origin, kept.CreatedAt));
+    }
 }
