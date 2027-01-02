@@ -804,6 +804,36 @@ public sealed class EfCatalogStore : ICatalogStore
         => await _context.Set<Product>().AsNoTracking().Where(p => p.Sku == sku).Select(static p => (Guid?)p.Id).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
 
     /// <inheritdoc />
+    public async Task<IReadOnlyList<(string Name, Guid Id)>> FindUnitsByNamesAsync(IReadOnlyCollection<string> names, CancellationToken cancellationToken)
+    {
+        // Lower case in the database, so that the match does not depend on its collation.
+#pragma warning disable CA1304, CA1311, CA1862 // translated to LOWER()
+        var found = await _context.Set<Unit>().AsNoTracking().Where(r => names.Contains(r.Name.ToLower())).Select(static r => new { r.Name, r.Id }).ToListAsync(cancellationToken).ConfigureAwait(false);
+#pragma warning restore CA1304, CA1311, CA1862
+        return [.. found.Select(static r => (r.Name, r.Id))];
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<(string Sku, Guid Id)>> FindProductsBySkusAsync(IReadOnlyCollection<string> skus, CancellationToken cancellationToken)
+    {
+        // Lower case in the database, so that the match does not depend on its collation.
+#pragma warning disable CA1304, CA1311, CA1862 // translated to LOWER()
+        var found = await _context.Set<Product>().AsNoTracking().Where(r => r.Sku != null && skus.Contains(r.Sku!.ToLower())).Select(static r => new { r.Sku, r.Id }).ToListAsync(cancellationToken).ConfigureAwait(false);
+#pragma warning restore CA1304, CA1311, CA1862
+        return [.. found.Select(static r => (r.Sku!, r.Id))];
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<(string Name, Guid Id)>> FindPriceListsByNamesAsync(IReadOnlyCollection<string> names, CancellationToken cancellationToken)
+    {
+        // Lower case in the database, so that the match does not depend on its collation.
+#pragma warning disable CA1304, CA1311, CA1862 // translated to LOWER()
+        var found = await _context.Set<PriceList>().AsNoTracking().Where(r => names.Contains(r.Name.ToLower())).Select(static r => new { r.Name, r.Id }).ToListAsync(cancellationToken).ConfigureAwait(false);
+#pragma warning restore CA1304, CA1311, CA1862
+        return [.. found.Select(static r => (r.Name, r.Id))];
+    }
+
+    /// <inheritdoc />
     public Task<CustomerGroup?> GetGroupAsync(Guid id, CancellationToken cancellationToken) => _context.Set<CustomerGroup>().SingleOrDefaultAsync(g => g.Id == id, cancellationToken);
 
     /// <inheritdoc />

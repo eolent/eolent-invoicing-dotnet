@@ -53,6 +53,10 @@ The architecture tests (`tests/Eolent.Invoicing.Tests/ArchitectureTests.cs`, the
 
 The store tests of the template run on the in-memory provider: they do not check how a query is translated or how the database compares text and ids. Text search (`Contains`) follows the database collation: on SQL Server it is usually case-insensitive and on PostgreSQL case-sensitive, so decide the rule you want and normalise in the store. The kernel's data tests check the patterns the template uses (paging by sort value and id) on a real PostgreSQL and SQL Server (`KeysetPagingContract` in eolent-dotnet); add a test to `InvoicingDataContract` for any other query shape you introduce.
 
+## Import
+
+`CatalogImports` (Api) declares what a row of an imported product or price is (hub `spec/import.md`); the kernel does the rest. A row goes through the create use case of `CatalogService`, so a new rule of a create holds for imports without a change there. A check that needs no data also runs for a skipped row (`CheckProductText`, `CheckPriceValues`): a new one is added to both. The keys that skip are the SKU of a product and the list, product and currency of a price. A create that gets an effect outside the unit of work (a message, a file, a call, a gap-free number) may not stay importable. The import needs real transactions, so its tests (`ImportContract`) run on PostgreSQL and SQL Server only.
+
 ## Rules of the later parts
 
 - A use case saves with `CommitCheckedAsync`, so that a lost uniqueness race is `409 Invoicing.Request.Conflict` (X4), and saves in one transaction (S3). `SourcedInvoiceService` never commits: the caller does.

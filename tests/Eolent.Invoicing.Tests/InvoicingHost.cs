@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using Eolent.Invoicing.Api;
 using Eolent.Invoicing.Pdf;
 using Eolent.Kernel.AspNetCore;
+using Eolent.Kernel.Audit;
 using Eolent.Kernel.Authorization;
 using Eolent.Kernel.Data;
 using Eolent.Kernel.Modules;
@@ -42,6 +43,12 @@ public sealed class InvoicingHost : IAsyncDisposable
     public static readonly Guid CreditWriter = Guid.Parse("a0000000-0000-4000-8000-0000000000ee");
 
     public static readonly Guid Operator = Guid.Parse("c0000000-0000-4000-8000-0000000000cc");
+
+    /// <summary>May change and import the catalog, and may not read it.</summary>
+    public static readonly Guid BlindImporter = Guid.Parse("a0000000-0000-4000-8000-0000000000ff");
+
+    /// <summary>May change and read the catalog, and may not import.</summary>
+    public static readonly Guid CatalogClerk = Guid.Parse("a0000000-0000-4000-8000-000000000011");
 
     private readonly WebApplication _app;
     private readonly TestTokenIssuer _issuer = new();
@@ -87,9 +94,11 @@ public sealed class InvoicingHost : IAsyncDisposable
     /// <summary>Suspends a tenant: every request in it, and every print link of it, is refused from now on.</summary>
     public void Suspend(Guid tenantId) => _tenants.Suspend(tenantId);
 
+    /// <summary>The modules on the in-memory provider, or on the real database that <paramref name="provider"/> configures (an empty one: its schema is created).</summary>
+    /// <param name="provider">The real database, or the in-memory provider when null.</param>
     /// <param name="pdf">Whether the application adds the PDF package (PRD PD1).</param>
     /// <param name="mail">Whether the application has a mail sender (PD3): one that records what it is given.</param>
-    public InvoicingHost(bool pdf = true, bool mail = true)
+    public InvoicingHost(Action<DbContextOptionsBuilder>? provider = null, bool pdf = true, bool mail = true)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
@@ -100,6 +109,8 @@ public sealed class InvoicingHost : IAsyncDisposable
         builder.Logging.AddProvider(new CaptureAll(Logs));
         builder.Configuration["Parties:TombstoneSecret"] = "test-secret-of-the-installation";
         builder.Services.AddEolent(modules => modules.AddModule(new PartiesModule()).AddModule(new InvoicingModule { AcceptsPaymentState = true }));
+        // An import records one entry of the audit log, so the host needs an audit trail; this one only keeps what it is told.
+        builder.Services.AddSingleton<IAuditTrail>(new Imports(RecordedImports));
         if (mail)
         {
             builder.Services.AddSingleton<Eolent.Kernel.Mail.IMailSender>(Mail);
@@ -118,6 +129,8 @@ public sealed class InvoicingHost : IAsyncDisposable
         grants.Set(Reader, ConformanceFixture.TenantA, false, "Invoicing.Invoices", "Invoicing.Invoices.Read", "Invoicing.Catalog", "Invoicing.Catalog.Read");
         grants.Set(InvoiceStaff, ConformanceFixture.TenantA, false, "Invoicing.Invoices", "Invoicing.Invoices.Read", "Invoicing.Invoices.Create", "Invoicing.Invoices.Update", "Invoicing.Invoices.Delete", "Invoicing.Invoices.Confirm");
         grants.Set(CreditWriter, ConformanceFixture.TenantA, false, "Invoicing.CreditNotes", "Invoicing.CreditNotes.Read", "Invoicing.CreditNotes.Create", "Invoicing.CreditNotes.Update", "Invoicing.CreditNotes.Delete", "Invoicing.Invoices.Confirm");
+        grants.Set(BlindImporter, ConformanceFixture.TenantA, false, "Invoicing.Catalog", "Invoicing.Catalog.Manage", "Invoicing.Products.Import", "Invoicing.ProductPrices.Import");
+        grants.Set(CatalogClerk, ConformanceFixture.TenantA, false, "Invoicing.Catalog", "Invoicing.Catalog.Read", "Invoicing.Catalog.Manage");
         grants.Set(ConformanceFixture.UserB.Subject, ConformanceFixture.TenantB, true);
         builder.Services.AddSingleton<IGrantStore>(grants);
         builder.Services.AddSingleton<IFeatureOverrideStore, InMemoryFeatureOverrideStore>();
@@ -125,7 +138,17 @@ public sealed class InvoicingHost : IAsyncDisposable
         builder.Services.AddEolentSettings();
         builder.Services.AddEolentListQueries();
         var database = Guid.NewGuid().ToString();
-        builder.Services.AddEolentData<Context>((_, options) => options.UseInMemoryDatabase(database));
+        builder.Services.AddEolentData<Context>((_, options) =>
+        {
+            if (provider is null)
+            {
+                options.UseInMemoryDatabase(database);
+            }
+            else
+            {
+                provider(options);
+            }
+        });
         builder.Services.AddEolentOutbox();
         // A store that fails on request, to see what a failure while opening a print link logs.
         builder.Services.AddScoped<Eolent.Invoicing.Application.IPrintLinkStore>(provider => new BreakablePrintLinks(new Eolent.Invoicing.Infrastructure.EfPrintLinkStore(provider.GetRequiredService<Context>()), this));
@@ -142,10 +165,27 @@ public sealed class InvoicingHost : IAsyncDisposable
         // The OpenAPI description of a host with Invoicing and the Parties module it depends on (the screens of Invoicing call both); OpenApiTests keeps it as the golden file openapi/invoicing.v1.json,
         // from which eolent-invoicing-react generates its types.
         _app.MapEolentOpenApi(options => options.Title = "Eolent Invoicing");
+        if (provider is not null)
+        {
+            using var scope = _app.Services.CreateScope();
+            using var tenant = AmbientTenantContext.Use(ConformanceFixture.TenantA);
+            scope.ServiceProvider.GetRequiredService<EolentDbContext>().Database.EnsureCreated();
+        }
+
         _app.StartAsync().GetAwaiter().GetResult();
     }
 
     public List<string> Errors { get; } = [];
+
+    /// <summary>The audit entries of imports: the entity and how many records.</summary>
+    public List<(string Entity, int Count)> RecordedImports { get; } = [];
+
+    private sealed class Imports(List<(string Entity, int Count)> entries) : IAuditTrail
+    {
+        public void RecordAction(string moduleName, string entity, string? resourceId, string action) => throw new NotSupportedException();
+
+        public void RecordImport(string moduleName, string entity, int count) => entries.Add((entity, count));
+    }
 
     /// <summary>What the module gave the mail sender.</summary>
     public RecordingSender Mail { get; } = new();

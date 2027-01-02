@@ -248,7 +248,7 @@ public sealed class SendHttpTests : IAsyncDisposable
     [InlineData(false, true, "Invoicing.Pdf.NotAvailable")]
     public async Task An_application_without_the_mail_module_or_the_PDF_package_sends_nothing(bool pdf, bool mail, string code)
     {
-        await using var host = new InvoicingHost(pdf, mail);
+        await using var host = new InvoicingHost(pdf: pdf, mail: mail);
         var documents = await SetUpAsync(host);
         var client = host.Client(InvoicingHost.Admin);
 

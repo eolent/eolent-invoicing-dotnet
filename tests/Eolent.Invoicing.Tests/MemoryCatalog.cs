@@ -40,6 +40,15 @@ internal sealed class MemoryCatalog : ICatalogStore
 
     public Task<CustomerGroup?> GetGroupAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(Groups.SingleOrDefault(r => r.Id == id));
 
+    public Task<IReadOnlyList<(string Name, Guid Id)>> FindUnitsByNamesAsync(IReadOnlyCollection<string> names, CancellationToken cancellationToken)
+        => Task.FromResult<IReadOnlyList<(string, Guid)>>([.. Units.Where(r => names.Contains(r.Name, StringComparer.OrdinalIgnoreCase)).Select(static r => (r.Name, r.Id))]);
+
+    public Task<IReadOnlyList<(string Sku, Guid Id)>> FindProductsBySkusAsync(IReadOnlyCollection<string> skus, CancellationToken cancellationToken)
+        => Task.FromResult<IReadOnlyList<(string, Guid)>>([.. Products.Where(r => r.Sku is not null && skus.Contains(r.Sku, StringComparer.OrdinalIgnoreCase)).Select(static r => (r.Sku!, r.Id))]);
+
+    public Task<IReadOnlyList<(string Name, Guid Id)>> FindPriceListsByNamesAsync(IReadOnlyCollection<string> names, CancellationToken cancellationToken)
+        => Task.FromResult<IReadOnlyList<(string, Guid)>>([.. Lists.Where(r => names.Contains(r.Name, StringComparer.OrdinalIgnoreCase)).Select(static r => (r.Name, r.Id))]);
+
     public Task<IReadOnlyList<CustomerGroup>> ListGroupsAsync(bool includeDeactivated, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<CustomerGroup>>([.. Groups.Where(r => includeDeactivated || r.IsActive)]);
 
     public Task<Guid?> FindGroupByNameAsync(string name, CancellationToken cancellationToken) => Task.FromResult(Groups.FirstOrDefault(r => r.Name == name)?.Id);

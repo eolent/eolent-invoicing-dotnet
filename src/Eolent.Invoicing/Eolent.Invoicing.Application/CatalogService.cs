@@ -427,6 +427,21 @@ public sealed class CatalogService
         return PriceResolver.Resolve(await _store.ListPricesOfProductAsync(productId, cancellationToken).ConfigureAwait(false), group, day, currency);
     }
 
+    // --- what a request alone can tell (the import checks it also for a row that it skips) -------------------------------------------------------------------
+
+    /// <summary>The checks of a new product that need no data: the name and the SKU.</summary>
+    public static void CheckProductText(string? name, string? sku)
+    {
+        _ = Name(name, 255);
+        _ = Sku(sku);
+    }
+
+    /// <summary>The SKU as it is stored: trimmed, or null when blank.</summary>
+    public static string? StoredSku(string? sku) => string.IsNullOrWhiteSpace(sku) ? null : sku.Trim();
+
+    /// <summary>The checks of a new price that need no data: the amount and the currency.</summary>
+    public static void CheckPriceValues(decimal? unitPrice, string? currency) => _ = CheckPrice(unitPrice, currency);
+
     // --- helpers -----------------------------------------------------------------------------------------------------------------------------------------
 
     private static string Name(string? name, int max)

@@ -30,6 +30,15 @@ public interface ICatalogStore
     /// <summary>The id of the product with this SKU, or null.</summary>
     Task<Guid?> FindProductBySkuAsync(string sku, CancellationToken cancellationToken);
 
+    /// <summary>The units whose name, in lower case, is one of <paramref name="names"/>: each name with its id.</summary>
+    Task<IReadOnlyList<(string Name, Guid Id)>> FindUnitsByNamesAsync(IReadOnlyCollection<string> names, CancellationToken cancellationToken);
+
+    /// <summary>The products whose SKU, in lower case, is one of <paramref name="skus"/>: each SKU with its id.</summary>
+    Task<IReadOnlyList<(string Sku, Guid Id)>> FindProductsBySkusAsync(IReadOnlyCollection<string> skus, CancellationToken cancellationToken);
+
+    /// <summary>The price lists whose name, in lower case, is one of <paramref name="names"/>: each name with its id.</summary>
+    Task<IReadOnlyList<(string Name, Guid Id)>> FindPriceListsByNamesAsync(IReadOnlyCollection<string> names, CancellationToken cancellationToken);
+
     /// <summary>One tracked customer group, or null.</summary>
     Task<CustomerGroup?> GetGroupAsync(Guid id, CancellationToken cancellationToken);
 

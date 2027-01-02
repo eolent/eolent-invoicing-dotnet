@@ -51,6 +51,8 @@ internal static class CatalogEndpoints
 
     public static void Map(IEndpointRouteBuilder endpoints)
     {
+        CatalogImports.Map(endpoints);
+
         MapNamed(endpoints, "units", "Unit", "invoicingUnits", ListUnitsAsync, CreateUnitAsync, GetUnitAsync, UpdateUnitAsync, DeactivateUnitAsync, ReactivateUnitAsync);
         MapNamed(endpoints, "customer-groups", "CustomerGroup", "invoicingCustomerGroups", ListGroupsAsync, CreateGroupAsync, GetGroupAsync, UpdateGroupAsync, DeactivateGroupAsync, ReactivateGroupAsync);
 
