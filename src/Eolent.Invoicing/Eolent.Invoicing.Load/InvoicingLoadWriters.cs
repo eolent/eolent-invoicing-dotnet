@@ -62,6 +62,9 @@ public static class InvoicingLoadWriters
             Entity = "Invoice",
             RecordType = typeof(Invoice),
             MayMark = InvoicingLoading.InvoiceMarks,
+            // How `load check` reads back what the invoice holds in its copy of the parties and in other tables.
+            Stored = InvoiceLoadCheckReaders.Stored(),
+            Parts = InvoiceLoadCheckReaders.Parts(),
             Unique = [new LoadUniqueRule([nameof(LoadInvoice.SellerId), nameof(LoadInvoice.DocumentNumber)], "Invoicing.Legacy.NumberExists")],
             // An issued document of a customer erased since is loaded as one issued before the erasure exists (spec/load.md section 9.3).
             ResolvesErased = ["customerCompanyId"],
