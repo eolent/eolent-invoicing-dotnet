@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <PackageVersion Include="Eolent.Architecture" Version="$(EolentKernelVersion)" />
+    <PackageVersion Include="Eolent.Kernel.Load" Version="$(EolentKernelVersion)" />
     <PackageVersion Include="Eolent.Kernel" Version="$(EolentKernelVersion)" />
     <PackageVersion Include="Eolent.Kernel.AspNetCore" Version="$(EolentKernelVersion)" />
     <PackageVersion Include="Eolent.Kernel.Data" Version="$(EolentKernelVersion)" />
@@ -25,6 +26,7 @@
     <PackageVersion Include="Eolent.Kernel.Testing.Data.SqlServer" Version="$(EolentKernelVersion)" />
     <!-- The mail module, for the tests of sending documents (PRD PD3); the module itself uses the kernel's mail sender only. -->
     <PackageVersion Include="Eolent.Mail" Version="$(EolentKernelVersion)" />
+    <PackageVersion Include="Eolent.Parties.Load" Version="$(EolentPartiesVersion)" />
     <PackageVersion Include="Eolent.Parties" Version="$(EolentPartiesVersion)" />
     <PackageVersion Include="Eolent.Parties.Contracts" Version="$(EolentPartiesVersion)" />
   </ItemGroup>

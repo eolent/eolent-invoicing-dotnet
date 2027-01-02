@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Eolent.Architecture;
@@ -13,7 +14,14 @@ public sealed class ArchitectureTests
 {
     // Eolent.Invoicing.Pdf is not a layer but an optional package of this module (hub ADR 0044) that implements an interface of the Contracts. The rules know no such project, so it is listed with the projects that
     // compose layers; The_pdf_package_uses_the_contracts_only holds it to one reference.
-    private static readonly ArchitectureOptions Options = new() { Prefix = "Eolent", HostProjects = ["Eolent.Invoicing.Pdf"] };
+    // Besides the five layers, the module has its load writers (hub spec/load.md): a load program references them, no web host does. They sit on the use cases and no layer references them.
+    private static readonly ArchitectureOptions Options = new()
+    {
+        Prefix = "Eolent",
+        HostProjects = ["Eolent.Invoicing.Pdf"],
+        Layers = [.. new ArchitectureOptions().Layers, "Load"],
+        AllowedWithinModule = new Dictionary<string, string[]>(new ArchitectureOptions().AllowedWithinModule, StringComparer.Ordinal) { ["Load"] = ["Application", "Domain", "Contracts"] },
+    };
     private static readonly string Root = ProjectGraph.FindRoot("Eolent.Invoicing.sln");
 
     // The rule files of the package, copied next to the tests by the project file (EolentLayerRules).

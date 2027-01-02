@@ -94,8 +94,8 @@ public sealed class InvoicingHost : IAsyncDisposable
     /// <summary>Suspends a tenant: every request in it, and every print link of it, is refused from now on.</summary>
     public void Suspend(Guid tenantId) => _tenants.Suspend(tenantId);
 
-    /// <summary>The modules on the in-memory provider, or on the real database that <paramref name="provider"/> configures (an empty one: its schema is created).</summary>
-    /// <param name="provider">The real database, or the in-memory provider when null.</param>
+    /// <summary>A host with Parties and Invoicing.</summary>
+    /// <param name="provider">Configures a real database, an empty one (its schema is created); null is the in-memory provider.</param>
     /// <param name="pdf">Whether the application adds the PDF package (PRD PD1).</param>
     /// <param name="mail">Whether the application has a mail sender (PD3): one that records what it is given.</param>
     public InvoicingHost(Action<DbContextOptionsBuilder>? provider = null, bool pdf = true, bool mail = true)
@@ -182,7 +182,9 @@ public sealed class InvoicingHost : IAsyncDisposable
 
     private sealed class Imports(List<(string Entity, int Count)> entries) : IAuditTrail
     {
-        public void RecordAction(string moduleName, string entity, string? resourceId, string action) => throw new NotSupportedException();
+        public void RecordAction(string moduleName, string entity, string? resourceId, string action)
+        {
+        }
 
         public void RecordImport(string moduleName, string entity, int count) => entries.Add((entity, count));
     }

@@ -21,6 +21,8 @@ public sealed class ServiceTests
 {
     internal sealed class Invoices : IInvoiceStore
     {
+        public Task<IReadOnlyList<Guid>> ListAwaitingPaymentStateAsync(int limit, Guid? after, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<Guid>>([]);
+
         public List<Invoice> Rows { get; } = [];
 
         public Task<Invoice?> GetAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(Rows.SingleOrDefault(r => r.Id == id && !r.IsCreditNote));
@@ -136,6 +138,8 @@ public sealed class ServiceTests
         public Task<TaxRate?> GetAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(Rows.SingleOrDefault(r => r.Id == id));
 
         public Task<IReadOnlyList<TaxRate>> GetManyAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<TaxRate>>([.. Rows.Where(r => ids.Contains(r.Id))]);
+
+        public Task<TaxRate?> FindByLegacyIdAsync(string legacyId, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public Task<Guid?> FindByNameAsync(string name, CancellationToken cancellationToken) => Task.FromResult(Rows.FirstOrDefault(r => r.Name == name)?.Id);
 

@@ -12,7 +12,22 @@ namespace Eolent.Invoicing.Contracts;
 /// <param name="LineTotal">The stored total of the line.</param>
 /// <param name="TaxRateId">The tax rate in this module (a loaded one).</param>
 /// <param name="TaxRatePercent">The rate in percent the line was taxed at.</param>
-public sealed record LegacyLine(int Position, string Narration, decimal Quantity, decimal LineTotal, Guid TaxRateId, decimal TaxRatePercent);
+public sealed record LegacyLine(int Position, string Narration, decimal Quantity, decimal LineTotal, Guid TaxRateId, decimal TaxRatePercent)
+{
+    /// <summary>The price of one unit, kept to two decimals; the line total stays the stored one, whether or not the price gives it. Null for a line that had a total only.</summary>
+    public decimal? UnitPrice { get; init; }
+
+    /// <summary>The product in this module (a loaded one), or null.</summary>
+    public Guid? ProductId { get; init; }
+
+    /// <summary>The line discount in percent (PRD DC1): 0 to 100 with at most two decimals, only on a line with a unit price. The line total stays the stored one.</summary>
+    public decimal DiscountPercent { get; init; }
+}
+
+/// <summary>One instalment of an invoice of the old system (PRD IP1).</summary>
+/// <param name="DueDate">The day it is due; unique within the invoice.</param>
+/// <param name="Amount">The amount in the invoice currency, greater than zero.</param>
+public sealed record LegacyInstalment(DateOnly DueDate, decimal Amount);
 
 /// <summary>One row of the VAT summary the old system stored (PRD G3): kept as it is.</summary>
 /// <param name="RatePercent">The rate.</param>
@@ -21,6 +36,20 @@ public sealed record LegacyLine(int Position, string Narration, decimal Quantity
 /// <param name="BaseAccounting">The stored base in the accounting currency.</param>
 /// <param name="VatAccounting">The stored VAT in the accounting currency.</param>
 public sealed record LegacyVatRow(decimal RatePercent, decimal Base, decimal Vat, decimal BaseAccounting, decimal VatAccounting);
+
+/// <summary>A party of an old document as it was printed on it.</summary>
+/// <param name="Name">The name.</param>
+/// <param name="RegistrationNumber">The registration number.</param>
+/// <param name="TaxNumber">The tax number.</param>
+/// <param name="Country">The country code.</param>
+/// <param name="Email">The e-mail address.</param>
+/// <param name="AddressLine1">The first line of the address; an old system that holds the address as one text puts it here.</param>
+/// <param name="AddressLine2">The second line.</param>
+/// <param name="City">The city.</param>
+/// <param name="PostalCode">The postal code.</param>
+/// <param name="Region">The region.</param>
+public sealed record LegacyParty(
+    string Name, string? RegistrationNumber, string? TaxNumber, string? Country, string? Email, string? AddressLine1, string? AddressLine2, string? City, string? PostalCode, string? Region);
 
 /// <summary>A confirmed invoice of the old system, to be loaded as it is (PRD G2 to G4): its number, its stored totals and VAT rows are kept; nothing is recomputed.</summary>
 /// <param name="LegacyId">The identifier in the old system, prefixed with the system.</param>
@@ -59,7 +88,32 @@ public sealed record LegacyInvoice(
     decimal TotalLinesAccounting,
     decimal GrandTotalAccounting,
     IReadOnlyList<LegacyLine> Lines,
-    IReadOnlyList<LegacyVatRow> VatRows);
+    IReadOnlyList<LegacyVatRow> VatRows)
+{
+    /// <summary>The seller as the old system printed it on this document, shown exactly; null takes the company of today.</summary>
+    public LegacyParty? PrintedSeller { get; init; }
+
+    /// <summary>The customer as the old system printed it, shown exactly; null takes the company of today.</summary>
+    public LegacyParty? PrintedCustomer { get; init; }
+
+    /// <summary>The seller's tax number the old system held, used in the document's copy when no printed seller is given; the rest of that copy is the company of today.</summary>
+    public string? SellerTaxNumber { get; init; }
+
+    /// <summary>The customer's tax number the old system held, used in the document's copy when no printed customer is given, for a number the party record does not carry (a repeat of another party's).</summary>
+    public string? CustomerTaxNumber { get; init; }
+
+    /// <summary>The note of the document.</summary>
+    public string? Note { get; init; }
+
+    /// <summary>The document discount in percent (PRD DC2): 0 to 100 with at most two decimals. The stored VAT rows are kept as they are, with the discount of each rate taken as the lines of the rate less its base.</summary>
+    public decimal DiscountPercent { get; init; }
+
+    /// <summary>The payment method; a bank transfer when null.</summary>
+    public string? PaymentMethod { get; init; }
+
+    /// <summary>The instalments the invoice is paid in (PRD IP1), kept as they are; empty for an invoice paid at once.</summary>
+    public IReadOnlyList<LegacyInstalment> Instalments { get; init; } = [];
+}
 
 /// <summary>
 /// A confirmed credit note of the old system, loaded after its invoice (PRD G5). Every quantity, total and VAT figure is <b>already a signed difference</b> (CN8): what reduces the invoice is negative; a source with other
@@ -89,7 +143,26 @@ public sealed record LegacyCreditNote(
     decimal TotalLinesAccounting,
     decimal GrandTotalAccounting,
     IReadOnlyList<LegacyLine> Lines,
-    IReadOnlyList<LegacyVatRow> VatRows);
+    IReadOnlyList<LegacyVatRow> VatRows)
+{
+    /// <summary>The seller as the old system printed it on this document, shown exactly; null takes the company of today.</summary>
+    public LegacyParty? PrintedSeller { get; init; }
+
+    /// <summary>The customer as the old system printed it, shown exactly; null takes the company of today.</summary>
+    public LegacyParty? PrintedCustomer { get; init; }
+
+    /// <summary>The seller's tax number the old system held, used in the document's copy when no printed seller is given; the rest of that copy is the company of today.</summary>
+    public string? SellerTaxNumber { get; init; }
+
+    /// <summary>The customer's tax number the old system held, used in the document's copy when no printed customer is given, for a number the party record does not carry (a repeat of another party's).</summary>
+    public string? CustomerTaxNumber { get; init; }
+
+    /// <summary>The note of the document.</summary>
+    public string? Note { get; init; }
+
+    /// <summary>The document discount in percent (PRD DC2): 0 to 100 with at most two decimals. The stored VAT rows are kept as they are, with the discount of each rate taken as the lines of the rate less its base.</summary>
+    public decimal DiscountPercent { get; init; }
+}
 
 /// <summary>
 /// Something of the loaded documents to look at (PRD G3, G5): a stored figure that differs from the recomputation by the rules of PRD I3 by more than one smallest unit, an invoice whose credit notes exceed CN5, or an
@@ -135,4 +208,10 @@ public interface IInvoicingMigration
     /// The page names where to continue (<see cref="MigrationDifferencePage.NextAfter"/>), so a page without differences is not the end.
     /// </summary>
     Task<MigrationDifferencePage> FindDifferencesAsync(int limit, Guid? after, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The loaded invoices, by id, that no payment state was written for yet and that the old system does not say it knows no payments of, ordered by id. A module that keeps payments asks it at the end of a load and tells each of them that it is
+    /// unpaid, as it does for an invoice confirmed in the application. An invoice loaded before the payments of its old system waits here until they are loaded. One the old system says it knows no payments of is never among them.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> ListAwaitingPaymentStateAsync(int limit, Guid? after, CancellationToken cancellationToken);
 }

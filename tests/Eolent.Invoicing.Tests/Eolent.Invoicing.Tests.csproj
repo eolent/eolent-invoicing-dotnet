@@ -15,9 +15,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\Eolent.Invoicing\Eolent.Invoicing.Load\Eolent.Invoicing.Load.csproj" />
     <ProjectReference Include="..\..\src\Eolent.Invoicing\Eolent.Invoicing\Eolent.Invoicing.csproj" />
     <ProjectReference Include="..\..\src\Eolent.Invoicing\Eolent.Invoicing.Pdf\Eolent.Invoicing.Pdf.csproj" />
     <!-- The Parties module from its package (eolent-parties-dotnet): the tests host both modules, as an application does. -->
+    <PackageReference Include="Eolent.Parties.Load" />
     <PackageReference Include="Eolent.Parties" />
     <!-- The mail module: the data contract sends through it, with a transport that records instead of a server. -->
     <PackageReference Include="Eolent.Mail" />
@@ -35,6 +37,8 @@
 
   <ItemGroup>
     <None Include="$(PkgEolent_Architecture)/build/layer-rules/**/BannedSymbols.txt" Link="layer-rules/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <!-- The load writers are held to the rules of the use cases they sit on. -->
+    <None Include="$(PkgEolent_Architecture)/build/layer-rules/Application/BannedSymbols.txt" Link="layer-rules/Load/BannedSymbols.txt" CopyToOutputDirectory="PreserveNewest" Visible="false" />
   </ItemGroup>
 
   <ItemGroup>

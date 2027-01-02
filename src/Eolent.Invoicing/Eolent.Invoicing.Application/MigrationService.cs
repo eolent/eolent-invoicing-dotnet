@@ -70,6 +70,14 @@ public sealed class MigrationService : IInvoicingMigration
     }
 
     /// <inheritdoc />
+    public async Task<IReadOnlyList<Guid>> ListAwaitingPaymentStateAsync(int limit, Guid? after, CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
+        await _guard.RequireAsync(cancellationToken).ConfigureAwait(false);
+        return await _invoices.ListAwaitingPaymentStateAsync(limit, after, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
     public async Task<Guid> ImportCreditNoteAsync(LegacyCreditNote creditNote, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(creditNote);
@@ -82,7 +90,8 @@ public sealed class MigrationService : IInvoicingMigration
 
         await RequireFreeLegacyIdAsync(legacyId, DocumentTypes.Invoice, cancellationToken).ConfigureAwait(false);
         if (string.IsNullOrWhiteSpace(creditNote.DocumentNumber) || creditNote.DocumentNumber.Length > 255 || string.IsNullOrWhiteSpace(creditNote.Reason) || creditNote.Reason.Length > CreateCreditNoteValidator.MaxReason || creditNote.GrandTotal >= 0m || creditNote.GrandTotalAccounting > 0m
-            || !Fits([creditNote.TotalLines, creditNote.GrandTotal, creditNote.TotalLinesAccounting, creditNote.GrandTotalAccounting], creditNote.Lines, creditNote.VatRows))
+            || !Fits([creditNote.TotalLines, creditNote.GrandTotal, creditNote.TotalLinesAccounting, creditNote.GrandTotalAccounting], creditNote.Lines, creditNote.VatRows)
+            || !Discounts(creditNote.DiscountPercent, creditNote.Lines))
         {
             throw new EolentValidationException([ValidationItem.Invalid("/creditNote")]);
         }
@@ -109,6 +118,11 @@ public sealed class MigrationService : IInvoicingMigration
         await RequireRatesAsync(creditNote.Lines, cancellationToken).ConfigureAwait(false);
         var now = _time.GetUtcNow();
         var snapshot = JsonSerializer.Deserialize<InvoiceSnapshot>(invoice.Snapshot!, SnapshotJson)! with { Bank = null };
+        snapshot = snapshot with
+        {
+            Seller = creditNote.PrintedSeller is { } printedSeller ? Printed(snapshot.Seller.CompanyId, printedSeller) : Numbered(snapshot.Seller, creditNote.SellerTaxNumber),
+            Customer = creditNote.PrintedCustomer is { } printedCustomer ? Printed(snapshot.Customer.CompanyId, printedCustomer) : Numbered(snapshot.Customer, creditNote.CustomerTaxNumber),
+        };
         var note = new Invoice
         {
             Id = _ids.NewId(),
@@ -126,6 +140,8 @@ public sealed class MigrationService : IInvoicingMigration
             ConversionRate = invoice.ConversionRate,
             AccountingCurrency = invoice.AccountingCurrency ?? (await _sellers.GetAsync(invoice.SellerId, cancellationToken).ConfigureAwait(false))!.AccountingCurrency,
             Reason = creditNote.Reason.Trim(),
+            DiscountPercent = creditNote.DiscountPercent,
+            Note = creditNote.Note,
             Status = InvoiceStatuses.Confirmed,
             DocumentNumber = creditNote.DocumentNumber,
             ConfirmedAt = now,
@@ -164,7 +180,9 @@ public sealed class MigrationService : IInvoicingMigration
 
         await RequireFreeLegacyIdAsync(legacyId, DocumentTypes.CreditNote, cancellationToken).ConfigureAwait(false);
         if (string.IsNullOrWhiteSpace(invoice.DocumentNumber) || invoice.DocumentNumber.Length > 255 || !InvoicingRules.IsCurrency(invoice.Currency) || invoice.ConversionRate <= 0m || invoice.ConversionRate > AmountLimits.ConversionRate
-            || !Fits([invoice.TotalLines, invoice.GrandTotal, invoice.TotalLinesAccounting, invoice.GrandTotalAccounting], invoice.Lines, invoice.VatRows))
+            || !Fits([invoice.TotalLines, invoice.GrandTotal, invoice.TotalLinesAccounting, invoice.GrandTotalAccounting], invoice.Lines, invoice.VatRows)
+            || !Discounts(invoice.DiscountPercent, invoice.Lines)
+            || !invoice.Instalments.All(static i => AmountLimits.Holds(i.Amount)))
         {
             throw new EolentValidationException([ValidationItem.Invalid("/invoice")]);
         }
@@ -178,6 +196,12 @@ public sealed class MigrationService : IInvoicingMigration
         }
 
         await RequireRatesAsync(invoice.Lines, cancellationToken).ConfigureAwait(false);
+        var instalments = invoice.Instalments.Select(static i => new LegacyInstalment(i.DueDate, Money(i.Amount))).ToList();
+        if (instalments.Any(static i => i.Amount <= 0m) || instalments.DistinctBy(static i => i.DueDate).Count() != instalments.Count)
+        {
+            throw new EolentValidationException([ValidationItem.Invalid("/instalments")]);
+        }
+
         var now = _time.GetUtcNow();
         var loadedInvoice = new Invoice
         {
@@ -203,12 +227,21 @@ public sealed class MigrationService : IInvoicingMigration
             LegacyNumber = true,
             LegacyId = legacyId,
             SnapshotSource = SnapshotSources.Migration,
-            Snapshot = JsonSerializer.Serialize(new InvoiceSnapshot(Party(sellerParty), Party(customer), null), SnapshotJson),
+            Snapshot = JsonSerializer.Serialize(new InvoiceSnapshot(Party(sellerParty, invoice.PrintedSeller, invoice.SellerTaxNumber), Party(customer, invoice.PrintedCustomer, invoice.CustomerTaxNumber), null), SnapshotJson),
+            PaymentMethod = invoice.PaymentMethod ?? PaymentMethods.BankTransfer,
+            Note = invoice.Note,
+            DiscountPercent = invoice.DiscountPercent,
             CreatedAt = now,
             UpdatedAt = now,
         };
         _invoices.Add(loadedInvoice);
         AddStored(loadedInvoice, invoice.Lines, invoice.VatRows, now);
+        foreach (var instalment in instalments)
+        {
+            var added = new InvoiceInstalment { Id = _ids.NewId(), InvoiceId = loadedInvoice.Id, DueDate = instalment.DueDate, Amount = instalment.Amount };
+            loadedInvoice.Instalments.Add(added);
+            _invoices.AddInstalment(added);
+        }
         return await CommitLoadAsync(loadedInvoice, cancellationToken).ConfigureAwait(false);
     }
 
@@ -243,6 +276,9 @@ public sealed class MigrationService : IInvoicingMigration
                 Position = line.Position,
                 Narration = string.IsNullOrWhiteSpace(line.Narration) ? "-" : line.Narration.Trim(),
                 Quantity = line.Quantity,
+                UnitPrice = line.UnitPrice is { } price ? Money(price) : null,
+                ProductId = line.ProductId,
+                DiscountPercent = line.DiscountPercent,
                 TaxRateId = line.TaxRateId,
                 TaxRatePercent = line.TaxRatePercent,
                 LineTotal = line.LineTotal,
@@ -252,13 +288,17 @@ public sealed class MigrationService : IInvoicingMigration
             _invoices.AddLine(added);
         }
 
+        // The discount of a rate is what its lines are above its stored base, so that the subtotal less the discount is the base the old system kept.
+        var discounted = new HashSet<decimal>();
         foreach (var row in rows)
         {
+            var discount = document.DiscountPercent != 0m && discounted.Add(row.RatePercent) ? lines.Where(l => l.TaxRatePercent == row.RatePercent).Sum(static l => l.LineTotal) - row.Base : 0m;
             var added = new InvoiceVatRow
             {
                 Id = _ids.NewId(),
                 InvoiceId = document.Id,
                 RatePercent = row.RatePercent,
+                Discount = discount,
                 Base = row.Base,
                 Vat = row.Vat,
                 Total = row.Base + row.Vat,
@@ -395,18 +435,41 @@ public sealed class MigrationService : IInvoicingMigration
         }
     }
 
+    // Stored amounts have two decimals (PRD G3); rounded here so that what is compared is what is stored.
+    private static decimal Money(decimal amount) => Math.Round(amount, 2, MidpointRounding.AwayFromZero);
+
     // Whether every figure of an old document fits where it is stored.
     private static bool Fits(decimal[] totals, IReadOnlyList<LegacyLine> lines, IReadOnlyList<LegacyVatRow> rows)
         => totals.All(AmountLimits.Holds)
-            && lines.All(static l => Math.Abs(l.Quantity) <= AmountLimits.Quantity && AmountLimits.Holds(l.LineTotal) && Math.Abs(l.TaxRatePercent) <= AmountLimits.RatePercent)
+            && lines.All(static l => Math.Abs(l.Quantity) <= AmountLimits.Quantity && AmountLimits.Holds(l.LineTotal) && (l.UnitPrice is not { } price || AmountLimits.Holds(price)) && Math.Abs(l.TaxRatePercent) <= AmountLimits.RatePercent)
             && rows.All(static r => Math.Abs(r.RatePercent) <= AmountLimits.RatePercent
                 && AmountLimits.Holds(r.Base) && AmountLimits.Holds(r.Vat) && AmountLimits.Holds(r.Base + r.Vat)
                 && AmountLimits.Holds(r.BaseAccounting) && AmountLimits.Holds(r.VatAccounting) && AmountLimits.Holds(r.BaseAccounting + r.VatAccounting));
+
+    // The rules of the module for a discount (PRD DC1, DC2); a line with a typed total has none.
+    private static bool Discounts(decimal document, IReadOnlyList<LegacyLine> lines)
+        => InvoicingRules.IsDiscount(document) && lines.All(static l => InvoicingRules.IsDiscount(l.DiscountPercent) && (l.DiscountPercent == 0m || l.UnitPrice is not null));
 
     private static string Percent(decimal rate) => rate.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
 
     private static string Check(string legacyId)
         => string.IsNullOrWhiteSpace(legacyId) || legacyId.Length > 100 ? throw new EolentValidationException([ValidationItem.Invalid("/legacyId")]) : legacyId;
 
-    private static PartySnapshot Party(CompanyInfo company) => new(company.Id, company.Name, company.RegistrationNumber, company.TaxNumber, company.Country, company.Email, company.PrimaryAddress);
+    // The company of today when the old system printed nothing, with the tax number the old system held; an erased company gets nothing of the old data back.
+    private static PartySnapshot Party(CompanyInfo company, LegacyParty? printed, string? taxNumber)
+        => printed is null
+            ? Numbered(new(company.Id, company.Name, company.RegistrationNumber, company.TaxNumber, company.Country, company.Email, company.PrimaryAddress), company.IsErased ? null : taxNumber)
+            : Printed(company.Id, printed);
+
+    private static PartySnapshot Numbered(PartySnapshot party, string? taxNumber)
+        => string.IsNullOrWhiteSpace(taxNumber) ? party : party with { TaxNumber = taxNumber.Trim() };
+
+    // What the old system printed, and nothing of today.
+    private static PartySnapshot Printed(Guid companyId, LegacyParty party)
+    {
+        var address = party.AddressLine1 is null && party.City is null && party.PostalCode is null
+            ? null
+            : new AddressInfo(Guid.Empty, "registeredOffice", party.AddressLine1 ?? string.Empty, party.AddressLine2, party.City ?? string.Empty, party.PostalCode, party.Region, party.Country ?? string.Empty, true);
+        return new PartySnapshot(companyId, party.Name, party.RegistrationNumber, party.TaxNumber, party.Country, party.Email, address);
+    }
 }
