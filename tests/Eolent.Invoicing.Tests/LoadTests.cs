@@ -21,6 +21,7 @@ using Eolent.Kernel.Numbering;
 using Eolent.Kernel.Persistence;
 using Eolent.Kernel.Tenants;
 using Eolent.Parties.Api;
+using Eolent.Parties.Contracts;
 using Eolent.Parties.Load;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -50,7 +51,7 @@ public abstract class LoadContract : IDisposable
                 "sellerId": { "ref": "Invoicing.Seller", "column": "seller" }, "customerCompanyId": { "ref": "Parties.Company", "column": "buyer" }, "documentNumber": { "column": "no" },
                 "issueDate": { "column": "issued" }, "dueDate": { "column": "due" }, "totalLines": { "column": "net" }, "grandTotal": { "column": "total" }, "lines": { "column": "lines" }, "vatRows": { "column": "vat" },
                 "instalments": { "column": "parts" }, "customerName": { "column": "printedName" }, "customerTaxNumber": { "column": "printedTax" }, "customerAddressLine1": { "column": "printedAddress" },
-                "sellerName": { "column": "printedSeller" } } },
+                "sellerName": { "column": "printedSeller" }, "sellerTaxNumber": { "column": "printedSellerTax" } } },
             { "target": "Invoicing.Invoice", "from": "credits", "alias": "credits", "key": ["id"],
               "fields": {
                 "documentType": { "value": "creditNote" }, "correctsInvoiceId": { "ref": "Invoicing.Invoice", "column": "bill", "table": "bills" }, "documentNumber": { "column": "no" }, "reason": { "column": "reason" },
@@ -103,8 +104,8 @@ public abstract class LoadContract : IDisposable
 
     private static string Vat(decimal net, decimal vat) => JsonSerializer.Serialize(new[] { new { ratePercent = 21, @base = net, vat } });
 
-    private static object Bill(int id, string no, string issued, decimal net, decimal vat, decimal? total = null, string? printedName = null, string? printedTax = null, string? printedAddress = null, string? printedSeller = null, int buyer = 2)
-        => new { id, seller = 1, buyer, no, issued, due = issued, net, total = total ?? net + vat, currency = "CZK", lines = Lines(net), vat = Vat(net, vat), printedName, printedTax, printedAddress, printedSeller };
+    private static object Bill(int id, string no, string issued, decimal net, decimal vat, decimal? total = null, string? printedName = null, string? printedTax = null, string? printedAddress = null, string? printedSeller = null, int buyer = 2, string? printedSellerTax = null)
+        => new { id, seller = 1, buyer, no, issued, due = issued, net, total = total ?? net + vat, currency = "CZK", lines = Lines(net), vat = Vat(net, vat), printedName, printedTax, printedAddress, printedSeller, printedSellerTax };
 
     private static object Credit(int id, int bill, string no, decimal net, decimal vat)
         => new { id, seller = 1, bill, no, reason = "Returned", issued = "2025-02-01", net = -net, total = -(net + vat), currency = "CZK", lines = Lines(-net), vat = Vat(-net, -vat) };
@@ -118,11 +119,11 @@ public abstract class LoadContract : IDisposable
         Write("goods", new { id = 1, name = "Bolt", code = "B-1", unit = 1 });
         Write("bills",
             Bill(1, "20240007", "2024-03-05", 100m, 21m, printedName: "Buyer as printed", printedTax: "CZ-OLD-9", printedAddress: "Old 7, Olomouc", printedSeller: "Our Shop as printed"),
-            Bill(2, "20250003", "2025-01-10", 200m, 42m),
+            Bill(2, "20250003", "2025-01-10", 200m, 42m, printedTax: "CZ-REPEATED", printedSellerTax: "CZ-SELLER"),
             Bill(3, "20250004", "2025-01-11", 50m, 10.5m, total: 99m),
             Bill(4, "20250003", "2025-01-12", 1m, 0.21m),
             Bill(5, "20250005", "2025-01-13", 1m, 0.21m, buyer: 77),
-            Bill(6, "manual-1", "2025-01-14", 1m, 0.21m, printedTax: "CZ1"));
+            Bill(6, "manual-1", "2025-01-14", 1m, 0.21m, printedAddress: "Old 1"));
         Write("credits", Credit(1, 1, "CN004", 10m, 2.1m), Credit(2, 2, "CN005", 500m, 105m), Credit(3, 5, "CN006", 1m, 0.21m));
     }
 
@@ -247,6 +248,12 @@ public abstract class LoadContract : IDisposable
         Assert.Equal("Our Shop as printed", snapshot.RootElement.GetProperty("seller").GetProperty("name").GetString());
         using var today = JsonDocument.Parse(documents["old:bills:2"].Snapshot!);
         Assert.Equal("Buyer today", today.RootElement.GetProperty("customer").GetProperty("name").GetString());
+        // A tax number of the old system without a printed party goes into the copy of today's party, and into its credit note; the company stays without it.
+        Assert.Equal("CZ-REPEATED", today.RootElement.GetProperty("customer").GetProperty("taxNumber").GetString());
+        Assert.Equal("CZ-SELLER", today.RootElement.GetProperty("seller").GetProperty("taxNumber").GetString());
+        using var corrected = JsonDocument.Parse(documents["old:credits:2"].Snapshot!);
+        Assert.Equal("CZ-REPEATED", corrected.RootElement.GetProperty("customer").GetProperty("taxNumber").GetString());
+        Assert.Null(await InScopeAsync(host, async services => (await services.GetRequiredService<ICompanyLookup>().GetAsync(documents["old:bills:2"].CustomerCompanyId, default))!.TaxNumber));
         // The old figures stay, also where they do not add up.
         Assert.Equal((99m, 60.5m), (documents["old:bills:3"].GrandTotal, documents["old:bills:3"].VatRows.Sum(static r => r.Total)));
         Assert.Equal(-12.1m, printed.CreditedTotal);
