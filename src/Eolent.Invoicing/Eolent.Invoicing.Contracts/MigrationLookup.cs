@@ -106,6 +106,12 @@ public sealed record LegacyInvoice(
     /// <summary>The payment account the old system printed; null prints none.</summary>
     public LegacyBank? PrintedBank { get; init; }
 
+    /// <summary>The seller's tax number the old system held, used in the document's copy when no printed seller is given; the rest of that copy is the company of today.</summary>
+    public string? SellerTaxNumber { get; init; }
+
+    /// <summary>The customer's tax number the old system held, used in the document's copy when no printed customer is given, for a number the party record does not carry (a repeat of another party's).</summary>
+    public string? CustomerTaxNumber { get; init; }
+
     /// <summary>The note of the document.</summary>
     public string? Note { get; init; }
 
@@ -154,6 +160,12 @@ public sealed record LegacyCreditNote(
 
     /// <summary>The customer as the old system printed it, shown exactly; null takes the company of today.</summary>
     public LegacyParty? PrintedCustomer { get; init; }
+
+    /// <summary>The seller's tax number the old system held, used in the document's copy when no printed seller is given; the rest of that copy is the company of today.</summary>
+    public string? SellerTaxNumber { get; init; }
+
+    /// <summary>The customer's tax number the old system held, used in the document's copy when no printed customer is given, for a number the party record does not carry (a repeat of another party's).</summary>
+    public string? CustomerTaxNumber { get; init; }
 
     /// <summary>The note of the document.</summary>
     public string? Note { get; init; }

@@ -281,6 +281,8 @@ public sealed class InvoicingLoading
             {
                 PrintedSeller = seller,
                 PrintedCustomer = customer,
+                SellerTaxNumber = request.SellerTaxNumber,
+                CustomerTaxNumber = request.CustomerTaxNumber,
                 Note = request.Note,
                 DiscountPercent = request.DiscountPercent ?? 0m,
             };
@@ -306,6 +308,8 @@ public sealed class InvoicingLoading
                 PrintedSeller = seller,
                 PrintedCustomer = customer,
                 PrintedBank = new[] { request.BankName, request.BankIban, request.BankSwift, request.BankAccountNumber }.All(string.IsNullOrWhiteSpace) ? null : new LegacyBank(request.BankName, request.BankIban, request.BankSwift, request.BankAccountNumber),
+                SellerTaxNumber = request.SellerTaxNumber,
+                CustomerTaxNumber = request.CustomerTaxNumber,
                 PaymentMethod = method ?? owner.DefaultPaymentMethod,
                 Note = request.Note,
                 DiscountPercent = request.DiscountPercent ?? 0m,
@@ -491,8 +495,8 @@ public sealed class InvoicingLoading
     {
         if (string.IsNullOrWhiteSpace(name))
         {
-            // Parts of a printed party without its name would be lost in silence.
-            return new[] { registrationNumber, taxNumber, country, email, line1, line2, city, postalCode }.All(string.IsNullOrWhiteSpace) ? null : throw Refused("Eolent.Validation.Required", nameField);
+            // Parts of a printed party without its name would be lost in silence. A tax number alone is used in the copy of the party of today.
+            return new[] { registrationNumber, country, email, line1, line2, city, postalCode }.All(string.IsNullOrWhiteSpace) ? null : throw Refused("Eolent.Validation.Required", nameField);
         }
 
         return new LegacyParty(name, registrationNumber, taxNumber, country, email, line1, line2, city, postalCode, null);

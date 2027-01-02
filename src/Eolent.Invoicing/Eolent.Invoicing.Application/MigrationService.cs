@@ -121,8 +121,8 @@ public sealed class MigrationService : IInvoicingMigration
         var snapshot = new InvoiceSnapshot(copy.Seller, copy.Customer, null);
         snapshot = snapshot with
         {
-            Seller = creditNote.PrintedSeller is { } printedSeller ? Printed(snapshot.Seller.CompanyId, printedSeller) : snapshot.Seller,
-            Customer = creditNote.PrintedCustomer is { } printedCustomer ? Printed(snapshot.Customer.CompanyId, printedCustomer) : snapshot.Customer,
+            Seller = creditNote.PrintedSeller is { } printedSeller ? Printed(snapshot.Seller.CompanyId, printedSeller) : Numbered(snapshot.Seller, creditNote.SellerTaxNumber),
+            Customer = creditNote.PrintedCustomer is { } printedCustomer ? Printed(snapshot.Customer.CompanyId, printedCustomer) : Numbered(snapshot.Customer, creditNote.CustomerTaxNumber),
         };
         var note = new Invoice
         {
@@ -229,7 +229,7 @@ public sealed class MigrationService : IInvoicingMigration
             LegacyNumber = true,
             LegacyId = legacyId,
             SnapshotSource = SnapshotSources.Migration,
-            Snapshot = DocumentCopies.Write(new InvoiceSnapshot(Party(sellerParty, invoice.PrintedSeller), Party(customer, invoice.PrintedCustomer), Bank(invoice.PrintedBank))),
+            Snapshot = DocumentCopies.Write(new InvoiceSnapshot(Party(sellerParty, invoice.PrintedSeller, invoice.SellerTaxNumber), Party(customer, invoice.PrintedCustomer, invoice.CustomerTaxNumber), Bank(invoice.PrintedBank))),
             PaymentMethod = invoice.PaymentMethod ?? PaymentMethods.BankTransfer,
             Note = invoice.Note,
             DiscountPercent = invoice.DiscountPercent,
@@ -458,10 +458,14 @@ public sealed class MigrationService : IInvoicingMigration
     private static string Check(string legacyId)
         => string.IsNullOrWhiteSpace(legacyId) || legacyId.Length > 100 ? throw new EolentValidationException([ValidationItem.Invalid("/legacyId")]) : legacyId;
 
-    private static PartySnapshot Party(CompanyInfo company, LegacyParty? printed)
+    // The company of today when the old system printed nothing, with the tax number the old system held; an erased company gets nothing of the old data back.
+    private static PartySnapshot Party(CompanyInfo company, LegacyParty? printed, string? taxNumber)
         => printed is null
-            ? new(company.Id, company.Name, company.RegistrationNumber, company.TaxNumber, company.Country, company.Email, company.PrimaryAddress)
+            ? Numbered(new(company.Id, company.Name, company.RegistrationNumber, company.TaxNumber, company.Country, company.Email, company.PrimaryAddress), company.IsErased ? null : taxNumber)
             : Printed(company.Id, printed);
+
+    private static PartySnapshot Numbered(PartySnapshot party, string? taxNumber)
+        => string.IsNullOrWhiteSpace(taxNumber) ? party : party with { TaxNumber = taxNumber.Trim() };
 
     // The payment account the old system printed; one is never taken from the records of today (PRD IS5).
     private static BankSnapshot? Bank(LegacyBank? bank) => bank is null ? null : new BankSnapshot(bank.Name ?? string.Empty, bank.Iban, bank.Swift, bank.AccountNumber);
