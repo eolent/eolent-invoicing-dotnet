@@ -103,9 +103,12 @@ public sealed partial class InvoiceService
     }
 
     // The lines of the body; without the property the lines of the saved invoice, which a save would leave.
+    // On purpose (PRD I17) the preview does not report the refusals of a save: an id that is not a line of the invoice, and a product or a rate that is missing or inactive, are unfinished input here and refused by the save.
+    // The name of the property is matched as a create matches it.
     private static List<(Guid? Id, Patch Values)> ReadPreviewLines(JsonElement body, Invoice? saved, int maxLines)
     {
-        if (!body.TryGetProperty("lines", out var given))
+        var found = body.EnumerateObject().Where(static p => p.Name.Equals("lines", StringComparison.OrdinalIgnoreCase)).Select(static p => (JsonElement?)p.Value).LastOrDefault();
+        if (found is not { } given)
         {
             var stored = saved?.Lines.OrderBy(static l => l.Position).ToList() ?? [];
             return [.. stored.Select(static l => ((Guid?)l.Id, Patch.Read(

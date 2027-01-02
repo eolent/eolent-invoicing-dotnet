@@ -121,6 +121,8 @@ public sealed class LinesHttpTests : IDisposable
             Lines = new[] { new { taxRateId = w.Standard, narration = "a", unitPrice = 1 } },
         }, HttpStatusCode.Created);
         Assert.Equal(["a"], Narrations(draft));
+        var (preview, _) = await SendAsync(w.Client, HttpMethod.Post, "/api/v1/invoices/actions/preview", new { sellerId = w.Seller, Lines = new[] { new { taxRateId = w.Standard, unitPrice = 1 } } }, HttpStatusCode.OK);
+        Assert.Equal(1, preview.GetProperty("lines").GetArrayLength());
     }
 
     [Fact]
