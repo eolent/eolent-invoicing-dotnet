@@ -433,7 +433,8 @@ public static class InvoicingEndpoints
     {
         var asOf = AsOf(context);
         var body = await ReadPatchAsync(context).ConfigureAwait(false);
-        var lines = ReadLines(body, nullIsEmpty: true);
+        // The header of a create is read whatever the casing of its names, so are its lines: none is left out without a word.
+        var lines = ReadLines(body, nullIsEmpty: true, StringComparison.OrdinalIgnoreCase);
         var request = ReadCreate(context, body);
         var invoice = lines is null
             ? await service.CreateAsync(request, context.RequestAborted).ConfigureAwait(false)
@@ -461,9 +462,10 @@ public static class InvoicingEndpoints
     }
 
     // The lines of a body, null when it has none. In a change, null is refused, so that a client that writes it by mistake removes nothing.
-    private static List<JsonElement>? ReadLines(JsonElement body, bool nullIsEmpty)
+    private static List<JsonElement>? ReadLines(JsonElement body, bool nullIsEmpty, StringComparison casing = StringComparison.Ordinal)
     {
-        if (body.ValueKind != JsonValueKind.Object || !body.TryGetProperty("lines", out var lines) || (nullIsEmpty && lines.ValueKind == JsonValueKind.Null))
+        var found = body.ValueKind == JsonValueKind.Object ? body.EnumerateObject().Where(p => p.Name.Equals("lines", casing)).Select(static p => (JsonElement?)p.Value).LastOrDefault() : null;
+        if (found is not { } lines || (nullIsEmpty && lines.ValueKind == JsonValueKind.Null))
         {
             return null;
         }

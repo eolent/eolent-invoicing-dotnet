@@ -110,6 +110,21 @@ public sealed class LinesHttpTests : IDisposable
 
     [Fact]
     [Trait("requirement", "I16")]
+    public async Task The_lines_of_a_create_are_saved_whatever_the_casing_of_the_name()
+    {
+        var w = await SetUpAsync();
+        var (draft, _) = await SendAsync(w.Client, HttpMethod.Post, "/api/v1/invoices", new
+        {
+            sellerId = w.Seller,
+            customerCompanyId = w.Customer,
+            issueDate = "2026-11-24",
+            Lines = new[] { new { taxRateId = w.Standard, narration = "a", unitPrice = 1 } },
+        }, HttpStatusCode.Created);
+        Assert.Equal(["a"], Narrations(draft));
+    }
+
+    [Fact]
+    [Trait("requirement", "I16")]
     public async Task One_wrong_line_saves_nothing_and_every_wrong_one_is_named()
     {
         var w = await SetUpAsync();
@@ -130,13 +145,13 @@ public sealed class LinesHttpTests : IDisposable
         }, HttpStatusCode.BadRequest);
         Assert.Equal(
             [
-                "Eolent.Validation.Invalid /lines/1/narration",
                 "Eolent.Validation.Invalid /lines/1/quantity",
                 "Eolent.Validation.Invalid /lines/2/quantity",
                 "Eolent.Validation.Invalid /lines/3",
+                "Eolent.Validation.Required /lines/1/narration",
                 "Eolent.Validation.UnknownValue /lines/4/id",
             ],
-            Refused(refused).Select(static r => r.Replace("Eolent.Validation.Required", "Eolent.Validation.Invalid", StringComparison.Ordinal)).Order(StringComparer.Ordinal));
+            Refused(refused));
         var (list, _) = await SendAsync(w.Client, HttpMethod.Get, "/api/v1/invoices", null, HttpStatusCode.OK);
         Assert.Equal(0, list.GetProperty("items").GetArrayLength());
 
