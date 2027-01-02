@@ -49,6 +49,7 @@ build/                      the package checks and the release gate, as in the k
 6. Keep pull requests small and tied to one plan item.
 7. This repository is public. A file, test or commit message names no customer, employer, internal project or private repository, and holds no path of a machine.
 8. Before you build a new feature, check the hub's [list of planned commercial add-ons](https://github.com/eolent/eolent/blob/main/docs/free-and-commercial.md#planned-commercial-add-ons). A feature on it is not added to the open-source repositories; tell the person you work for instead (hub [ADR 0028](https://github.com/eolent/eolent/blob/main/docs/adr/0028-commercial-features-and-contributions.md)).
+9. **A confirmed document never reads live data** (PRD IS1, hub ADR 0057). Everything its API, print, PDF and e-mail show is on the document or in its `snapshot` (`DocumentCopies`). A new field on a document that they show is added there too, with its completion for older documents, and to `IssuedDocumentTests`. A change of the look of print or PDF keeps the old layout for documents with the old `layout` value.
 
 ## Standards
 

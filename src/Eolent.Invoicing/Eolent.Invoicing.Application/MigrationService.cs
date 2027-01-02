@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Eolent.Invoicing.Contracts;
@@ -23,8 +22,6 @@ public interface IInvoicingMigrationGuard
 /// <summary>The migration side of the module (PRD G1 to G5): old confirmed invoices and credit notes are loaded as they are, and the check lists where the stored figures differ from the rules of the module.</summary>
 public sealed class MigrationService : IInvoicingMigration
 {
-    private static readonly JsonSerializerOptions SnapshotJson = new(JsonSerializerDefaults.Web);
-
     private readonly IInvoiceStore _invoices;
     private readonly ISellerStore _sellers;
     private readonly ITaxRateStore _rates;
@@ -33,9 +30,10 @@ public sealed class MigrationService : IInvoicingMigration
     private readonly IUnitOfWork _unit;
     private readonly IIdGenerator _ids;
     private readonly TimeProvider _time;
+    private readonly DocumentCopies _copies;
 
     /// <summary>Creates the service.</summary>
-    public MigrationService(IInvoiceStore invoices, ISellerStore sellers, ITaxRateStore rates, ICompanyLookup companies, IInvoicingMigrationGuard guard, IUnitOfWork unit, IIdGenerator ids, TimeProvider time)
+    public MigrationService(IInvoiceStore invoices, ISellerStore sellers, ITaxRateStore rates, ICompanyLookup companies, IInvoicingMigrationGuard guard, IUnitOfWork unit, IIdGenerator ids, TimeProvider time, DocumentCopies copies)
     {
         ArgumentNullException.ThrowIfNull(invoices);
         ArgumentNullException.ThrowIfNull(sellers);
@@ -53,6 +51,8 @@ public sealed class MigrationService : IInvoicingMigration
         _unit = unit;
         _ids = ids;
         _time = time;
+        ArgumentNullException.ThrowIfNull(copies);
+        _copies = copies;
     }
 
     /// <inheritdoc />
@@ -117,7 +117,8 @@ public sealed class MigrationService : IInvoicingMigration
 
         await RequireRatesAsync(creditNote.Lines, cancellationToken).ConfigureAwait(false);
         var now = _time.GetUtcNow();
-        var snapshot = JsonSerializer.Deserialize<InvoiceSnapshot>(invoice.Snapshot!, SnapshotJson)! with { Bank = null };
+        var copy = DocumentCopies.Read(invoice.Snapshot!);
+        var snapshot = new InvoiceSnapshot(copy.Seller, copy.Customer, null);
         snapshot = snapshot with
         {
             Seller = creditNote.PrintedSeller is { } printedSeller ? Printed(snapshot.Seller.CompanyId, printedSeller) : Numbered(snapshot.Seller, creditNote.SellerTaxNumber),
@@ -152,12 +153,13 @@ public sealed class MigrationService : IInvoicingMigration
             LegacyNumber = true,
             LegacyId = legacyId,
             SnapshotSource = invoice.SnapshotSource,
-            Snapshot = JsonSerializer.Serialize(snapshot, SnapshotJson),
+            Snapshot = DocumentCopies.Write(snapshot),
             CreatedAt = now,
             UpdatedAt = now,
         };
         _invoices.Add(note);
         AddStored(note, creditNote.Lines, creditNote.VatRows, now);
+        note.Snapshot = DocumentCopies.Write(await _copies.CompleteAsync(note, snapshot, invoice, note.AccountingCurrency, cancellationToken).ConfigureAwait(false));
 
         invoice.CreditedTotal += creditNote.GrandTotal;
         invoice.CreditedTotalAccounting += creditNote.GrandTotalAccounting;
@@ -227,7 +229,7 @@ public sealed class MigrationService : IInvoicingMigration
             LegacyNumber = true,
             LegacyId = legacyId,
             SnapshotSource = SnapshotSources.Migration,
-            Snapshot = JsonSerializer.Serialize(new InvoiceSnapshot(Party(sellerParty, invoice.PrintedSeller, invoice.SellerTaxNumber), Party(customer, invoice.PrintedCustomer, invoice.CustomerTaxNumber), null), SnapshotJson),
+            Snapshot = DocumentCopies.Write(new InvoiceSnapshot(Party(sellerParty, invoice.PrintedSeller, invoice.SellerTaxNumber), Party(customer, invoice.PrintedCustomer, invoice.CustomerTaxNumber), Bank(invoice.PrintedBank))),
             PaymentMethod = invoice.PaymentMethod ?? PaymentMethods.BankTransfer,
             Note = invoice.Note,
             DiscountPercent = invoice.DiscountPercent,
@@ -236,6 +238,7 @@ public sealed class MigrationService : IInvoicingMigration
         };
         _invoices.Add(loadedInvoice);
         AddStored(loadedInvoice, invoice.Lines, invoice.VatRows, now);
+        loadedInvoice.Snapshot = DocumentCopies.Write(await _copies.CompleteAsync(loadedInvoice, DocumentCopies.Read(loadedInvoice.Snapshot!), null, seller.AccountingCurrency, cancellationToken).ConfigureAwait(false));
         foreach (var instalment in instalments)
         {
             var added = new InvoiceInstalment { Id = _ids.NewId(), InvoiceId = loadedInvoice.Id, DueDate = instalment.DueDate, Amount = instalment.Amount };
@@ -463,6 +466,9 @@ public sealed class MigrationService : IInvoicingMigration
 
     private static PartySnapshot Numbered(PartySnapshot party, string? taxNumber)
         => string.IsNullOrWhiteSpace(taxNumber) ? party : party with { TaxNumber = taxNumber.Trim() };
+
+    // The payment account the old system printed; one is never taken from the records of today (PRD IS5).
+    private static BankSnapshot? Bank(LegacyBank? bank) => bank is null ? null : new BankSnapshot(bank.Name ?? string.Empty, bank.Iban, bank.Swift, bank.AccountNumber);
 
     // What the old system printed, and nothing of today.
     private static PartySnapshot Printed(Guid companyId, LegacyParty party)

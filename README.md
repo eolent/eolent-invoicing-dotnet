@@ -58,6 +58,17 @@ using Eolent.Invoicing.Pdf;
 builder.Services.AddEolentInvoicingPdf();
 ```
 
+**The package requires the files module** ([`Eolent.Files`](https://github.com/eolent/eolent-dotnet)), because the PDF of a confirmed document is stored: add it (and the audit module, which it needs, with `AddEolentAudit()`), or the application does not start. An application without this package needs neither.
+
+```csharp
+modules.AddModule(new FilesModule(builder.Configuration)).AddModule(new AuditModule());   // inside AddEolent
+builder.Services.AddEolentAudit();
+```
+
+- **The stored file.** The PDF is made at confirmation, stored with its SHA-256, and every download and e-mail serves that file. A document whose file could not be stored then gets it at its first download or send. Erasing a customer leaves it as it is: an issued document keeps what it says.
+- **What a confirmed document keeps.** Its `snapshot` holds the parties, the bank account, the language, the print layout and the names of its lines, so a later change of a company, product, unit, tax rate or seller does not change what it shows.
+- **Documents issued before this.** Add the EF migration, grant `Invoicing.IssuedDocuments.Complete` and call `POST /api/v1/issued-documents/actions/complete` until `remaining` is zero. What is missing is taken from today's data and marked `completedLater`; nothing already kept is changed.
+
 - **Fonts.** Noto Sans (Latin, Greek, Cyrillic) is in the package and embedded as a subset. A document with a character that no font has is refused (`409 Invoicing.Pdf.CharacterNotSupported`, naming the code point). Add font files for other characters, for example Japanese or Chinese, by configuration or in code (`options.FontFiles`); they are used in this order:
 
   ```json

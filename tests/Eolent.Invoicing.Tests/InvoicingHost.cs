@@ -8,6 +8,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Eolent.Invoicing.Api;
+using Eolent.Invoicing.Application;
 using Eolent.Invoicing.Pdf;
 using Eolent.Kernel.AspNetCore;
 using Eolent.Kernel.Audit;
@@ -56,6 +57,10 @@ public sealed class InvoicingHost : IAsyncDisposable
     private sealed class Context(DbContextOptions<Context> options, ITenantContext tenant, IModuleCatalog catalog, IEnumerable<IModuleModel> models)
         : EolentDbContext(options, tenant, catalog, models);
 
+    // EF keeps one model per context type, so the hosts without the PDF package, which have no files and audit modules, have a type of their own.
+    private sealed class PlainContext(DbContextOptions<PlainContext> options, ITenantContext tenant, IModuleCatalog catalog, IEnumerable<IModuleModel> models)
+        : EolentDbContext(options, tenant, catalog, models);
+
     private sealed class Tenants : ITenantDirectory
     {
         private readonly Dictionary<Guid, TenantInfo> _all = new()
@@ -91,6 +96,9 @@ public sealed class InvoicingHost : IAsyncDisposable
 
     private readonly Tenants _tenants = new();
 
+    /// <summary>Where the files module keeps the stored PDFs of this host.</summary>
+    public string Files { get; } = System.IO.Directory.CreateTempSubdirectory("eolent-invoicing-files-").FullName;
+
     /// <summary>Suspends a tenant: every request in it, and every print link of it, is refused from now on.</summary>
     public void Suspend(Guid tenantId) => _tenants.Suspend(tenantId);
 
@@ -98,7 +106,8 @@ public sealed class InvoicingHost : IAsyncDisposable
     /// <param name="provider">Configures a real database, an empty one (its schema is created); null is the in-memory provider.</param>
     /// <param name="pdf">Whether the application adds the PDF package (PRD PD1).</param>
     /// <param name="mail">Whether the application has a mail sender (PD3): one that records what it is given.</param>
-    public InvoicingHost(Action<DbContextOptionsBuilder>? provider = null, bool pdf = true, bool mail = true)
+    /// <param name="languages">The languages and words of a print; null is those of the module.</param>
+    public InvoicingHost(Action<DbContextOptionsBuilder>? provider = null, bool pdf = true, bool mail = true, IPrintLanguages? languages = null)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
@@ -108,7 +117,15 @@ public sealed class InvoicingHost : IAsyncDisposable
         builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
         builder.Logging.AddProvider(new CaptureAll(Logs));
         builder.Configuration["Parties:TombstoneSecret"] = "test-secret-of-the-installation";
-        builder.Services.AddEolent(modules => modules.AddModule(new PartiesModule()).AddModule(new InvoicingModule { AcceptsPaymentState = true }));
+        builder.Services.AddEolent(modules =>
+        {
+            modules.AddModule(new PartiesModule()).AddModule(new InvoicingModule { AcceptsPaymentState = true });
+            if (pdf)
+            {
+                // The PDF package requires the files module (PRD IS3), which requires the audit log.
+                modules.AddModule(new Eolent.Files.Api.FilesModule(new Eolent.Files.Application.FilesOptions { Folder = Files })).AddModule(new Eolent.Audit.Api.AuditModule());
+            }
+        });
         // An import records one entry of the audit log, so the host needs an audit trail; this one only keeps what it is told.
         builder.Services.AddSingleton<IAuditTrail>(new Imports(RecordedImports));
         if (mail)
@@ -119,6 +136,11 @@ public sealed class InvoicingHost : IAsyncDisposable
         if (pdf)
         {
             builder.Services.AddEolentInvoicingPdf();
+        }
+
+        if (languages is not null)
+        {
+            builder.Services.AddSingleton(languages);
         }
 
         builder.Services.AddEolentTenancy();
@@ -137,8 +159,14 @@ public sealed class InvoicingHost : IAsyncDisposable
         builder.Services.AddSingleton<ISettingStore, InMemorySettingStore>();
         builder.Services.AddEolentSettings();
         builder.Services.AddEolentListQueries();
+        if (pdf)
+        {
+            // The files module records every opening of a stored file (IAuditTrail above stays the one that hears of imports).
+            builder.Services.AddEolentAudit();
+        }
+
         var database = Guid.NewGuid().ToString();
-        builder.Services.AddEolentData<Context>((_, options) =>
+        void Configure(IServiceProvider _, DbContextOptionsBuilder options)
         {
             if (provider is null)
             {
@@ -148,10 +176,20 @@ public sealed class InvoicingHost : IAsyncDisposable
             {
                 provider(options);
             }
-        });
+        }
+
+        if (pdf)
+        {
+            builder.Services.AddEolentData<Context>(Configure);
+        }
+        else
+        {
+            builder.Services.AddEolentData<PlainContext>(Configure);
+        }
+
         builder.Services.AddEolentOutbox();
         // A store that fails on request, to see what a failure while opening a print link logs.
-        builder.Services.AddScoped<Eolent.Invoicing.Application.IPrintLinkStore>(provider => new BreakablePrintLinks(new Eolent.Invoicing.Infrastructure.EfPrintLinkStore(provider.GetRequiredService<Context>()), this));
+        builder.Services.AddScoped<Eolent.Invoicing.Application.IPrintLinkStore>(provider => new BreakablePrintLinks(new Eolent.Invoicing.Infrastructure.EfPrintLinkStore(provider.GetRequiredService<EolentDbContext>()), this));
         builder.Services.AddEolentTestAuthentication(_issuer);
         _app = builder.Build();
         _app.UseEolentProblemDetails();
@@ -284,7 +322,7 @@ public sealed class InvoicingHost : IAsyncDisposable
     public async Task ExpireAllPrintLinksAsync()
     {
         await using var scope = _app.Services.CreateAsyncScope();
-        var context = scope.ServiceProvider.GetRequiredService<Context>();
+        var context = scope.ServiceProvider.GetRequiredService<EolentDbContext>();
         foreach (var link in await context.Set<Eolent.Invoicing.Domain.PrintLink>().ToListAsync())
         {
             link.ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(-1);
@@ -297,7 +335,7 @@ public sealed class InvoicingHost : IAsyncDisposable
     public async Task<string> OutboxAndRowsAsText()
     {
         await using var scope = _app.Services.CreateAsyncScope();
-        var context = scope.ServiceProvider.GetRequiredService<Context>();
+        var context = scope.ServiceProvider.GetRequiredService<EolentDbContext>();
         var outbox = string.Join("\n", (await context.Outbox.AsNoTracking().ToListAsync()).Select(static r => r.Json));
         var links = string.Join("\n", (await context.Set<Eolent.Invoicing.Domain.PrintLink>().AsNoTracking().ToListAsync()).Select(static l => Convert.ToBase64String(l.TokenHash)));
         return outbox + "\n" + links;

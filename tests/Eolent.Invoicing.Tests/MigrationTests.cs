@@ -19,7 +19,7 @@ public sealed class MigrationTests
     }
 
     private static MigrationService Service(ServiceTests.Fixture f, bool allowed = true)
-        => new(f.Invoices, f.SellerStore, f.RateStore, f.Companies, new Guard(allowed), f.Unit, new ServiceTests.Ids(), new ServiceTests.Clock());
+        => new(f.Invoices, f.SellerStore, f.RateStore, f.Companies, new Guard(allowed), f.Unit, new ServiceTests.Ids(), new ServiceTests.Clock(), f.Copies);
 
     private static LegacyInvoice Legacy(ServiceTests.Fixture f, string id = "erp:1", string number = "20260001", decimal lineTotal = 100m, decimal percent = 21m, decimal? storedGrand = null, decimal? vat = null)
         => new(
@@ -162,7 +162,7 @@ public sealed class MigrationTests
     public async Task A_violation_of_another_index_with_no_winner_for_the_legacy_id_is_rethrown_and_discards_the_invoice()
     {
         var f = new ServiceTests.Fixture();
-        var service = new MigrationService(f.Invoices, f.SellerStore, f.RateStore, f.Companies, new Guard(true), new ViolatingUnit(), new ServiceTests.Ids(), new ServiceTests.Clock());
+        var service = new MigrationService(f.Invoices, f.SellerStore, f.RateStore, f.Companies, new Guard(true), new ViolatingUnit(), new ServiceTests.Ids(), new ServiceTests.Clock(), f.Copies);
 
         await Assert.ThrowsAsync<UniqueViolationException>(() => service.ImportInvoiceAsync(Legacy(f), CancellationToken.None));
 
@@ -182,12 +182,12 @@ public sealed class MigrationTests
         var first = await Service(f).ImportInvoiceAsync(Legacy(f), CancellationToken.None);
         var winner = f.Invoices.Rows.Single();
         f.Invoices.Rows.Clear();
-        var loser = new MigrationService(f.Invoices, f.SellerStore, f.RateStore, f.Companies, new Guard(true), new LosingUnit(f.Invoices, winner), new ServiceTests.Ids(), new ServiceTests.Clock());
+        var loser = new MigrationService(f.Invoices, f.SellerStore, f.RateStore, f.Companies, new Guard(true), new LosingUnit(f.Invoices, winner), new ServiceTests.Ids(), new ServiceTests.Clock(), f.Copies);
         Assert.Equal(first, await loser.ImportInvoiceAsync(Legacy(f), CancellationToken.None));
         Assert.Single(f.Invoices.Discarded);
         // A failure that is not a duplicate (no invoice with this legacy id appears) stays a failure.
         f.Invoices.Rows.Clear();
-        var other = new MigrationService(f.Invoices, f.SellerStore, f.RateStore, f.Companies, new Guard(true), new FailingUnit(), new ServiceTests.Ids(), new ServiceTests.Clock());
+        var other = new MigrationService(f.Invoices, f.SellerStore, f.RateStore, f.Companies, new Guard(true), new FailingUnit(), new ServiceTests.Ids(), new ServiceTests.Clock(), f.Copies);
         await Assert.ThrowsAsync<InvalidOperationException>(() => other.ImportInvoiceAsync(Legacy(f, "erp:ok", "20260030"), CancellationToken.None));
         Assert.Equal(2, f.Invoices.Discarded.Count);
     }
@@ -241,7 +241,8 @@ public sealed class MigrationTests
         Assert.Equal((DocumentTypes.CreditNote, InvoiceStatuses.Confirmed, "CN001", "Returned", invoiceId, true), (note.DocumentType, note.Status, note.DocumentNumber, note.Reason, note.CorrectsInvoiceId, note.LegacyNumber));
         Assert.Equal((-40m, -48.4m, invoice.SellerId, invoice.CustomerCompanyId, "CZK", "CZK", 1m), (note.TotalLines, note.GrandTotal, note.SellerId, note.CustomerCompanyId, note.Currency, note.AccountingCurrency, note.ConversionRate));
         Assert.Equal((-8.4m, -48.4m), (note.VatRows[0].Vat, note.VatRows[0].Total));
-        Assert.Equal(invoice.Snapshot, note.Snapshot);
+        var (copy, original) = (DocumentCopies.Read(note.Snapshot!), DocumentCopies.Read(invoice.Snapshot!));
+        Assert.Equal((original.Seller, original.Customer, original.Bank, "20260001"), (copy.Seller, copy.Customer, copy.Bank, copy.CorrectedDocumentNumber));
         Assert.Equal((-48.4m, -48.4m), (invoice.CreditedTotal, invoice.CreditedTotalAccounting));
         Assert.Empty(f.Sequences.Rows);
         Assert.Empty((await service.FindDifferencesAsync(10, null, CancellationToken.None)).Items);

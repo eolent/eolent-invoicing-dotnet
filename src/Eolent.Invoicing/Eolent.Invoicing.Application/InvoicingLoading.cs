@@ -307,6 +307,7 @@ public sealed class InvoicingLoading
             {
                 PrintedSeller = seller,
                 PrintedCustomer = customer,
+                PrintedBank = new[] { request.BankName, request.BankIban, request.BankSwift, request.BankAccountNumber }.All(string.IsNullOrWhiteSpace) ? null : new LegacyBank(request.BankName, request.BankIban, request.BankSwift, request.BankAccountNumber),
                 SellerTaxNumber = request.SellerTaxNumber,
                 CustomerTaxNumber = request.CustomerTaxNumber,
                 PaymentMethod = method ?? owner.DefaultPaymentMethod,

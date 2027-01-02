@@ -11,6 +11,7 @@
     <ProjectReference Include="..\Eolent.Invoicing.Contracts\Eolent.Invoicing.Contracts.csproj" />
     <ProjectReference Include="..\Eolent.Invoicing.Domain\Eolent.Invoicing.Domain.csproj" />
     <PackageReference Include="Eolent.Parties.Contracts" />
+    <PackageReference Include="Eolent.Files.Contracts" />
   </ItemGroup>
 
 </Project>

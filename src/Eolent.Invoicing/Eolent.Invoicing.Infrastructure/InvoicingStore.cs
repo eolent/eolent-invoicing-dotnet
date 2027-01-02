@@ -29,6 +29,16 @@ public sealed class InvoicingModel : IModuleModel
             link.HasIndex(static l => l.ExpiresAt);
         });
 
+        modelBuilder.Entity<IssuedFile>(file =>
+        {
+            file.ToTable("invoicing_issued_file");
+            file.HasKey(static f => new { f.TenantId, f.DocumentId });
+            file.Property(static f => f.DocumentId).ValueGeneratedNever();
+            file.Property(static f => f.Sha256).HasMaxLength(32).IsRequired();
+            file.Property(static f => f.Origin).HasMaxLength(20).IsRequired();
+            file.HasOne<Invoice>().WithOne().HasForeignKey<IssuedFile>(static f => new { f.TenantId, f.DocumentId }).HasPrincipalKey<Invoice>(static i => new { i.TenantId, i.Id }).OnDelete(DeleteBehavior.NoAction);
+        });
+
         modelBuilder.Entity<InvoiceSend>(send =>
         {
             send.ToTable("invoicing_invoice_send");
@@ -1036,4 +1046,50 @@ public sealed class EfInvoiceSendStore : IInvoiceSendStore
         => await _context.Set<InvoiceSend>()
             .Where(s => s.Recipients != null && _context.Set<Invoice>().Any(i => i.Id == s.InvoiceId && i.CustomerCompanyId == customerCompanyId))
             .ToListAsync(cancellationToken).ConfigureAwait(false);
+}
+
+/// <summary>The stored PDF files in the module's database (PRD IS3).</summary>
+public sealed class EfIssuedFileStore : IIssuedFileStore
+{
+    // The literal cannot be in a value of the JSON, which writes a quote of a text as an escape.
+    private const string VersionMember = "\"version\":";
+
+    private readonly EolentDbContext _context;
+
+    /// <summary>Creates the store; it lives as long as the request.</summary>
+    public EfIssuedFileStore(EolentDbContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        _context = context;
+    }
+
+    private IQueryable<Invoice> Confirmed => _context.Set<Invoice>().Where(static i => i.Status == InvoiceStatuses.Confirmed);
+
+    private IQueryable<Invoice> WithoutCopy => Confirmed.Where(static i => i.Snapshot != null && !i.Snapshot.Contains(VersionMember));
+
+    private IQueryable<Invoice> WithoutFile => Confirmed.Where(i => !_context.Set<IssuedFile>().Any(f => f.DocumentId == i.Id));
+
+    /// <inheritdoc />
+    public Task<IssuedFile?> FindAsync(Guid documentId, CancellationToken cancellationToken) => _context.Set<IssuedFile>().AsNoTracking().FirstOrDefaultAsync(f => f.DocumentId == documentId, cancellationToken);
+
+    /// <inheritdoc />
+    public void Add(IssuedFile file) => _context.Set<IssuedFile>().Add(file);
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<Invoice>> ListWithoutCopyAsync(int limit, CancellationToken cancellationToken)
+        => await WithoutCopy.Include(static i => i.Lines).OrderBy(static i => i.Id).Take(limit).ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<Guid>> ListWithoutFileAsync(int limit, CancellationToken cancellationToken)
+        => await WithoutFile.OrderBy(static i => i.Id).Select(static i => i.Id).Take(limit).ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    /// <inheritdoc />
+    public Task<int> CountRemainingAsync(bool files, CancellationToken cancellationToken)
+        => files
+            ? Confirmed.CountAsync(i => (i.Snapshot != null && !i.Snapshot.Contains(VersionMember)) || !_context.Set<IssuedFile>().Any(f => f.DocumentId == i.Id), cancellationToken)
+            : WithoutCopy.CountAsync(cancellationToken);
+
+    /// <inheritdoc />
+    public Task<Invoice?> GetDocumentAsync(Guid documentId, CancellationToken cancellationToken)
+        => Confirmed.AsNoTracking().Include(static i => i.Lines).Include(static i => i.VatRows).Include(static i => i.Instalments).AsSplitQuery().FirstOrDefaultAsync(i => i.Id == documentId, cancellationToken);
 }

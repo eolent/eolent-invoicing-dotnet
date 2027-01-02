@@ -209,3 +209,25 @@ public interface ITaxRateStore
     /// <summary>One tracked tax rate by the identifier it had in an old system, or null.</summary>
     Task<TaxRate?> FindByLegacyIdAsync(string legacyId, CancellationToken cancellationToken);
 }
+
+/// <summary>The persistence of the stored PDF files (PRD IS3).</summary>
+public interface IIssuedFileStore
+{
+    /// <summary>The stored file of a document, or null.</summary>
+    Task<IssuedFile?> FindAsync(Guid documentId, CancellationToken cancellationToken);
+
+    /// <summary>Adds the file of a document.</summary>
+    void Add(IssuedFile file);
+
+    /// <summary>Confirmed invoices and credit notes whose copy is older than PRD IS1, tracked and with their lines.</summary>
+    Task<IReadOnlyList<Invoice>> ListWithoutCopyAsync(int limit, CancellationToken cancellationToken);
+
+    /// <summary>The ids of confirmed invoices and credit notes without a stored file.</summary>
+    Task<IReadOnlyList<Guid>> ListWithoutFileAsync(int limit, CancellationToken cancellationToken);
+
+    /// <summary>How many confirmed invoices and credit notes still lack their copy, or, with <paramref name="files"/>, a stored file.</summary>
+    Task<int> CountRemainingAsync(bool files, CancellationToken cancellationToken);
+
+    /// <summary>A confirmed invoice or credit note with everything its print reads, or null.</summary>
+    Task<Invoice?> GetDocumentAsync(Guid documentId, CancellationToken cancellationToken);
+}

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.Linq;
+using Eolent.Invoicing.Application;
 
 namespace Eolent.Invoicing.Api;
 
@@ -21,6 +22,13 @@ public static class InvoicePrintLabels
     {
         var code = Supported(tag);
         return code is not null && ReleasedCultures.Contains(code, StringComparer.Ordinal) ? (code, Tables[code]) : ("en", Tables["en"]);
+    }
+
+    /// <summary>The language and the words a document is printed in: those its copy keeps (PRD IS1). A document issued before it kept them, and not yet completed (IS4), gets those of today.</summary>
+    internal static (string Code, IReadOnlyDictionary<string, string> Labels) Of(InvoiceSnapshot copy, string? printLanguage)
+    {
+        var tag = copy.Language ?? printLanguage;
+        return copy.Labels is { } kept ? (copy.Language ?? ForTag(tag).Code, kept) : ForTag(tag);
     }
 
     /// <summary>The language of the list that <paramref name="tag"/> names, or null: the part before a dash, <c>pt</c> and every <c>pt-*</c> is <c>pt-BR</c>, <c>zh</c> and <c>zh-CN</c>, <c>zh-SG</c>, <c>zh-Hans</c> are <c>zh-Hans</c>, Traditional Chinese (<c>zh-TW</c>, <c>zh-HK</c>, <c>zh-MO</c>, <c>zh-Hant</c>) is none, and a script wins over a region (<c>zh-Hans-HK</c> is <c>zh-Hans</c>). Any other <c>zh</c> tag is Simplified on purpose, as in the negotiation of the hub (<c>spec/supported-cultures.json</c>).</summary>

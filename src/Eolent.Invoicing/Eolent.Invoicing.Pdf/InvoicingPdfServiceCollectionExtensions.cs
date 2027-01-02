@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Eolent.Files.Contracts;
 using Eolent.Invoicing.Contracts;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -36,6 +37,7 @@ public static class InvoicingPdfServiceCollectionExtensions
             services.Configure(configure);
         }
 
+        // The PDF of an issued document is stored (PRD IS3); the start fails without the files module, not the first confirmation.
         services.AddOptions<InvoicingPdfOptions>();
         services.TryAddSingleton<IInvoicePdfRenderer>(static provider =>
         {
@@ -54,6 +56,11 @@ public static class InvoicingPdfServiceCollectionExtensions
         public Task StartAsync(CancellationToken cancellationToken)
         {
             services.GetRequiredService<IInvoicePdfRenderer>();
+            if (!services.GetRequiredService<IServiceProviderIsService>().IsService(typeof(IRecordFiles)))
+            {
+                throw new InvalidOperationException("Eolent.Invoicing.Pdf stores the PDF of every issued document: add the files module (new FilesModule(...)) to the application.");
+            }
+
             return Task.CompletedTask;
         }
 

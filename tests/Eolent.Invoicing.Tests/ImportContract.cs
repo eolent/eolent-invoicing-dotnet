@@ -206,6 +206,7 @@ public abstract class ImportContract
     {
         using var scope = host.Services.CreateScope();
         using var tenant = AmbientTenantContext.Use(ConformanceFixture.TenantA);
-        return await scope.ServiceProvider.GetRequiredService<EolentDbContext>().Outbox.CountAsync();
+        // Without the entries of the audit log, which the audit module (the files of the PDF package need it) sends the same way.
+        return await scope.ServiceProvider.GetRequiredService<EolentDbContext>().Outbox.CountAsync(static m => m.Type != "audit.entry.recorded");
     }
 }

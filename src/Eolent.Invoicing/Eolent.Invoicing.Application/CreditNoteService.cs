@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Eolent.Invoicing.Contracts;
@@ -55,8 +54,6 @@ public sealed class CreditNoteService : ICreditNoteLookup
     /// <summary>The event type of a deleted draft.</summary>
     public const string Deleted = "invoicing.credit-note.deleted";
 
-    private static readonly JsonSerializerOptions SnapshotJson = new(JsonSerializerDefaults.Web);
-
     private readonly IInvoiceStore _store;
     private readonly ISellerStore _sellers;
     private readonly ISequenceAdmin _sequences;
@@ -64,9 +61,10 @@ public sealed class CreditNoteService : ICreditNoteLookup
     private readonly IIdGenerator _ids;
     private readonly TimeProvider _time;
     private readonly IOutbox _outbox;
+    private readonly DocumentCopies _copies;
 
     /// <summary>Creates the service.</summary>
-    public CreditNoteService(IInvoiceStore store, ISellerStore sellers, ISequenceAdmin sequences, IUnitOfWork unit, IIdGenerator ids, TimeProvider time, IOutbox outbox)
+    public CreditNoteService(IInvoiceStore store, ISellerStore sellers, ISequenceAdmin sequences, IUnitOfWork unit, IIdGenerator ids, TimeProvider time, IOutbox outbox, DocumentCopies copies)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(sellers);
@@ -82,6 +80,8 @@ public sealed class CreditNoteService : ICreditNoteLookup
         _ids = ids;
         _time = time;
         _outbox = outbox;
+        ArgumentNullException.ThrowIfNull(copies);
+        _copies = copies;
     }
 
     /// <summary>Creates a draft credit note for one confirmed invoice (PRD CN1 to CN4). Without lines it takes everything that remains (CN3).</summary>
@@ -262,7 +262,9 @@ public sealed class CreditNoteService : ICreditNoteLookup
 
         var seller = await _sellers.GetAsync(note.SellerId, cancellationToken).ConfigureAwait(false) ?? throw EolentException.NotFound();
         var series = seller.ActiveCreditNoteSeries ?? throw new EolentValidationException([new ValidationItem("Invoicing.CreditNote.SellerHasNoCreditNoteSeries", "/sellerId")]);
-        var snapshot = JsonSerializer.Deserialize<InvoiceSnapshot>(invoice.Snapshot!, SnapshotJson)! with { Bank = null };
+        // The parties of the invoice as it named them; the rest is the credit note's own (PRD CN4, IS1).
+        var parties = DocumentCopies.Read(invoice.Snapshot!);
+        var snapshot = await _copies.CompleteAsync(note, new InvoiceSnapshot(parties.Seller, parties.Customer, null), invoice, seller.AccountingCurrency, cancellationToken).ConfigureAwait(false);
 
         WriteTotals(lines, calculation);
         foreach (var row in calculation.Totals.Rows)
@@ -288,7 +290,7 @@ public sealed class CreditNoteService : ICreditNoteLookup
         note.GrandTotal = calculation.Totals.GrandTotal;
         note.TotalLinesAccounting = calculation.Totals.TotalLinesAccounting;
         note.GrandTotalAccounting = calculation.Totals.GrandTotalAccounting;
-        note.Snapshot = JsonSerializer.Serialize(snapshot, SnapshotJson);
+        note.Snapshot = DocumentCopies.Write(snapshot);
         note.SnapshotSource = invoice.SnapshotSource;
 
         var year = note.IssueDate.Year;

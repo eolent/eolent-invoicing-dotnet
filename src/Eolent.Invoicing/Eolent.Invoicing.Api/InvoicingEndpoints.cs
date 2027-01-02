@@ -76,7 +76,8 @@ public sealed record InvoiceResponse(
     decimal? Subtotal,
     IReadOnlyList<InstalmentResponse> Instalments,
     decimal? AmountDue,
-    DateOnly? NextDueDate);
+    DateOnly? NextDueDate,
+    InvoiceSnapshot? Snapshot);
 
 /// <summary>One instalment (PRD IP1).</summary>
 /// <param name="DueDate">The day it is due.</param>
@@ -232,6 +233,10 @@ public static class InvoicingEndpoints
             .EolentOperation(Module, "invoicingCustomerCreditPosition", Tenancy.TenantScoped, "Invoice", "What a customer owes against the credit limit: the limit, the open amount of unpaid and partly paid invoices in its currency, the amount of invoices without a payment state, and whether the open amount plus the draft of draftId is above the limit. A warning only: nothing is refused because of it.")
             .WithQueryParameter("draftId", "string", "A draft of this customer whose total is counted too.", format: "uuid")
             .Produces<CreditPosition>(StatusCodes.Status200OK);
+        endpoints.MapPost("/api/v1/issued-documents/actions/complete", (Func<HttpContext, IssuedDocumentService, Task<IResult>>)CompleteIssuedAsync)
+            .RequirePermission("Invoicing.IssuedDocuments.Complete")
+            .EolentOperation(Module, "invoicingIssuedDocumentsComplete", Tenancy.TenantScoped, "Invoice", "Complete documents issued before they kept their own copy, at most 100 a call: add what a snapshot lacks and, with the PDF package, store the missing PDF. Repeat until nothing remains.")
+            .Produces<CompletedDocuments>(StatusCodes.Status200OK);
         endpoints.MapGet("/api/v1/invoices/{invoiceId}/print", (Func<string, HttpContext, InvoiceService, Task<IResult>>)PrintAsync)
             .RequirePermission("Invoicing.Invoices.Read")
             .EolentOperation(Module, "invoicingInvoicesPrint", Tenancy.TenantScoped, "Invoice", "The printable invoice as an HTML page (print it to PDF from the browser), from the snapshot of the parties taken at confirmation. A draft is not printed: 409.")
@@ -411,7 +416,19 @@ public static class InvoicingEndpoints
         withLines ? [.. i.VatRows.OrderBy(static r => r.RatePercent).Select(Show)] : [],
         i.Version, i.CreatedAt, i.UpdatedAt, i.ConfirmedAt, i.PaymentMethod, i.PaidAtConfirmation, i.PaymentState, i.PaidAmount, i.PaymentStateVersion, i.PaymentStateAsOf,
         i.IsDraft ? null : i.CreditedTotal, i.IsDraft ? null : i.CreditedTotalAccounting, i.Outstanding, i.SourceModule is null ? null : new InvoiceSourceResponse(i.SourceModule, i.SourceType!, i.SourceId!, i.SourceLabel), i.DiscountPercent, i.TotalLines is { } sum ? sum + i.VatRows.Sum(static r => r.Discount) : null,
-        [.. i.Instalments.OrderBy(static r => r.DueDate).Select(static r => new InstalmentResponse(r.DueDate, r.Amount))], i.AmountDue(asOf), i.NextDueDate(asOf));
+        [.. i.Instalments.OrderBy(static r => r.DueDate).Select(static r => new InstalmentResponse(r.DueDate, r.Amount))], i.AmountDue(asOf), i.NextDueDate(asOf), CopyOf(i, withLines));
+
+    /// <summary>The copy a confirmed document keeps (PRD IS2); a list carries it without the lines and the words.</summary>
+    internal static InvoiceSnapshot? CopyOf(Invoice i, bool withLines)
+    {
+        if (i.IsDraft || i.Snapshot is null)
+        {
+            return null;
+        }
+
+        var copy = DocumentCopies.Read(i.Snapshot);
+        return withLines ? copy : copy with { Lines = null, Labels = null };
+    }
 
     private static SellerResponse Show(Seller s) => new(
         s.Id, s.CompanyId, s.DefaultCurrency, s.AccountingCurrency, s.DefaultPaymentTermDays, s.DefaultPrintLanguage, s.Status,
@@ -524,6 +541,7 @@ public static class InvoicingEndpoints
         var invoice = await service.GetRequiredAsync(ParseId(invoiceId), context.RequestAborted).ConfigureAwait(false);
         context.Request.CheckIfMatch(invoice);
         await service.ConfirmAsync(invoice, context.RequestAborted).ConfigureAwait(false);
+        await InvoicePdfResponse.KeepAsync(invoice, context).ConfigureAwait(false);
         context.Response.SetETag(invoice);
         return Results.Ok(Show(invoice, asOf));
     }
@@ -573,8 +591,14 @@ public static class InvoicingEndpoints
     private static async Task<IResult> PdfAsync(string invoiceId, HttpContext context, InvoiceService service)
     {
         var invoice = await service.GetRequiredAsync(ParseId(invoiceId), context.RequestAborted).ConfigureAwait(false);
-        return invoice.IsDraft ? throw EolentException.Of("Invoicing.Invoice.NotConfirmed", 409) : InvoicePdfResponse.Of(invoice, context);
+        return invoice.IsDraft ? throw EolentException.Of("Invoicing.Invoice.NotConfirmed", 409) : await InvoicePdfResponse.OfAsync(invoice, context).ConfigureAwait(false);
     }
+
+    private static async Task<IResult> CompleteIssuedAsync(HttpContext context, IssuedDocumentService service)
+        => Results.Ok(await service.CompleteAsync(
+            document => InvoicePdfResponse.Render(document, context.RequestServices),
+            static document => InvoicePdfResponse.FileName(document.DocumentNumber!),
+            context.RequestAborted).ConfigureAwait(false));
 
     private static async Task<IResult> CreatePrintLinkAsync(string invoiceId, HttpContext context, InvoiceService invoices, PrintLinkService links)
     {

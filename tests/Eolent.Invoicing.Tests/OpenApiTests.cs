@@ -24,7 +24,8 @@ public sealed class OpenApiTests
     [Fact]
     public async Task The_description_equals_the_golden_file()
     {
-        await using var host = new InvoicingHost();
+        // Without the PDF package: the description is the same, and it does not carry the files and audit modules the package needs.
+        await using var host = new InvoicingHost(pdf: false);
         var response = await host.Client(InvoicingHost.Admin).GetAsync(new Uri("/openapi/v1.json", UriKind.Relative));
         var body = await response.Content.ReadAsStringAsync();
 

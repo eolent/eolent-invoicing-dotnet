@@ -1,3 +1,4 @@
+using System.IO;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -65,6 +66,9 @@ public abstract partial class InvoicingDataContract
         public Task<TenantInfo?> FindBySlugAsync(string slug, CancellationToken cancellationToken) => Task.FromResult<TenantInfo?>(null);
     }
 
+    private static string FilesFolder(string database)
+        => Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "eolent-invoicing-files", Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(database)))[..16])).FullName;
+
     private ServiceProvider Host(string database, IInterceptor? interceptor = null, Action<IServiceCollection>? more = null, bool mail = false)
     {
         var services = new ServiceCollection();
@@ -78,6 +82,9 @@ public abstract partial class InvoicingDataContract
             if (mail)
             {
                 modules.AddModule(new Eolent.Mail.Api.MailModule());
+                // The hosts that make PDFs store them (PRD IS3).
+                modules.AddModule(new Eolent.Files.Api.FilesModule(new Eolent.Files.Application.FilesOptions { Folder = FilesFolder(database) }));
+                modules.AddModule(new Eolent.Audit.Api.AuditModule());
             }
         });
         services.AddEolentTenancy();
@@ -745,7 +752,7 @@ public abstract partial class InvoicingDataContract
         var service = barrier is null
             ? services.GetRequiredService<CreditNoteService>()
             : new CreditNoteService(services.GetRequiredService<IInvoiceStore>(), new Meeting(services.GetRequiredService<ISellerStore>(), barrier), services.GetRequiredService<ISequenceAdmin>(),
-                services.GetRequiredService<IUnitOfWork>(), services.GetRequiredService<IIdGenerator>(), TimeProvider.System, services.GetRequiredService<IOutbox>());
+                services.GetRequiredService<IUnitOfWork>(), services.GetRequiredService<IIdGenerator>(), TimeProvider.System, services.GetRequiredService<IOutbox>(), services.GetRequiredService<DocumentCopies>());
         var note = await service.GetRequiredAsync(id, CancellationToken.None);
         try
         {
