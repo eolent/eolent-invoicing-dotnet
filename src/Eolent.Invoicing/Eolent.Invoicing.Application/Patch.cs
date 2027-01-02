@@ -62,6 +62,50 @@ public sealed class Patch
         return patch;
     }
 
+    /// <summary>What had the wrong type.</summary>
+    public IReadOnlyList<ValidationItem> Problems => _problems;
+
+    /// <summary>The same patch naming every property of <paramref name="names"/>: one that was absent clears it. For a value that is sent whole (PRD I16).</summary>
+    public Patch Whole(IReadOnlyCollection<string> names)
+    {
+        ArgumentNullException.ThrowIfNull(names);
+        var whole = Copy();
+        foreach (var name in names)
+        {
+            whole._values.TryAdd(name, null);
+        }
+
+        return whole;
+    }
+
+    /// <summary>The same patch with the property left alone.</summary>
+    public Patch Without(string name)
+    {
+        var copy = Copy();
+        copy._values.Remove(name);
+        return copy;
+    }
+
+    /// <summary>The same patch with the property set to the text.</summary>
+    public Patch With(string name, string? value)
+    {
+        var copy = Copy();
+        copy._values[name] = value;
+        return copy;
+    }
+
+    private Patch Copy()
+    {
+        var copy = new Patch();
+        foreach (var (name, value) in _values)
+        {
+            copy._values[name] = value;
+        }
+
+        copy._problems.AddRange(_problems);
+        return copy;
+    }
+
     /// <summary>Whether the patch names the property.</summary>
     public bool Has(string name) => _values.ContainsKey(name);
 
