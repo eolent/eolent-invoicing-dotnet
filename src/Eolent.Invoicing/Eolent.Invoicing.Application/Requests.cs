@@ -53,7 +53,22 @@ public sealed record CreateTaxRate(string? Name, decimal? RatePercent, DateOnly?
 /// <param name="PaymentMethod">How it is paid; the seller's default when null.</param>
 /// <param name="PaidAtConfirmation">Paid in full, in personal contact, when it is confirmed; only with cash, card or QR payment.</param>
 /// <param name="DiscountPercent">The document discount, 0 to 100 with up to two decimals (PRD DC2).</param>
-public sealed record CreateInvoice(Guid? SellerId, Guid? CustomerCompanyId, DateOnly? IssueDate, string? Currency = null, DateOnly? TaxPointDate = null, DateOnly? DueDate = null, int? PaymentTermDays = null, string? PrintLanguage = null, bool IsReverseCharge = false, Guid? BankAccountId = null, string? Note = null, decimal? ConversionRate = null, string? PaymentMethod = null, bool PaidAtConfirmation = false, decimal? DiscountPercent = null);
+public sealed record CreateInvoice(Guid? SellerId, Guid? CustomerCompanyId, DateOnly? IssueDate, string? Currency = null, DateOnly? TaxPointDate = null, DateOnly? DueDate = null, int? PaymentTermDays = null, string? PrintLanguage = null, bool IsReverseCharge = false, Guid? BankAccountId = null, string? Note = null, decimal? ConversionRate = null, string? PaymentMethod = null, bool PaidAtConfirmation = false, decimal? DiscountPercent = null)
+{
+    /// <summary>The lines of the new draft, saved with it in one unit of work (PRD I16); none when absent. They are read on their own, so that each refusal names its line.</summary>
+    public IReadOnlyList<InvoiceLineBody>? Lines { get; init; }
+}
+
+/// <summary>A line of a draft as it is sent with its invoice (PRD I16), whole: with <paramref name="Id"/> that line, without it a new one.</summary>
+/// <param name="Id">A line of the invoice; absent for a new line.</param>
+/// <param name="TaxRateId">The tax rate.</param>
+/// <param name="Narration">What is sold, in words.</param>
+/// <param name="Quantity">The quantity; 1 when absent.</param>
+/// <param name="UnitPrice">The price of one unit.</param>
+/// <param name="LineTotal">A typed total, used only when there is no unit price.</param>
+/// <param name="ProductId">The product.</param>
+/// <param name="DiscountPercent">The line discount, only on a line with a unit price.</param>
+public sealed record InvoiceLineBody(Guid? Id, Guid? TaxRateId, string? Narration, decimal? Quantity = null, decimal? UnitPrice = null, decimal? LineTotal = null, Guid? ProductId = null, decimal? DiscountPercent = null);
 
 /// <summary>What a client sends to add a line to a draft (PRD I2): a unit price, or a typed total.</summary>
 /// <param name="TaxRateId">The tax rate.</param>
