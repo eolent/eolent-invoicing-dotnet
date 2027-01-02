@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 using Eolent.Invoicing.Application;
@@ -12,7 +13,11 @@ using Eolent.Kernel.Errors;
 using Eolent.Kernel.Manifests;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Json;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace Eolent.Invoicing.Api;
 
@@ -179,7 +184,7 @@ public static class InvoicingEndpoints
             .Produces<InvoiceListResponse>(StatusCodes.Status200OK);
         endpoints.MapPost("/api/v1/invoices", (Func<HttpContext, InvoiceService, Task<IResult>>)CreateInvoiceAsync)
             .RequirePermission("Invoicing.Invoices.Create")
-            .EolentOperation(Module, "invoicingInvoicesCreate", Tenancy.TenantScoped, "Invoice", "Create a draft invoice. The totals and the document number are not the client's.")
+            .EolentOperation(Module, "invoicingInvoicesCreate", Tenancy.TenantScoped, "Invoice", "Create a draft invoice, with its lines when lines is given: all or nothing. The totals and the document number are not the client's.")
             .Idempotent()
             .Accepts<CreateInvoice>("application/json")
             .EmitsETag()
@@ -192,7 +197,7 @@ public static class InvoicingEndpoints
             .Produces<InvoiceResponse>(StatusCodes.Status200OK);
         endpoints.MapPatch("/api/v1/invoices/{invoiceId}", (Func<string, HttpContext, InvoiceService, Task<IResult>>)UpdateInvoiceAsync)
             .RequirePermission("Invoicing.Invoices.Update")
-            .EolentOperation(Module, "invoicingInvoicesUpdate", Tenancy.TenantScoped, "Invoice", "Change a draft (JSON Merge Patch). A confirmed invoice is final: 409.")
+            .EolentOperation(Module, "invoicingInvoicesUpdate", Tenancy.TenantScoped, "Invoice", "Change a draft (JSON Merge Patch). lines, when present, is the whole set of lines, in order: a line with an id is changed, one without is new, one left out is deleted; all or nothing. A confirmed invoice is final: 409.")
             .Accepts<InvoicePatchBody>("application/merge-patch+json", "application/json")
             .RequiresIfMatch()
             .EmitsETag()
@@ -217,6 +222,11 @@ public static class InvoicingEndpoints
             .RequirePermission("Invoicing.Invoices.Read")
             .EolentOperation(Module, "invoicingInvoicesPreview", Tenancy.TenantScoped, "Invoice", "The totals and VAT rows of the invoice as its lines are now, saved nowhere, with no number taken.")
             .Produces<InvoicePreviewResponse>(StatusCodes.Status200OK);
+        endpoints.MapPost("/api/v1/invoices/actions/preview", (Func<HttpContext, InvoiceService, Task<IResult>>)PreviewUnsavedAsync)
+            .RequirePermission("Invoicing.Invoices.Read")
+            .EolentOperation(Module, "invoicingInvoicesPreviewUnsaved", Tenancy.TenantScoped, "Invoice", "The computed values of a draft as typed, before it is saved: the body of a create, with the id of the invoice for a saved one. Computed as a save computes them; unfinished lines have no amount. Nothing is saved and no number is taken.")
+            .Accepts<InvoicePreviewBody>("application/json")
+            .Produces<DraftPreview>(StatusCodes.Status200OK);
         endpoints.MapGet("/api/v1/customers/{customerCompanyId}/credit-position", (Func<string, HttpContext, InvoiceService, Task<IResult>>)CreditPositionAsync)
             .RequirePermission("Invoicing.Invoices.Read")
             .EolentOperation(Module, "invoicingCustomerCreditPosition", Tenancy.TenantScoped, "Invoice", "What a customer owes against the credit limit: the limit, the open amount of unpaid and partly paid invoices in its currency, the amount of invoices without a payment state, and whether the open amount plus the draft of draftId is above the limit. A warning only: nothing is refused because of it.")
@@ -369,7 +379,10 @@ public static class InvoicingEndpoints
     }
 
     /// <summary>The body of an invoice change, for the OpenAPI description: <c>null</c> clears the optional properties.</summary>
-    public sealed record InvoicePatchBody(Guid? CustomerCompanyId, string? Currency, DateOnly? IssueDate, DateOnly? TaxPointDate, DateOnly? DueDate, int? PaymentTermDays, string? PrintLanguage, bool? IsReverseCharge, Guid? BankAccountId, string? Note, decimal? ConversionRate, string? PaymentMethod, bool? PaidAtConfirmation, decimal? DiscountPercent);
+    public sealed record InvoicePatchBody(Guid? CustomerCompanyId, string? Currency, DateOnly? IssueDate, DateOnly? TaxPointDate, DateOnly? DueDate, int? PaymentTermDays, string? PrintLanguage, bool? IsReverseCharge, Guid? BankAccountId, string? Note, decimal? ConversionRate, string? PaymentMethod, bool? PaidAtConfirmation, decimal? DiscountPercent, IReadOnlyList<InvoiceLineBody>? Lines = null);
+
+    /// <summary>The body of a preview of unsaved input (PRD I17), for the OpenAPI description: the body of a create with the <c>id</c> of a saved invoice.</summary>
+    public sealed record InvoicePreviewBody(Guid? Id, Guid? SellerId, Guid? CustomerCompanyId, DateOnly? IssueDate, string? Currency, DateOnly? TaxPointDate, decimal? DiscountPercent, decimal? ConversionRate, IReadOnlyList<InvoiceLineBody>? Lines);
 
     /// <summary>The body of a line change, for the OpenAPI description.</summary>
     public sealed record LinePatchBody(string? Narration, decimal? Quantity, decimal? UnitPrice, decimal? LineTotal, Guid? TaxRateId, Guid? ProductId, decimal? DiscountPercent);
@@ -419,10 +432,53 @@ public static class InvoicingEndpoints
     private static async Task<IResult> CreateInvoiceAsync(HttpContext context, InvoiceService service)
     {
         var asOf = AsOf(context);
-        var invoice = await service.CreateAsync(await ReadBodyAsync<CreateInvoice>(context).ConfigureAwait(false), context.RequestAborted).ConfigureAwait(false);
+        var body = await ReadPatchAsync(context).ConfigureAwait(false);
+        var lines = ReadLines(body, nullIsEmpty: true);
+        var request = ReadCreate(context, body);
+        var invoice = lines is null
+            ? await service.CreateAsync(request, context.RequestAborted).ConfigureAwait(false)
+            : await service.CreateWithLinesAsync(request, lines, MaxLines(context), context.RequestAborted).ConfigureAwait(false);
         context.Response.SetETag(invoice);
         return Results.Created($"/api/v1/invoices/{invoice.Id}", Show(invoice, asOf));
     }
+
+    // The header of a create; the lines are read on their own, so that a wrong value in one is refused with its place.
+    private static CreateInvoice ReadCreate(HttpContext context, JsonElement body)
+    {
+        if (body.ValueKind != JsonValueKind.Object)
+        {
+            throw new EolentValidationException([new ValidationItem("Eolent.Validation.Malformed")]);
+        }
+
+        var header = JsonObject.Create(body)!;
+        foreach (var name in header.Select(static p => p.Key).Where(static k => k.Equals("lines", StringComparison.OrdinalIgnoreCase)).ToList())
+        {
+            header.Remove(name);
+        }
+
+        var options = context.RequestServices.GetRequiredService<IOptions<JsonOptions>>().Value.SerializerOptions;
+        return header.Deserialize<CreateInvoice>(options)!;
+    }
+
+    // The lines of a body, null when it has none. In a change, null is refused, so that a client that writes it by mistake removes nothing.
+    private static List<JsonElement>? ReadLines(JsonElement body, bool nullIsEmpty)
+    {
+        if (body.ValueKind != JsonValueKind.Object || !body.TryGetProperty("lines", out var lines) || (nullIsEmpty && lines.ValueKind == JsonValueKind.Null))
+        {
+            return null;
+        }
+
+        return lines.ValueKind == JsonValueKind.Array ? [.. lines.EnumerateArray()] : throw new EolentValidationException([ValidationItem.Invalid("/lines")]);
+    }
+
+    // The most lines of a whole save: Invoicing:MaxLines of the configuration, up to 2,000.
+    private static int MaxLines(HttpContext context)
+        => int.TryParse(context.RequestServices.GetService<IConfiguration>()?["Invoicing:MaxLines"], NumberStyles.None, CultureInfo.InvariantCulture, out var limit) && limit > 0
+            ? limit
+            : InvoiceService.DefaultMaxLines;
+
+    private static async Task<IResult> PreviewUnsavedAsync(HttpContext context, InvoiceService service)
+        => Results.Ok(await service.PreviewDraftAsync(await ReadPatchAsync(context).ConfigureAwait(false), MaxLines(context), context.RequestAborted).ConfigureAwait(false));
 
     private static async Task<IResult> GetInvoiceAsync(string invoiceId, HttpContext context, InvoiceService service)
     {
@@ -438,8 +494,16 @@ public static class InvoicingEndpoints
 
         // The precondition comes before the body is looked at: a stale or missing If-Match is 412 or 428 whatever the body says.
         context.Request.CheckIfMatch(invoice);
-        var patch = Patch.Read(await ReadPatchAsync(context).ConfigureAwait(false), InvoicePatchNames, InvoicePatchBooleans, InvoicePatchNumbers);
-        await service.UpdateAsync(invoice, patch, context.RequestAborted).ConfigureAwait(false);
+        var body = await ReadPatchAsync(context).ConfigureAwait(false);
+        var patch = Patch.Read(body, InvoicePatchNames, InvoicePatchBooleans, InvoicePatchNumbers);
+        if (ReadLines(body, nullIsEmpty: false) is { } lines)
+        {
+            await service.UpdateWithLinesAsync(invoice, patch, lines, MaxLines(context), context.RequestAborted).ConfigureAwait(false);
+        }
+        else
+        {
+            await service.UpdateAsync(invoice, patch, context.RequestAborted).ConfigureAwait(false);
+        }
         context.Response.SetETag(invoice);
         return Results.Ok(Show(invoice, asOf));
     }
