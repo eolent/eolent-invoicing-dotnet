@@ -113,7 +113,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      # --allow-missing: requirements of the PRD that are built in pull requests waiting for the next kernel release (import, issued documents, load). Each takes its ids off this list.
+      # --allow-missing: requirements of the PRD that are built in pull requests waiting for the next kernel release: IM1 in #57, G6 to G11 in #58, IS1 to IS6 in #59. Each takes its ids off this list.
       - name: Invoicing (every requirement of the PRD has a test)
         run: node hub/scripts/requirements-check.mjs hub/docs/prd/invoicing.md tests/Eolent.Invoicing.Tests tests/Shared/InvoicingContract --module invoicing --fail-on-missing --allow-missing IM1,IS1,IS2,IS3,IS4,IS5,IS6,G6,G7,G8,G9,G10,G11
 
