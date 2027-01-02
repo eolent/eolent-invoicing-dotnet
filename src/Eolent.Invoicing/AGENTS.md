@@ -72,6 +72,10 @@ A credit note is a row of the invoice table (`Invoice.DocumentType`), with `Corr
 - A credit note reads nothing anew: no company, price, tax rate or conversion rate.
 - Every amount and quantity of a credit note is a signed difference; only a request gives the quantity with the invoice line's sign and a by-rate amount as positive.
 
+## A draft saved whole (PRD I16, I17)
+
+`InvoiceService.Lines.cs` saves a header with its lines through the same line rules as the operations on one line (`BuildLineAsync`, `ChangeLineAsync`); `InvoiceService.Preview.cs` computes unsaved input. **A change of how a line is priced or totalled goes into both**, and `LinesHttpTests` compares the preview with what the save stores. The lines are not a `linesOf` entity of the hub's lines contract: the operations on one line stay, so only its rules for saving and preview apply.
+
 ## The PDF (PRD PD1, PD2)
 
 The module says what the document says and the package lays it out. `InvoicePdfContent` (Api) turns a confirmed invoice or credit note into a `PrintedDocument` (Contracts), with the facts, words and number formats of the print page; `IInvoicePdfRenderer` is the only thing `Eolent.Invoicing.Pdf` implements, and no SkiaSharp type leaves it. **A fact added to `InvoicePrint` is added to `InvoicePdfContent` too**; no test compares the two completely.

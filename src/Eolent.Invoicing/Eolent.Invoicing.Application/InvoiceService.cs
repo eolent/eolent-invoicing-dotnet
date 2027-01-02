@@ -81,7 +81,7 @@ public sealed record InvoiceSnapshot(
 public sealed record CreditPosition(Guid CustomerCompanyId, decimal? CreditLimit, string? Currency, decimal? OpenAmount, decimal? UnknownAmount, bool OtherCurrencies, bool Exceeded);
 
 /// <summary>The use cases of invoices (PRD I1 to I10) and the lookup other modules use (K1).</summary>
-public sealed class InvoiceService : IInvoiceLookup
+public sealed partial class InvoiceService : IInvoiceLookup
 {
     /// <summary>The event type of a new draft.</summary>
     public const string Created = "invoicing.invoice.created";
@@ -192,6 +192,13 @@ public sealed class InvoiceService : IInvoiceLookup
     /// </summary>
     public async Task UpdateAsync(Invoice invoice, Patch patch, CancellationToken cancellationToken)
     {
+        await ChangeHeaderAsync(invoice, patch, false, cancellationToken).ConfigureAwait(false);
+        await TouchAsync(invoice, cancellationToken).ConfigureAwait(false);
+    }
+
+    // The header part of a change of a draft, saved by the caller. With replacingLines the lines are about to be replaced as a whole (PRD I16), so the stored ones are not priced or checked under the new header.
+    private async Task ChangeHeaderAsync(Invoice invoice, Patch patch, bool replacingLines, CancellationToken cancellationToken)
+    {
         ArgumentNullException.ThrowIfNull(invoice);
         ArgumentNullException.ThrowIfNull(patch);
         RequireDraft(invoice);
@@ -260,13 +267,13 @@ public sealed class InvoiceService : IInvoiceLookup
 
         var rateIsSet = patch.Has("conversionRate") || currency != invoice.Currency;
         var rate = rateIsSet ? Rate(currency, seller, patch.Has("conversionRate") ? patch.Number("conversionRate") : null) : invoice.ConversionRate;
-        if (patch.Has("taxPointDate") || patch.Has("issueDate"))
+        if (!replacingLines && (patch.Has("taxPointDate") || patch.Has("issueDate")))
         {
             await CheckRatesValidOnAsync(invoice, taxPoint, cancellationToken).ConfigureAwait(false);
         }
 
         // The prices are resolved under the new header before anything is changed, because this can refuse the whole change (PRD P4).
-        var prices = customer != invoice.CustomerCompanyId || currency != invoice.Currency || taxPoint != invoice.TaxPointDate
+        var prices = !replacingLines && (customer != invoice.CustomerCompanyId || currency != invoice.Currency || taxPoint != invoice.TaxPointDate)
             ? await RepriceAsync(invoice, customer, taxPoint, currency, cancellationToken).ConfigureAwait(false)
             : [];
 
@@ -289,8 +296,6 @@ public sealed class InvoiceService : IInvoiceLookup
         {
             Price(line, unitPrice);
         }
-
-        await TouchAsync(invoice, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>The fewest and the most instalments of an invoice (PRD IP1).</summary>
@@ -436,6 +441,13 @@ public sealed class InvoiceService : IInvoiceLookup
         ArgumentNullException.ThrowIfNull(patch);
         RequireDraft(invoice);
         var line = invoice.Lines.SingleOrDefault(l => l.Id == lineId) ?? throw EolentException.NotFound();
+        await ChangeLineAsync(invoice, line, patch, cancellationToken).ConfigureAwait(false);
+        await TouchAsync(invoice, cancellationToken).ConfigureAwait(false);
+    }
+
+    // The change of one line by the rules of PRD I2, DC1, P4 and O4, saved by the caller. Nothing of the line is changed when it is refused.
+    private async Task ChangeLineAsync(Invoice invoice, InvoiceLine line, Patch patch, CancellationToken cancellationToken)
+    {
         patch.ThrowIfInvalid();
         var narration = patch.Apply("narration", line.Narration);
         var quantity = patch.Has("quantity") ? patch.Number("quantity") : line.Quantity;
@@ -535,8 +547,6 @@ public sealed class InvoiceService : IInvoiceLookup
         {
             Price(line, listed.UnitPrice);
         }
-
-        await TouchAsync(invoice, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Removes a line of a draft.</summary>
