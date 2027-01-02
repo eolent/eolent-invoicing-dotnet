@@ -103,7 +103,7 @@ public sealed partial class InvoiceService
     }
 
     // The lines of the body; without the property the lines of the saved invoice, which a save would leave.
-    // On purpose (PRD I17) the preview does not report the refusals of a save: an id that is not a line of the invoice, and a product or a rate that is missing or inactive, are unfinished input here and refused by the save.
+    // On purpose (PRD I17) the preview does not report the refusals of a save, such as a product or a rate that is missing or inactive. An id that is not a line of the invoice, or that comes twice, is not unfinished input: it is refused as the save refuses it.
     // The name of the property is matched as a create matches it.
     private static List<(Guid? Id, Patch Values)> ReadPreviewLines(JsonElement body, Invoice? saved, int maxLines)
     {
@@ -130,6 +130,8 @@ public sealed partial class InvoiceService
         RequireCount(sent, maxLines);
         var problems = new List<ValidationItem>();
         var lines = new List<(Guid? Id, Patch Values)>(sent.Count);
+        var known = saved?.Lines.Select(static l => l.Id).ToHashSet() ?? [];
+        var ids = new List<(Guid Id, int Index)>();
         for (var index = 0; index < sent.Count; index++)
         {
             var linePointer = FormattableString.Invariant($"/lines/{index}");
@@ -139,7 +141,21 @@ public sealed partial class InvoiceService
                 continue;
             }
 
-            Guid? id = sent[index].TryGetProperty("id", out var text) && text.ValueKind == JsonValueKind.String && Guid.TryParse(text.GetString(), out var parsed) ? parsed : null;
+            Guid? id = null;
+            if (sent[index].TryGetProperty("id", out var text) && text.ValueKind != JsonValueKind.Null)
+            {
+                id = text.ValueKind == JsonValueKind.String && Guid.TryParse(text.GetString(), out var parsed) ? parsed : null;
+                if (id is not { } sentId || !known.Contains(sentId))
+                {
+                    problems.Add(new ValidationItem("Eolent.Validation.UnknownValue", linePointer + "/id"));
+                }
+
+                if (id is { } counted)
+                {
+                    ids.Add((counted, index));
+                }
+            }
+
             var values = Patch.Read(sent[index], LineNames, null, LineNumbers);
             problems.AddRange(Under(index, values.Problems));
             try
@@ -158,6 +174,12 @@ public sealed partial class InvoiceService
             }
 
             lines.Add((id, values));
+        }
+
+        foreach (var same in ids.GroupBy(static i => i.Id).Where(static g => g.Count() > 1).SelectMany(static g => g))
+        {
+            var samePointer = FormattableString.Invariant($"/lines/{same.Index}/id");
+            problems.Add(new ValidationItem("Eolent.Validation.Duplicate", samePointer));
         }
 
         Refuse(problems);

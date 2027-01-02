@@ -233,6 +233,8 @@ public sealed class LinesHttpTests : IDisposable
         var (wrong, _) = await SendAsync(w.Client, HttpMethod.Post, "/api/v1/invoices/actions/preview", new { lines = new object[] { new { quantity = "2" } } }, HttpStatusCode.BadRequest);
         Assert.Equal(["Eolent.Validation.Invalid /lines/0/quantity"], Refused(wrong));
         await SendAsync(w.Client, HttpMethod.Post, "/api/v1/invoices/actions/preview", new { id = Guid.NewGuid() }, HttpStatusCode.NotFound);
+        var (foreign, _) = await SendAsync(w.Client, HttpMethod.Post, "/api/v1/invoices/actions/preview", new { lines = new[] { new { id = Guid.NewGuid() } } }, HttpStatusCode.BadRequest);
+        Assert.Equal(["Eolent.Validation.UnknownValue /lines/0/id"], Refused(foreign));
         await SendAsync(_host.Client(InvoicingHost.Reader), HttpMethod.Post, "/api/v1/invoices/actions/preview", new { }, HttpStatusCode.OK);
     }
 }
